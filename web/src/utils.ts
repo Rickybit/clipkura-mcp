@@ -1,0 +1,85 @@
+import type React from 'react';
+import type { ItemKind } from '../../src/types';
+import { KIND_LABELS } from './labels';
+
+/**
+ * Returns a normalized href ONLY if the URL parses as http: or https:.
+ * Blocks javascript:, data:, vbscript:, file:, etc. to prevent XSS.
+ */
+export function safeExternalHref(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Copies text to the clipboard with automatic fallback to a hidden textarea +
+ * document.execCommand('copy') so copying also works over non-HTTPS Tailscale
+ * IPs (e.g. http://100.x.x.x:3847).
+ */
+export async function copyToClipboard(text: string): Promise<boolean> {
+  if (
+    typeof navigator !== 'undefined' &&
+    navigator.clipboard &&
+    typeof navigator.clipboard.writeText === 'function' &&
+    typeof window !== 'undefined' &&
+    window.isSecureContext
+  ) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback
+    }
+  }
+
+  if (typeof document === 'undefined') return false;
+
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '-9999px';
+  textarea.style.left = '-9999px';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+
+  try {
+    textarea.focus();
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+    return Boolean(document.execCommand('copy'));
+  } catch {
+    return false;
+  } finally {
+    document.body.removeChild(textarea);
+  }
+}
+
+/**
+ * Unified Japanese display label for item kinds across all views.
+ */
+export function kindLabel(kind: ItemKind): string {
+  return KIND_LABELS[kind];
+}
+
+/**
+ * Keyboard activation helper for non-button interactive containers (role="button").
+ */
+export function onActivateKeyDown(handler: () => void): React.KeyboardEventHandler {
+  return (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handler();
+    }
+  };
+}

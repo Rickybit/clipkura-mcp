@@ -1,0 +1,179 @@
+{
+  "projects": [
+    {
+      "slug": "keyboard",
+      "name": "自作キーボード",
+      "description": "分割キーボードの基板・キーマップ・ファームウェアを自作するプロジェクト。",
+      "goal": "親指でレイヤーを切り替えられる、無線で省電力な分割キーボードを完成させる。",
+      "constraints": "- ファームウェアは ZMK を使う\n- コイン電池で数か月もたせる\n- キーマップはレイヤーごとに図にして残す",
+      "matchTags": [
+        "自作キーボード",
+        "ZMK"
+      ],
+      "matchMemo": {
+        "pattern": "自作キーボード"
+      }
+    },
+    {
+      "slug": "garden-log",
+      "name": "家庭菜園ログ",
+      "description": "ベランダ菜園の水やり・収穫・病気を記録し、センサーと通知で世話を助けるアプリ。",
+      "goal": "水やりの忘れと野菜の病気を減らし、記録から次のシーズンの計画を立てられるようにする。",
+      "constraints": "- センサーは電池で1シーズン動かす\n- 通知はスマホに1日1回まで\n- 写真は家のサーバーに保存する",
+      "matchTags": [
+        "家庭菜園"
+      ],
+      "matchMemo": {
+        "pattern": "家庭菜園"
+      }
+    },
+    {
+      "slug": "recipe-bot",
+      "name": "献立提案ボット",
+      "description": "冷蔵庫の在庫と家族の好みから、その日の献立を提案するチャットボット。",
+      "goal": "期限が近い食材を使い切り、家族の好みに合う献立を毎日すぐに決められるようにする。",
+      "constraints": "- レシピと在庫のデータは手元に置く\n- 好みが変わったら古い情報を置き換える\n- アレルギーのある食材は必ず除く",
+      "matchTags": [
+        "献立",
+        "献立ボット",
+        "在庫管理"
+      ],
+      "matchMemo": {
+        "pattern": "献立"
+      }
+    },
+    {
+      "slug": "home-server",
+      "name": "自宅サーバー",
+      "description": "自宅の小さなサーバーで、写真のバックアップ・ローカルLLM・家のダッシュボードを動かす。",
+      "goal": "必要なときだけ起動して電気代を抑えながら、外出先からも安全に使える自宅サーバーにする。",
+      "constraints": "- 外からは Tailscale 経由でだけつなぐ\n- サービスは Docker Compose でまとめる\n- 消費電力を測って記録する",
+      "matchTags": [
+        "自宅サーバー",
+        "Homelab",
+        "ローカルLLM"
+      ],
+      "matchMemo": {
+        "pattern": "自宅サーバー|ローカルモデル",
+        "flags": "i"
+      }
+    },
+    {
+      "slug": "reading-notes",
+      "name": "読書メモ",
+      "description": "読んだ本の引用と感想をためて、あとからテーマごとに検索できるようにする。",
+      "goal": "本のページの写真から引用を取り込み、テーマごとに読み返せるようにする。",
+      "constraints": "- まずは文字認識の精度を縦書きの本で確かめる",
+      "matchTags": [
+        "読書メモ"
+      ],
+      "matchMemo": {
+        "pattern": "読書メモ"
+      }
+    },
+    {
+      "slug": "design-ui",
+      "name": "UI・デザイン参考集",
+      "description": "配色・余白・動きなど、画面づくりの参考になる記事や DESIGN.md の書き方を集める。",
+      "goal": "AIコーディングで作る画面のデザインをそろえるための仕様と参考資料をためる。",
+      "constraints": "- 形容詞ではなく、具体的な数値やトークンで書く",
+      "matchTags": [
+        "デザイン",
+        "DESIGN.md"
+      ],
+      "matchMemo": {
+        "pattern": "デザイン"
+      }
+    }
+  ],
+  "roleRules": [
+    {
+      "role": "idea",
+      "kinds": [
+        "idea"
+      ]
+    },
+    {
+      "role": "ui_design",
+      "tags": [
+        "ui",
+        "ui参考",
+        "アバター",
+        "ホーム画面",
+        "デザイン",
+        "design.md",
+        "モーション"
+      ]
+    },
+    {
+      "role": "architecture",
+      "tags": [
+        "システム構成",
+        "エージェント構成",
+        "アーキテクチャ",
+        "リモート開発"
+      ]
+    },
+    {
+      "role": "model_tool",
+      "tags": [
+        "tts",
+        "gguf",
+        "モデル",
+        "mcp",
+        "推論",
+        "トークナイザー",
+        "ファームウェア"
+      ]
+    },
+    {
+      "role": "todo",
+      "memo": {
+        "pattern": "後でやる|あとでやる|触ってみる"
+      }
+    }
+  ],
+  "defaultRole": "reference",
+  "tweetTagRules": [
+    {
+      "tag": "自作キーボード",
+      "match": {
+        "pattern": "自作キーボード|分割キーボード"
+      }
+    },
+    {
+      "tag": "ZMK",
+      "match": {
+        "pattern": "ZMK",
+        "flags": "i"
+      }
+    },
+    {
+      "tag": "家庭菜園",
+      "match": {
+        "pattern": "家庭菜園|ベランダ菜園|プランター"
+      }
+    },
+    {
+      "tag": "MCP",
+      "match": {
+        "pattern": "MCP",
+        "flags": "i"
+      }
+    },
+    {
+      "tag": "ローカルLLM",
+      "match": {
+        "pattern": "GGUF|llama\\.cpp|ローカルLLM",
+        "flags": "i"
+      }
+    },
+    {
+      "tag": "Rust",
+      "match": {
+        "pattern": "Rust",
+        "flags": "i"
+      }
+    }
+  ]
+}

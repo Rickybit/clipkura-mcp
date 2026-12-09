@@ -1,0 +1,122 @@
+/**
+ * What the fetchers return. Types only, with no runtime imports, so the web UI
+ * can use them for the /api/fetch response without pulling in Node modules.
+ */
+import type { ItemKind } from '../types.js';
+
+/** The item draft every fetcher proposes from what it read. */
+export interface SuggestedDraft {
+  kind: ItemKind;
+  title: string;
+  body: string;
+  url: string;
+  author: string | null;
+  sourceDate: string | null;
+  tags: string[];
+}
+
+export interface TweetLink {
+  tco: string;
+  url: string;
+}
+
+export interface TweetMediaItem {
+  type: 'photo';
+  url: string;
+  mediumUrl: string;
+  width?: number;
+  height?: number;
+  localPath?: string;
+}
+
+export interface FetchedTweetPost {
+  id: string;
+  author: string;
+  authorName?: string;
+  createdAt: string | null;
+  sourceDate: string | null;
+  favoriteCount: number | null;
+  text: string;
+  isNote: boolean;
+  isArticle: boolean;
+  articleTitle: string | null;
+  noteCompleted: boolean;
+  parent: string | null;
+  url: string;
+  media: TweetMediaItem[];
+}
+
+export interface FetchedQuotedPost {
+  id: string;
+  author: string;
+  createdAt: string | null;
+  favoriteCount: number | null;
+  text: string;
+  isNote: boolean;
+  isArticle: boolean;
+  articleTitle: string | null;
+  quoteOf: string;
+  url: string;
+  media: TweetMediaItem[];
+}
+
+export interface XThreadResult {
+  source: 'syndication' | 'fxtwitter_fallback';
+  startId: string;
+  rootId: string | null;
+  author: string | null;
+  canonicalUrl: string;
+  posts: FetchedTweetPost[];
+  ancestors: FetchedTweetPost[];
+  replies: FetchedTweetPost[];
+  quoted: FetchedQuotedPost[];
+  externalLinks: string[];
+  excluded: number;
+  notes: string[];
+  digest: string;
+  diagnostics: {
+    chainOk: boolean;
+    startIncluded: boolean;
+    notesCompleted: number;
+    tcoRemaining: number;
+    startPageOk: boolean;
+    uncompletedLongform: number;
+    elapsedMs: number;
+  };
+  suggestedDraft: SuggestedDraft;
+}
+
+export interface FetchXThreadOptions {
+  mode?: 'thread' | 'post';
+  downloadMedia?: boolean;
+  mediaDir?: string;
+  allowFxTwitterFallback?: boolean;
+  totalTimeoutMs?: number;
+}
+
+export interface WebFetchResult {
+  source: 'github' | 'huggingface' | 'web';
+  url: string;
+  title: string;
+  author: string | null;
+  sourceDate: string | null;
+  description: string | null;
+  content: string;
+  externalLinks: string[];
+  metadata: Record<string, unknown>;
+  suggestedDraft: SuggestedDraft;
+}
+
+/**
+ * What a fetch yields on its own. Fetchers never look at the vault; matching
+ * the result against saved items is services/capture.ts's job.
+ */
+export type FetchedTarget =
+  | {
+      type: 'x_thread';
+      data: XThreadResult;
+    }
+  | {
+      type: 'web';
+      data: WebFetchResult;
+    };

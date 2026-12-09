@@ -1,0 +1,122 @@
+import { serve } from '@hono/node-server';
+import os from 'node:os';
+import { getConfig, type AppConfig } from '../config.js';
+import { openDatabase } from '../db/schema.js';
+import { VaultRepository } from '../db/vault.js';
+import { loadPresets } from '../presets/load.js';
+import { createApp, isLoopbackHost } from './app.js';
+
+export function assertSafeBindConfig(config: AppConfig): void {
+  if (!isLoopbackHost(config.host) && !config.apiToken && !config.allowUnauthenticatedLan) {
+    throw new Error(
+      [
+        `Refusing to bind ClipKura to non-loopback host "${config.host}" without authentication.`,
+        'Choose one of these safe configurations:',
+        '  1. (Recommended) Keep HOST=127.0.0.1 and expose over HTTPS via Tailscale: `tailscale serve --bg 3847`',
+        '  2. Set a strong VAULT_API_TOKEN in .env / environment before binding to a LAN/container interface',
+        '  3. Explicitly opt in (trusted isolated network only) by setting ALLOW_UNAUTHENTICATED_LAN=true',
+      ].join('\n')
+    );
+  }
+}
+
+function getNetworkHints(host: string, port: number): string[] {
+  if (isLoopbackHost(host)) {
+    return [`http://${host}:${port} (loopback only)`];
+  }
+  const urls: string[] = [`http://127.0.0.1:${port}`];
+  const nets = os.networkInterfaces();
+  for (const [name, addrs] of Object.entries(nets)) {
+    if (!addrs) continue;
+    for (const addr of addrs) {
+      if (addr.family === 'IPv4' && !addr.internal) {
+        const label = addr.address.startsWith('100.') ? `${name} / Tailscale` : name;
+        urls.push(`http://${addr.address}:${port} (${label})`);
+      }
+    }
+  }
+  return urls;
+}
+
+function main() {
+  const config = getConfig();
+  try {
+    assertSafeBindConfig(config);
+  } catch (err) {
+    console.error('');
+    console.error('===============================================');
+    console.error('  ClipKura Startup Blocked (Unsafe Bind)');
+    console.error('===============================================');
+    console.error(err instanceof Error ? err.message : String(err));
+    console.error('===============================================');
+    console.error('');
+    process.exit(1);
+  }
+
+  const db = openDatabase(config.dbPath);
+  const repo = new VaultRepository(db, { presets: loadPresets(config.presetsPath) });
+  const app = createApp(repo, config);
+
+  const server = serve(
+    {
+      fetch: app.fetch,
+      hostname: config.host,
+      port: config.port,
+    },
+    (info) => {
+      const stats = repo.getStats();
+      const authStatus = config.apiToken
+        ? 'Enabled (Bearer / X-Vault-Token on /api/*, /mcp, /media/*)'
+        : isLoopbackHost(config.host)
+          ? 'Disabled (loopback-only bind)'
+          : 'Disabled (ALLOW_UNAUTHENTICATED_LAN=true — WARNING: unauthenticated network bind!)';
+
+      console.log('');
+      console.log('===============================================');
+      console.log('  ClipKura Server Ready');
+      console.log('===============================================');
+      console.log(`  Bind:  ${config.host}:${info.port}`);
+      console.log(`  DB:    ${config.dbPath} (${stats.totalItems} items, ${stats.totalProjects} projects)`);
+      console.log(`  Auth:  ${authStatus}`);
+      console.log(
+        `  CORS:  ${
+          config.allowedOrigins.length > 0
+            ? config.allowedOrigins.join(', ')
+            : 'Same-origin only (set ALLOWED_ORIGINS for cross-origin clients)'
+        }`
+      );
+      console.log('  Web UI & API:');
+      for (const u of getNetworkHints(config.host, info.port)) {
+        console.log(`    - ${u}`);
+      }
+      if (isLoopbackHost(config.host)) {
+        console.log(`  Tailscale HTTPS: tailscale serve --bg ${info.port}`);
+      }
+      console.log(`  MCP (Streamable HTTP POST): http://127.0.0.1:${info.port}/mcp`);
+      console.log('===============================================');
+      console.log('');
+    }
+  );
+
+  const shutdown = () => {
+    server.close();
+    try {
+      db.close();
+    } catch {
+      // ignore
+    }
+    process.exit(0);
+  };
+
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+// Only start server when executed directly (allows importing assertSafeBindConfig in tests)
+const isDirectRun =
+  process.argv[1] &&
+  (process.argv[1].endsWith('server/index.ts') || process.argv[1].endsWith('server/index.js'));
+
+if (isDirectRun) {
+  main();
+}

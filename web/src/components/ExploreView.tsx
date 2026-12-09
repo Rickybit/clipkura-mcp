@@ -1,0 +1,261 @@
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  Info,
+  LayoutGrid,
+  Lightbulb,
+  List,
+  Loader2,
+  MessageSquareText,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import type { ItemKind, ItemStatus, Project, TagCount, VaultStats } from '../../../src/types';
+import type { DisplayMode } from '../hooks/useDisplayMode';
+import type { ItemSearch } from '../hooks/useItemSearch';
+import { ITEM_STATUS_ORDER, KIND_LABELS, KIND_ORDER, SORT_OPTIONS, type ListSort } from '../labels';
+import { ItemCard } from './ItemCard';
+import { ItemListRow } from './ItemListRow';
+import { TagChips } from './TagChips';
+
+const KIND_ICONS: Record<ItemKind, LucideIcon> = {
+  tweet: MessageSquareText,
+  article: BookOpen,
+  idea: Lightbulb,
+};
+
+interface ExploreViewProps {
+  search: ItemSearch;
+  stats: VaultStats | null;
+  tags: TagCount[];
+  projects: Project[];
+  displayMode: DisplayMode;
+  onChangeDisplayMode: (mode: DisplayMode) => void;
+  mobileTagsOpen: boolean;
+  onToggleMobileTags: () => void;
+  onToggleTag: (tag: string) => void;
+  onOpenItem: (id: number) => void;
+}
+
+/** The vault tab: filters, active filter chips, and the item results as cards or a list. */
+export function ExploreView({
+  search,
+  stats,
+  tags,
+  projects,
+  displayMode,
+  onChangeDisplayMode,
+  mobileTagsOpen,
+  onToggleMobileTags,
+  onToggleTag,
+  onOpenItem,
+}: ExploreViewProps) {
+  const { items, total, loading, loadingMore, selectedTags, selectedProject, kind } = search;
+
+  return (
+    <>
+      {/* Mobile-only Project & Tag filters (since .sidebar is hidden < 880px) */}
+      <div className="mobile-only mobile-filter-box">
+        <div className="row" style={{ gap: 8 }}>
+          <select
+            className="select-input"
+            aria-label="プロジェクトで絞り込み"
+            style={{ flex: 1, minWidth: 0 }}
+            value={selectedProject}
+            onChange={(e) => search.setSelectedProject(e.target.value)}
+          >
+            <option value="">すべてのプロジェクト</option>
+            {projects.map((p) => (
+              <option key={p.slug} value={p.slug}>
+                {p.name} ({p.itemCount ?? 0})
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className={`btn btn-sm ${selectedTags.length > 0 ? 'btn-primary' : ''}`}
+            onClick={onToggleMobileTags}
+            aria-expanded={mobileTagsOpen}
+          >
+            <SlidersHorizontal size={13} />
+            タグ{selectedTags.length > 0 ? ` (${selectedTags.length})` : ''}
+            {mobileTagsOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          </button>
+        </div>
+        {mobileTagsOpen && (
+          <div className="tag-cloud" style={{ marginTop: 10, padding: 0 }}>
+            <TagChips tags={tags} limit={30} selectedTags={selectedTags} onToggleTag={onToggleTag} />
+          </div>
+        )}
+      </div>
+
+      {stats && stats.sampleItems > 0 && (
+        <div className="sample-notice" role="note">
+          <Info size={14} aria-hidden="true" />
+          <span>
+            サンプルデータ（{stats.sampleItems}件）を表示しています。自分のアイテムを追加するか、データを取り込むと、サンプルは自動で削除されます。
+          </span>
+        </div>
+      )}
+
+      <div className="filter-bar">
+        <div className="filter-group">
+          <div className="seg-group">
+            <button
+              type="button"
+              className={`seg-btn ${kind === '' ? 'active' : ''}`}
+              onClick={() => search.setKind('')}
+            >
+              すべて <span className="mono" style={{ opacity: 0.7 }}>{stats?.totalItems ?? 0}</span>
+            </button>
+            {KIND_ORDER.map((k) => {
+              const Icon = KIND_ICONS[k];
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  className={`seg-btn ${kind === k ? 'active' : ''}`}
+                  onClick={() => search.setKind(k)}
+                >
+                  <Icon size={12} />
+                  {KIND_LABELS[k]} <span className="mono" style={{ opacity: 0.7 }}>{stats?.byKind[k] ?? 0}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <select
+            className="select-input"
+            aria-label="ステータス絞り込み"
+            value={search.statusFilter}
+            onChange={(e) => search.setStatusFilter(e.target.value as ItemStatus | '')}
+          >
+            <option value="">ステータス: すべて</option>
+            {ITEM_STATUS_ORDER.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            className={`pill-toggle ${search.hasMemoOnly ? 'active' : ''}`}
+            onClick={() => search.setHasMemoOnly((v) => !v)}
+          >
+            メモあり
+          </button>
+        </div>
+
+        <div className="filter-group">
+          <span className="mono" style={{ color: 'var(--ink-subtle)' }}>
+            {items.length} / {total} items
+          </span>
+          {!search.debouncedQuery && (
+            <select
+              className="select-input"
+              aria-label="並び替え"
+              value={search.sort}
+              onChange={(e) => search.setSort(e.target.value as ListSort)}
+            >
+              {SORT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="seg-group" title="表示切替">
+            <button
+              type="button"
+              className={`seg-btn ${displayMode === 'grid' ? 'active' : ''}`}
+              onClick={() => onChangeDisplayMode('grid')}
+              title="カード表示"
+              aria-label="カード表示"
+            >
+              <LayoutGrid size={13} />
+            </button>
+            <button
+              type="button"
+              className={`seg-btn ${displayMode === 'list' ? 'active' : ''}`}
+              onClick={() => onChangeDisplayMode('list')}
+              title="リスト表示（高密度）"
+              aria-label="リスト表示"
+            >
+              <List size={13} />
+            </button>
+          </div>
+          {search.hasActiveFilters && (
+            <button type="button" className="btn btn-sm" onClick={search.clearFilters}>
+              クリア
+            </button>
+          )}
+        </div>
+      </div>
+
+      {(selectedTags.length > 0 || selectedProject) && (
+        <div className="row-wrap" style={{ marginBottom: 14 }}>
+          {selectedProject && (
+            <span className="proj-badge row" style={{ gap: 5, padding: '3px 9px' }}>
+              project:{selectedProject}
+              <button
+                type="button"
+                onClick={() => search.setSelectedProject('')}
+                aria-label={`プロジェクト ${selectedProject} の絞り込みを解除`}
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  cursor: 'pointer',
+                  padding: 0,
+                  display: 'inline-flex',
+                  color: 'inherit',
+                }}
+              >
+                <X size={12} />
+              </button>
+            </span>
+          )}
+          {selectedTags.map((t) => (
+            <button type="button" key={t} className="tag-chip selected" onClick={() => onToggleTag(t)}>
+              #{t} <X size={11} />
+            </button>
+          ))}
+        </div>
+      )}
+
+      {loading ? (
+        <div style={{ padding: 48, textAlign: 'center', color: 'var(--ink-subtle)' }}>検索中...</div>
+      ) : items.length === 0 ? (
+        <div className="info-panel" style={{ textAlign: 'center', padding: 44 }}>
+          <div style={{ fontWeight: 600, color: 'var(--ink)' }}>一致するアイテムが見つかりませんでした</div>
+          <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+            検索語を変えるか、右上の「追加 / URL取得」（ショートカット <span className="kbd">N</span>）から登録できます。
+          </div>
+        </div>
+      ) : displayMode === 'list' ? (
+        <div className="list-panel">
+          {items.map((item) => (
+            <ItemListRow key={item.id} item={item} onOpen={onOpenItem} />
+          ))}
+        </div>
+      ) : (
+        <div className="cards-grid">
+          {items.map((item) => (
+            <ItemCard key={item.id} item={item} onOpen={onOpenItem} onToggleTag={onToggleTag} />
+          ))}
+        </div>
+      )}
+
+      {!loading && items.length > 0 && items.length < total && (
+        <div className="load-more-bar">
+          <button type="button" className="btn" onClick={search.loadMore} disabled={loadingMore}>
+            {loadingMore && <Loader2 size={14} className="spin" />}
+            {loadingMore ? '読み込み中...' : `さらに読み込む（${items.length} / ${total} 件）`}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

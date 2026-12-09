@@ -1,0 +1,236 @@
+import type {
+  CaptureFetchResult,
+  ItemKind,
+  ItemLinkView,
+  ItemStatus,
+  LinkRelation,
+  Project,
+  ProjectContextPack,
+  ProjectDetail,
+  ProjectItemRole,
+  ProjectStatus,
+  SearchItemsParams,
+  SearchItemsResult,
+  TagCount,
+  VaultItemDetail,
+  VaultStats,
+} from '../../src/types';
+
+// Kept from the old IdeaVault name so settings saved in the browser survive the rename.
+const TOKEN_STORAGE_KEY = 'ideavault_api_token';
+
+export function getSavedToken(): string {
+  return localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+}
+
+export function setSavedToken(token: string): void {
+  if (token.trim()) localStorage.setItem(TOKEN_STORAGE_KEY, token.trim());
+  else localStorage.removeItem(TOKEN_STORAGE_KEY);
+}
+
+async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
+  const token = getSavedToken();
+  const headers: Record<string, string> = {
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+  if (init?.body && !headers['content-type']) {
+    headers['content-type'] = 'application/json';
+  }
+  if (token) {
+    headers['authorization'] = `Bearer ${token}`;
+  }
+  const res = await fetch(url, { ...init, headers });
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try {
+      const errJson = (await res.json()) as { error?: string };
+      if (errJson.error) msg = errJson.error;
+    } catch {
+      // ignore
+    }
+    throw new Error(msg);
+  }
+  return (await res.json()) as T;
+}
+
+export const api = {
+  getStats: () => apiFetch<VaultStats>('/api/stats'),
+  getTags: () => apiFetch<{ tags: TagCount[] }>('/api/tags'),
+
+  searchItems: (
+    params: {
+      q?: string;
+      kind?: ItemKind | '';
+      status?: ItemStatus | '';
+      project?: string;
+      tags?: string[];
+      hasMemo?: boolean;
+      sort?: SearchItemsParams['sort'];
+      limit?: number;
+      offset?: number;
+    },
+    signal?: AbortSignal
+  ) => {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set('q', params.q);
+    if (params.kind) qs.set('kind', params.kind);
+    if (params.status) qs.set('status', params.status);
+    if (params.project) qs.set('project', params.project);
+    if (params.tags && params.tags.length > 0) qs.set('tags', params.tags.join(','));
+    if (params.hasMemo) qs.set('hasMemo', 'true');
+    if (params.sort) qs.set('sort', params.sort);
+    if (params.limit) qs.set('limit', String(params.limit));
+    if (params.offset) qs.set('offset', String(params.offset));
+    return apiFetch<SearchItemsResult>(`/api/items?${qs.toString()}`, { signal });
+  },
+
+  getItem: (id: number, signal?: AbortSignal) => apiFetch<VaultItemDetail>(`/api/items/${id}`, { signal }),
+
+  createItem: (payload: {
+    kind: ItemKind;
+    title: string;
+    body: string;
+    url?: string | null;
+    author?: string | null;
+    memo?: string | null;
+    sourceDate?: string | null;
+    status?: ItemStatus;
+    tags?: string[];
+    rawMetadata?: Record<string, unknown> | null;
+    projectSlugs?: Array<{ slug: string; role?: ProjectItemRole; note?: string | null }>;
+    pairedIdea?: { title: string; body: string; tags?: string[] };
+  }) =>
+    apiFetch<{ item: VaultItemDetail; pairedIdea: VaultItemDetail | null }>('/api/items', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateItem: (
+    id: number,
+    patch: {
+      kind?: ItemKind;
+      title?: string;
+      body?: string;
+      url?: string | null;
+      author?: string | null;
+      memo?: string | null;
+      sourceDate?: string | null;
+      status?: ItemStatus;
+      tags?: string[];
+    }
+  ) =>
+    apiFetch<VaultItemDetail>(`/api/items/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+
+  deleteItem: (id: number) =>
+    apiFetch<{ ok: boolean }>(`/api/items/${id}`, { method: 'DELETE' }),
+
+  linkItems: (sourceId: number, targetId: number, relation: LinkRelation = 'related') =>
+    apiFetch<{ links: ItemLinkView[] }>(`/api/items/${sourceId}/links`, {
+      method: 'POST',
+      body: JSON.stringify({ targetId, relation }),
+    }),
+
+  unlinkItems: (sourceId: number, targetId: number) =>
+    apiFetch<{ ok: boolean }>(`/api/items/${sourceId}/links/${targetId}`, { method: 'DELETE' }),
+
+  fetchUrl: (
+    url: string,
+    mode: 'thread' | 'post' = 'thread',
+    allowFxTwitterFallback = false
+  ) =>
+    apiFetch<CaptureFetchResult>('/api/fetch', {
+      method: 'POST',
+      body: JSON.stringify({ url, mode, allowFxTwitterFallback }),
+    }),
+
+  listProjects: () => apiFetch<{ projects: Project[] }>('/api/projects'),
+  getProject: (slug: string) => apiFetch<ProjectDetail>(`/api/projects/${slug}`),
+  upsertProject: (payload: {
+    slug?: string;
+    name: string;
+    description?: string;
+    goal?: string;
+    constraints?: string;
+    status?: ProjectStatus;
+  }) =>
+    apiFetch<Project>('/api/projects', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteProject: (slug: string) =>
+    apiFetch<{ ok: boolean }>(`/api/projects/${slug}`, { method: 'DELETE' }),
+
+  assignItemToProject: (slug: string, itemId: number, role: ProjectItemRole, note?: string) =>
+    apiFetch<{ ok: boolean; project: ProjectDetail | null }>(`/api/projects/${slug}/items`, {
+      method: 'POST',
+      body: JSON.stringify({ itemId, role, note: note || null }),
+    }),
+  removeItemFromProject: (slug: string, itemId: number) =>
+    apiFetch<{ ok: boolean }>(`/api/projects/${slug}/items/${itemId}`, { method: 'DELETE' }),
+
+  getProjectBrief: (slug: string, focus?: string) => {
+    const qs = new URLSearchParams();
+    if (focus) qs.set('focus', focus);
+    return apiFetch<ProjectContextPack>(`/api/projects/${slug}/brief?${qs.toString()}`);
+  },
+
+  importJson: (data: unknown, bootstrapProjects: boolean) =>
+    apiFetch<{
+      ok: boolean;
+      imported: number;
+      skipped: number;
+      linksCreated: number;
+      projectsCreated: number;
+      stats: VaultStats;
+    }>(
+      '/api/import',
+      {
+        method: 'POST',
+        body: JSON.stringify({ data, autoLink: true, bootstrapProjects }),
+      }
+    ),
+
+  downloadExport: async (format: 'v2' | 'legacy' = 'v2'): Promise<{ filename: string }> => {
+    const token = getSavedToken();
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['authorization'] = `Bearer ${token}`;
+    }
+    const res = await fetch(`/api/export?format=${encodeURIComponent(format)}`, {
+      method: 'GET',
+      headers,
+    });
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try {
+        const errJson = (await res.json()) as { error?: string };
+        if (errJson.error) msg = errJson.error;
+      } catch {
+        // ignore
+      }
+      throw new Error(msg);
+    }
+
+    const disposition = res.headers.get('content-disposition') || '';
+    const match = disposition.match(/filename="?([^";\n]+)"?/i);
+    const fallbackName = `clipkura-${format}-${new Date().toISOString().slice(0, 10)}.json`;
+    const filename = match?.[1] || fallbackName;
+
+    const blob = await res.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const a = document.createElement('a');
+      a.href = objectUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    }
+    return { filename };
+  },
+};

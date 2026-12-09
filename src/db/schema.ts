@@ -1,0 +1,226 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+export const SCHEMA_VERSION = 3;
+
+export interface SchemaInitResult {
+  previousVersion: number;
+  schemaVersion: number;
+  ftsRebuilt: boolean;
+}
+
+export function openDatabase(dbPath: string): DatabaseSync {
+  if (dbPath !== ':memory:') {
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  }
+  const db = new DatabaseSync(dbPath);
+  try {
+    assertFts5Available(db);
+  } catch (err) {
+    db.close();
+    throw err;
+  }
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec('PRAGMA foreign_keys = ON;');
+  db.exec('PRAGMA busy_timeout = 5000;');
+  initializeSchema(db);
+  return db;
+}
+
+/**
+ * Search needs SQLite's FTS5, which node:sqlite only ships with from Node
+ * 22.16 (22.x) and 24.0. Older Node versions fail here with a clear message
+ * instead of "no such module: fts5" halfway through creating the schema.
+ */
+export function assertFts5Available(db: Pick<DatabaseSync, 'prepare'>): void {
+  const row = db.prepare("SELECT sqlite_compileoption_used('ENABLE_FTS5') AS ok").get() as { ok?: unknown } | undefined;
+  if (Number(row?.ok) !== 1) {
+    throw new Error(
+      `The SQLite built into Node.js ${process.version} has no FTS5, which ClipKura needs for search. ` +
+        'Use Node.js 22.16 or later on the 22 line, or 24 or later.'
+    );
+  }
+}
+
+function populateFtsFromItems(db: DatabaseSync): void {
+  db.exec(`
+    DELETE FROM items_fts;
+    INSERT INTO items_fts (rowid, title, body, memo, tags_text, author, url)
+    SELECT
+      i.id,
+      i.title,
+      i.body,
+      COALESCE(i.memo, ''),
+      COALESCE(
+        (
+          SELECT GROUP_CONCAT(t.name, ' ')
+          FROM item_tags it
+          JOIN tags t ON t.id = it.tag_id
+          WHERE it.item_id = i.id
+        ),
+        ''
+      ),
+      COALESCE(i.author, ''),
+      COALESCE(i.url, '')
+    FROM items i;
+  `);
+}
+
+export function initializeSchema(db: DatabaseSync): SchemaInitResult {
+  const versionRow = db.prepare('PRAGMA user_version').get() as { user_version: number } | undefined;
+  const previousVersion = Number(versionRow?.user_version ?? 0);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL CHECK (kind IN ('tweet', 'article', 'idea')),
+      title TEXT NOT NULL,
+      body TEXT NOT NULL DEFAULT '',
+      url TEXT,
+      canonical_url TEXT,
+      author TEXT,
+      memo TEXT,
+      source_date TEXT,
+      status TEXT NOT NULL DEFAULT 'reference' CHECK (status IN ('inbox', 'active', 'reference', 'done', 'archived')),
+      raw_metadata TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_items_kind ON items(kind);
+    CREATE INDEX IF NOT EXISTS idx_items_status ON items(status);
+    CREATE INDEX IF NOT EXISTS idx_items_canonical_url ON items(canonical_url);
+    CREATE INDEX IF NOT EXISTS idx_items_source_date ON items(source_date);
+    CREATE INDEX IF NOT EXISTS idx_items_created_at ON items(created_at);
+    CREATE INDEX IF NOT EXISTS idx_items_updated_at ON items(updated_at);
+
+    CREATE TABLE IF NOT EXISTS tags (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE
+    );
+
+    CREATE TABLE IF NOT EXISTS item_tags (
+      item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+      PRIMARY KEY (item_id, tag_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_item_tags_tag_id ON item_tags(tag_id);
+
+    CREATE TABLE IF NOT EXISTS item_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      source_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      target_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      relation TEXT NOT NULL CHECK (relation IN ('inspired_by', 'related', 'explains', 'implements', 'supersedes')),
+      note TEXT,
+      created_at TEXT NOT NULL,
+      UNIQUE (source_id, target_id, relation)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_item_links_source ON item_links(source_id);
+    CREATE INDEX IF NOT EXISTS idx_item_links_target ON item_links(target_id);
+
+    CREATE TABLE IF NOT EXISTS suppressed_links (
+      source_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      target_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      PRIMARY KEY (source_id, target_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS projects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      goal TEXT NOT NULL DEFAULT '',
+      constraints TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'planning', 'paused', 'done')),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS project_items (
+      project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      role TEXT NOT NULL DEFAULT 'reference' CHECK (role IN ('idea', 'reference', 'architecture', 'ui_design', 'model_tool', 'decision', 'todo')),
+      note TEXT,
+      added_at TEXT NOT NULL,
+      PRIMARY KEY (project_id, item_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_project_items_item ON project_items(item_id);
+
+    -- Items loaded from the bundled sample data. They are deleted as soon as
+    -- the vault gets an item of its own (see ItemRepository.purgeSampleItems).
+    CREATE TABLE IF NOT EXISTS sample_items (
+      item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE
+    );
+  `);
+
+  let ftsRebuilt = false;
+  const ftsExists = db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'items_fts'")
+    .get() as { name: string } | undefined;
+
+  if (ftsExists) {
+    const ftsCols = db.prepare('PRAGMA table_info(items_fts)').all() as Array<{ name: string }>;
+    const hasUrlCol = ftsCols.some((c) => c.name === 'url');
+    if (!hasUrlCol) {
+      db.exec('BEGIN');
+      try {
+        db.exec('DROP TABLE items_fts');
+        db.exec(`
+          CREATE VIRTUAL TABLE items_fts USING fts5(
+            title,
+            body,
+            memo,
+            tags_text,
+            author,
+            url,
+            tokenize='trigram'
+          );
+        `);
+        populateFtsFromItems(db);
+        db.exec('COMMIT');
+        ftsRebuilt = true;
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+    }
+  } else {
+    db.exec(`
+      CREATE VIRTUAL TABLE items_fts USING fts5(
+        title,
+        body,
+        memo,
+        tags_text,
+        author,
+        url,
+        tokenize='trigram'
+      );
+    `);
+    const itemCount = (db.prepare('SELECT COUNT(*) AS cnt FROM items').get() as { cnt: number }).cnt;
+    if (Number(itemCount) > 0) {
+      db.exec('BEGIN');
+      try {
+        populateFtsFromItems(db);
+        db.exec('COMMIT');
+        ftsRebuilt = true;
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+    }
+  }
+
+  if (previousVersion < SCHEMA_VERSION) {
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION};`);
+  }
+
+  return {
+    previousVersion,
+    schemaVersion: SCHEMA_VERSION,
+    ftsRebuilt,
+  };
+}

@@ -1,0 +1,37 @@
+import { Hono } from 'hono';
+import type { AppConfig } from '../config.js';
+import type { VaultRepository } from '../db/vault.js';
+import type { CaptureDeps } from '../services/capture.js';
+import { handleError } from './http.js';
+import { installSecurity } from './middleware/security.js';
+import { registerBackupRoutes } from './routes/backup.js';
+import { registerCaptureRoutes } from './routes/capture.js';
+import type { RouteContext } from './routes/context.js';
+import { registerItemsRoutes } from './routes/items.js';
+import { registerMcpRoutes } from './routes/mcp.js';
+import { registerMediaRoutes } from './routes/media.js';
+import { registerMetaRoutes } from './routes/meta.js';
+import { registerProjectsRoutes } from './routes/projects.js';
+import { registerWebRoutes } from './routes/web.js';
+
+export { isLoopbackHost, verifyApiToken } from './middleware/security.js';
+
+export function createApp(repo: VaultRepository, config: AppConfig, deps: CaptureDeps = {}): Hono {
+  const app = new Hono();
+  const ctx: RouteContext = { repo, config, deps };
+
+  installSecurity(app, config);
+  app.onError(handleError);
+
+  // Order matters: the web UI catch-all must come last.
+  registerMetaRoutes(app, ctx);
+  registerItemsRoutes(app, ctx);
+  registerProjectsRoutes(app, ctx);
+  registerCaptureRoutes(app, ctx);
+  registerBackupRoutes(app, ctx);
+  registerMcpRoutes(app, ctx);
+  registerMediaRoutes(app, ctx);
+  registerWebRoutes(app, ctx);
+
+  return app;
+}

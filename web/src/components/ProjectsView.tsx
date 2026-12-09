@@ -1,0 +1,514 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Check,
+  Compass,
+  Copy,
+  Pin,
+  Plus,
+  Sparkles,
+  Target,
+  Trash2,
+} from 'lucide-react';
+import type { Project, ProjectContextPack, ProjectDetail, ProjectItemRole } from '../../../src/types';
+import { api } from '../api';
+import { ROLE_SECTION_LABELS, ROLE_SECTION_ORDER } from '../labels';
+import { copyToClipboard, kindLabel, onActivateKeyDown } from '../utils';
+
+interface ProjectsViewProps {
+  projects: Project[];
+  onRefreshProjects: () => void;
+  onSelectItem: (id: number) => void;
+}
+
+export function ProjectsView({
+  projects,
+  onRefreshProjects,
+  onSelectItem,
+}: ProjectsViewProps) {
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [detail, setDetail] = useState<ProjectDetail | null>(null);
+  const [brief, setBrief] = useState<ProjectContextPack | null>(null);
+  const [focusQuery, setFocusQuery] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [loadingProject, setLoadingProject] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newSlug, setNewSlug] = useState('');
+  const [newGoal, setNewGoal] = useState('');
+  const [newConstraints, setNewConstraints] = useState('');
+
+  const [editingMeta, setEditingMeta] = useState(false);
+  const [editGoal, setEditGoal] = useState('');
+  const [editConstraints, setEditConstraints] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+
+  const loadSeqRef = useRef(0);
+
+  const loadProject = useCallback(async (slug: string, focus?: string) => {
+    const seq = ++loadSeqRef.current;
+    setLoadingProject(true);
+    setError('');
+    try {
+      const [p, b] = await Promise.all([api.getProject(slug), api.getProjectBrief(slug, focus)]);
+      if (seq !== loadSeqRef.current) return;
+      setDetail(p);
+      setBrief(b);
+      setEditDesc(p.description);
+      setEditGoal(p.goal);
+      setEditConstraints(p.constraints);
+    } catch (err) {
+      if (seq !== loadSeqRef.current) return;
+      setError(`プロジェクトの読み込みに失敗しました: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      if (seq === loadSeqRef.current) {
+        setLoadingProject(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (selectedSlug) {
+      // Reset focusQuery & edit state when switching to a different project
+      setFocusQuery('');
+      setEditingMeta(false);
+      setCopied(false);
+      void loadProject(selectedSlug, undefined);
+    } else {
+      setDetail(null);
+      setBrief(null);
+      setFocusQuery('');
+      setEditingMeta(false);
+      setError('');
+    }
+  }, [selectedSlug, loadProject]);
+
+  const handleRefreshBrief = async () => {
+    if (!selectedSlug || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const b = await api.getProjectBrief(selectedSlug, focusQuery.trim() || undefined);
+      setBrief(b);
+    } catch (err) {
+      setError(`ブリーフ生成に失敗しました: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCopyBrief = async () => {
+    if (!brief) return;
+    setError('');
+    const ok = await copyToClipboard(brief.markdown);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } else {
+      setError('クリップボードへのコピーに失敗しました。ブリーフを手動で選択してコピーしてください。');
+    }
+  };
+
+  const handleCreateProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim() || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const p = await api.upsertProject({
+        name: newName.trim(),
+        slug: newSlug.trim() || undefined,
+        goal: newGoal.trim(),
+        constraints: newConstraints.trim(),
+      });
+      setCreating(false);
+      setNewName('');
+      setNewSlug('');
+      setNewGoal('');
+      setNewConstraints('');
+      onRefreshProjects();
+      setSelectedSlug(p.slug);
+    } catch (err) {
+      setError(`プロジェクト作成に失敗しました: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveMeta = async () => {
+    if (!detail || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api.upsertProject({
+        slug: detail.slug,
+        name: detail.name,
+        description: editDesc,
+        goal: editGoal,
+        constraints: editConstraints,
+        status: detail.status,
+      });
+      setEditingMeta(false);
+      onRefreshProjects();
+      await loadProject(detail.slug, focusQuery.trim() || undefined);
+    } catch (err) {
+      setError(`プロジェクト更新に失敗しました: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    if (!detail || busy) return;
+    if (
+      !confirm(
+        `プロジェクト「${detail.name}」(${detail.slug}) を削除しますか？（含まれるアイテム自体は削除されません）`
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await api.deleteProject(detail.slug);
+      setSelectedSlug(null);
+      onRefreshProjects();
+    } catch (err) {
+      setError(`プロジェクト削除に失敗しました: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (selectedSlug) {
+    if (loadingProject && !detail) {
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <button type="button" className="btn btn-sm" onClick={() => setSelectedSlug(null)}>
+              <ArrowLeft size={14} /> プロジェクト一覧へ
+            </button>
+          </div>
+          <div style={{ padding: 32, color: 'var(--ink-subtle)' }}>プロジェクトを読み込み中...</div>
+        </div>
+      );
+    }
+
+    if (!detail) {
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <button type="button" className="btn btn-sm" onClick={() => setSelectedSlug(null)}>
+              <ArrowLeft size={14} /> プロジェクト一覧へ
+            </button>
+          </div>
+          {error && <div className="alert alert-err">{error}</div>}
+        </div>
+      );
+    }
+
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-sm" onClick={() => setSelectedSlug(null)}>
+            <ArrowLeft size={14} /> プロジェクト一覧へ
+          </button>
+          <span style={{ fontSize: 12.5, color: 'var(--ink-subtle)' }}>
+            MCP Tool: <code>vault_get_project_context(projectSlug=&quot;{detail.slug}&quot;)</code>
+          </span>
+        </div>
+
+        {error && <div className="alert alert-err">{error}</div>}
+
+        <div className="info-panel">
+          <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 20, letterSpacing: '-0.02em' }}>{detail.name}</h2>
+              <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)', marginTop: 3 }}>
+                slug: <code>{detail.slug}</code> · <span className="mono">{detail.items.length}</span> アイテム
+              </div>
+            </div>
+            <div className="row" style={{ gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={busy}
+                onClick={() => setEditingMeta((v) => !v)}
+              >
+                {editingMeta ? 'キャンセル' : 'ゴール・制約を編集'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-danger"
+                disabled={busy}
+                onClick={() => void handleDeleteProject()}
+                title="プロジェクトを削除"
+                aria-label="プロジェクトを削除"
+              >
+                <Trash2 size={13} /> 削除
+              </button>
+            </div>
+          </div>
+
+          {editingMeta ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="field">
+                <label>概要</label>
+                <input className="input" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} />
+              </div>
+              <div className="field">
+                <label>ゴール</label>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 70 }}
+                  value={editGoal}
+                  onChange={(e) => setEditGoal(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label>制約・設計方針（AIエージェントが最優先で参照します）</label>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 90 }}
+                  value={editConstraints}
+                  onChange={(e) => setEditConstraints(e.target.value)}
+                />
+              </div>
+              <div>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={busy}
+                  onClick={() => void handleSaveMeta()}
+                >
+                  保存してブリーフ更新
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13.5 }}>
+              {detail.description && <p style={{ margin: 0 }}>{detail.description}</p>}
+              {detail.goal && (
+                <div className="row" style={{ gap: 6, alignItems: 'flex-start' }}>
+                  <Target size={14} color="var(--primary-hover)" style={{ marginTop: 3, flexShrink: 0 }} />
+                  <div>
+                    <strong>ゴール:</strong> {detail.goal}
+                  </div>
+                </div>
+              )}
+              {detail.constraints && (
+                <div className="row" style={{ gap: 6, alignItems: 'flex-start', color: 'var(--ink-subtle)' }}>
+                  <Compass size={14} style={{ marginTop: 3, flexShrink: 0 }} />
+                  <div style={{ whiteSpace: 'pre-wrap' }}>
+                    <strong>制約・方針:</strong>
+                    {'\n'}
+                    {detail.constraints}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* AI Agent Context Pack Studio */}
+        <div className="info-panel">
+          <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <div className="row">
+              <Sparkles size={15} color="var(--primary-hover)" />
+              <h3 style={{ margin: 0, fontSize: 15.5, letterSpacing: '-0.015em' }}>
+                AIエージェント向けコンテキストブリーフ
+              </h3>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => void handleCopyBrief()}
+              disabled={!brief}
+            >
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              {copied ? 'コピーしました' : 'Markdownをコピー'}
+            </button>
+          </div>
+          <div className="row">
+            <input
+              className="input"
+              style={{ flex: 1, minWidth: 180 }}
+              placeholder="タスクのフォーカス語で絞り込み（例：キーマップ レイヤー / 水やり 通知 / 省電力）"
+              value={focusQuery}
+              onChange={(e) => setFocusQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void handleRefreshBrief();
+              }}
+            />
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() => void handleRefreshBrief()}
+            >
+              絞り込み生成
+            </button>
+          </div>
+          {brief && (
+            <>
+              <div style={{ fontSize: 12, color: 'var(--ink-subtle)' }}>
+                対象アイテム: <span className="mono">{brief.includedItems.length}</span> 件（紐づく元ツイート・記事の自動展開を含む）
+              </div>
+              <div className="brief-box">{brief.markdown}</div>
+            </>
+          )}
+        </div>
+
+        {/* Grouped items */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {ROLE_SECTION_ORDER.map((role) => {
+            const entries = detail.items.filter((e) => e.role === role);
+            if (entries.length === 0) return null;
+            return (
+              <div key={role} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <h3 style={{ margin: 0, fontSize: 15 }}>
+                  {ROLE_SECTION_LABELS[role]} ({entries.length})
+                </h3>
+                <div className="cards-grid">
+                  {entries.map((entry) => (
+                    <div
+                      key={entry.item.id}
+                      className="item-card"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => onSelectItem(entry.item.id)}
+                      onKeyDown={onActivateKeyDown(() => onSelectItem(entry.item.id))}
+                    >
+                      <div className="card-meta-top">
+                        <span className={`kind-badge kind-${entry.item.kind}`}>
+                          <span className="kind-dot" />
+                          {kindLabel(entry.item.kind)}
+                        </span>
+                        <span className="mono" style={{ color: 'var(--ink-tertiary)' }}>
+                          #{entry.item.id} {entry.item.author || ''}
+                        </span>
+                      </div>
+                      <h4 className="card-title">{entry.item.title}</h4>
+                      {(entry.note || entry.item.memo) && (
+                        <div className="card-memo">
+                          <Pin size={11} style={{ flexShrink: 0 }} />
+                          <span>{entry.note || entry.item.memo}</span>
+                        </div>
+                      )}
+                      <p className="card-excerpt">{entry.item.body}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <div>
+          <h2 style={{ margin: 0, fontSize: 20, letterSpacing: '-0.02em' }}>プロジェクト</h2>
+          <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+            関連するツイート・記事・アイデアを束ねて、AIエージェントへ高精度な設計コンテキストを渡せます。
+          </div>
+        </div>
+        <button type="button" className="btn btn-primary" onClick={() => setCreating((v) => !v)}>
+          <Plus size={15} /> 新規プロジェクト
+        </button>
+      </div>
+
+      {error && <div className="alert alert-err">{error}</div>}
+
+      {creating && (
+        <form className="info-panel" onSubmit={handleCreateProject}>
+          <div className="row">
+            <div className="field" style={{ flex: 1, minWidth: 180 }}>
+              <label>プロジェクト名 *</label>
+              <input
+                className="input"
+                required
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="例：自作キーボード"
+              />
+            </div>
+            <div className="field field-fixed" style={{ width: 200 }}>
+              <label>slug（英数字・MCP指定用）</label>
+              <input
+                className="input"
+                value={newSlug}
+                onChange={(e) => setNewSlug(e.target.value)}
+                placeholder="keyboard"
+              />
+            </div>
+          </div>
+          <div className="field">
+            <label>ゴール</label>
+            <input
+              className="input"
+              value={newGoal}
+              onChange={(e) => setNewGoal(e.target.value)}
+              placeholder="このプロジェクトで実現したいこと"
+            />
+          </div>
+          <div className="field">
+            <label>制約・設計方針</label>
+            <textarea
+              className="textarea"
+              style={{ minHeight: 72 }}
+              value={newConstraints}
+              onChange={(e) => setNewConstraints(e.target.value)}
+              placeholder="ハード制約、好みの技術スタック、注意点など"
+            />
+          </div>
+          <div className="row" style={{ justifyContent: 'flex-end' }}>
+            <button type="button" className="btn" onClick={() => setCreating(false)}>
+              キャンセル
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              作成
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="project-grid">
+        {projects.map((p) => (
+          <div
+            key={p.slug}
+            className="project-card"
+            role="button"
+            tabIndex={0}
+            onClick={() => setSelectedSlug(p.slug)}
+            onKeyDown={onActivateKeyDown(() => setSelectedSlug(p.slug))}
+          >
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <span className="proj-badge">{p.slug}</span>
+              <span className="mono" style={{ fontSize: 12, color: 'var(--ink-tertiary)' }}>
+                {p.itemCount ?? 0} items
+              </span>
+            </div>
+            <h3 style={{ margin: 0, fontSize: 16, letterSpacing: '-0.015em' }}>{p.name}</h3>
+            {p.description && (
+              <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-subtle)' }}>{p.description}</p>
+            )}
+            <div className="mini-tags" style={{ marginTop: 'auto' }}>
+              {Object.entries(p.roleCounts || {}).map(([role, cnt]) => (
+                <span key={role} className="mini-tag">
+                  {ROLE_SECTION_LABELS[role as ProjectItemRole] || role}: {cnt}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

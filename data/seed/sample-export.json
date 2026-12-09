@@ -1,0 +1,822 @@
+{
+  "exportedAt": "2026-12-08",
+  "sample": true,
+  "note": "Fictional sample data for tests and first runs. Every title, body, memo, author and URL is made up. Marked as sample: the items are deleted once the vault gets items of its own.",
+  "total": 41,
+  "items": [
+    {
+      "id": 1,
+      "kind": "tweet",
+      "title": "@example_maker：分割キーボードのキーマップをレイヤーで整理した",
+      "body": "自作の分割キーボードで、記号と数字を別のレイヤーに分けた。親指キーを押している間だけレイヤーが切り替わるので、ホームポジションから手を離さずに済む。ファームウェアは ZMK。",
+      "url": "https://x.com/example_maker/status/1890000000000000001",
+      "author": "@example_maker",
+      "sourceDate": "2026-10-02",
+      "tags": [
+        "自作キーボード",
+        "キーマップ",
+        "レイヤー",
+        "ZMK"
+      ],
+      "memo": "自作キーボードのキーマップの参考",
+      "createdAt": "2026-11-28T16:00:00.000Z"
+    },
+    {
+      "id": 2,
+      "kind": "article",
+      "title": "キーキャップの配色と配置の決め方（解説記事）",
+      "body": "よく使うキーだけ色を変えると、配列に慣れるまでの迷いが減る。修飾キーは外側に、レイヤーキーは親指の位置にまとめる配置を紹介する。",
+      "url": "https://example.com/blog/keycap-colors",
+      "author": "example blog",
+      "sourceDate": "2026-10-05",
+      "tags": [
+        "自作キーボード",
+        "配色",
+        "UI",
+        "デザイン"
+      ],
+      "createdAt": "2026-11-28T23:00:00.000Z"
+    },
+    {
+      "id": 3,
+      "kind": "tweet",
+      "title": "@maker_notes：無線の分割キーボードを省電力にするメモ",
+      "body": "BLE の接続間隔を広げて、しばらく触らないとスリープするようにした。コイン電池でも数か月もつ。ZMK なら設定を数行変えるだけで済む。",
+      "url": "https://x.com/maker_notes/status/1890000000000000002",
+      "author": "@maker_notes",
+      "sourceDate": "2026-10-08",
+      "tags": [
+        "無線",
+        "省電力",
+        "ZMK",
+        "ファームウェア"
+      ],
+      "memo": "自作キーボードの無線化に使えるか、後でやる",
+      "createdAt": "2026-11-29T06:00:00.000Z"
+    },
+    {
+      "id": 4,
+      "kind": "idea",
+      "title": "親指でレイヤーを切り替える分割キーボード",
+      "body": "自作キーボードの左右の親指キーにレイヤー切り替えを割り当てる。今どのレイヤーにいるかは LED の色で知らせる。参考: https://x.com/example_maker/status/1890000000000000001",
+      "tags": [
+        "自作キーボード",
+        "アイデア",
+        "レイヤー",
+        "キーマップ"
+      ],
+      "memo": "自作キーボードの操作設計",
+      "createdAt": "2026-11-29T13:00:00.000Z"
+    },
+    {
+      "id": 5,
+      "kind": "article",
+      "title": "example-org/keymap-viewer: キーマップを図にするツール",
+      "body": "キーマップの設定ファイルを読み込み、レイヤーごとの配列図を描くツール。ZMK と QMK の両方の設定ファイルに対応する。",
+      "url": "https://github.com/example-org/keymap-viewer",
+      "author": "example-org",
+      "sourceDate": "2026-10-11",
+      "tags": [
+        "GitHub",
+        "自作キーボード",
+        "ファームウェア",
+        "UI"
+      ],
+      "createdAt": "2026-11-29T20:00:00.000Z"
+    },
+    {
+      "id": 6,
+      "kind": "idea",
+      "title": "ノブで音量とスクロールを操作する",
+      "body": "右手側にロータリーエンコーダーを付け、回すと音量、押しながら回すとスクロールにする。キーマップの図は https://github.com/example-org/keymap-viewer で作る。",
+      "tags": [
+        "エンコーダー",
+        "アイデア",
+        "キーマップ"
+      ],
+      "memo": "自作キーボードのノブ",
+      "createdAt": "2026-11-30T03:00:00.000Z"
+    },
+    {
+      "id": 7,
+      "kind": "tweet",
+      "title": "@ui_sketch：キーマップの図は色を3色までにすると読みやすい",
+      "body": "レイヤーごとに色を変えすぎると、かえってどのキーか分からなくなる。色は3色までにして、強弱は文字の大きさでつける。",
+      "url": "https://x.com/ui_sketch/status/1890000000000000003",
+      "author": "@ui_sketch",
+      "sourceDate": "2026-10-14",
+      "tags": [
+        "キーマップ",
+        "配色",
+        "デザイン"
+      ],
+      "createdAt": "2026-11-30T10:00:00.000Z"
+    },
+    {
+      "id": 8,
+      "kind": "article",
+      "title": "キーマトリクスの基本：少ないピンで多くのキーを読む",
+      "body": "キーを行と列のマトリクスにつなぐと、少ないピンでたくさんのキーを読める。ダイオードの向きをそろえるのが大事。自作キーボードの基板もこの考え方で設計する。",
+      "url": "https://example.com/blog/key-matrix",
+      "author": "example blog",
+      "sourceDate": "2026-10-20",
+      "tags": [
+        "自作キーボード",
+        "基板",
+        "ハードウェア"
+      ],
+      "createdAt": "2026-11-30T17:00:00.000Z"
+    },
+    {
+      "id": 9,
+      "kind": "article",
+      "title": "example-org/ocr-lite: 軽量な文字認識ライブラリ",
+      "body": "写真から日本語の文字を取り出す軽量な文字認識ライブラリ。縦書きにも対応し、本のページや手書きのメモを手元で読み取れる。",
+      "url": "https://github.com/example-org/ocr-lite",
+      "author": "example-org",
+      "sourceDate": "2026-10-22",
+      "tags": [
+        "GitHub",
+        "文字認識",
+        "読書メモ"
+      ],
+      "createdAt": "2026-12-01T00:00:00.000Z"
+    },
+    {
+      "id": 10,
+      "kind": "idea",
+      "title": "本のページの写真から引用を読書メモに取り込む",
+      "body": "線を引いたページを撮って、引用として読書メモに取り込む。https://github.com/example-org/ocr-lite を試して、縦書きの精度と速度を見る。",
+      "tags": [
+        "読書メモ",
+        "アイデア"
+      ],
+      "memo": "読書メモで触ってみる",
+      "createdAt": "2026-12-01T07:00:00.000Z"
+    },
+    {
+      "id": 11,
+      "kind": "tweet",
+      "title": "@green_notes：ベランダの家庭菜園で水やりを通知するようにした",
+      "body": "家庭菜園のプランターに土壌センサーを挿して、乾いたらスマホに通知が来るようにした。通知には乾き具合を3段階の色で出している。水やりを忘れなくなり、ミニトマトの実割れも減った。",
+      "url": "https://x.com/green_notes/status/1890000000000000004",
+      "author": "@green_notes",
+      "sourceDate": "2026-10-25",
+      "tags": [
+        "家庭菜園",
+        "水やり",
+        "センサー",
+        "UI"
+      ],
+      "memo": "家庭菜園の水やりの参考",
+      "createdAt": "2026-12-01T14:00:00.000Z"
+    },
+    {
+      "id": 12,
+      "kind": "article",
+      "title": "水やりのタイミングと土の乾き具合",
+      "body": "水やりは土の表面が乾いてから、朝のうちにたっぷりと。家庭菜園のプランターでも、センサーの値と見た目を一緒に記録していくと、自分なりの目安ができてくる。",
+      "url": "https://example.com/blog/watering-timing",
+      "author": "example blog",
+      "sourceDate": "2026-10-27",
+      "tags": [
+        "水やり",
+        "家庭菜園",
+        "センサー"
+      ],
+      "createdAt": "2026-12-01T21:00:00.000Z"
+    },
+    {
+      "id": 13,
+      "kind": "idea",
+      "title": "天気予報と記録から水やりを提案する",
+      "body": "水やりの記録と天気予報から、今日水をやるべきかを朝に提案する。参考: https://x.com/green_notes/status/1890000000000000004 と https://example.com/blog/watering-timing",
+      "tags": [
+        "家庭菜園",
+        "アイデア",
+        "通知"
+      ],
+      "memo": "家庭菜園の水やり提案",
+      "createdAt": "2026-12-02T04:00:00.000Z"
+    },
+    {
+      "id": 14,
+      "kind": "tweet",
+      "title": "@sample_ai_lab：葉の写真から病気を見分ける小さなモデル",
+      "body": "葉の写真から病気の種類を当てる小さな画像分類モデルを量子化して、スマホで動かした。学習データのライセンスには注意。",
+      "url": "https://x.com/sample_ai_lab/status/1890000000000000005",
+      "author": "@sample_ai_lab",
+      "sourceDate": "2026-10-29",
+      "tags": [
+        "モデル",
+        "推論",
+        "画像分類",
+        "家庭菜園"
+      ],
+      "memo": "家庭菜園の病気チェックの候補",
+      "createdAt": "2026-12-02T11:00:00.000Z"
+    },
+    {
+      "id": 15,
+      "kind": "article",
+      "title": "example-org/garden-agent: 菜園の記録をエージェントから使う",
+      "body": "家庭菜園の水やりや収穫の記録を MCP ツールとして公開し、AIエージェントから「先週の収穫量は？」と聞けるようにする拡張。",
+      "url": "https://github.com/example-org/garden-agent",
+      "author": "example-org",
+      "sourceDate": "2026-11-01",
+      "tags": [
+        "GitHub",
+        "家庭菜園",
+        "MCP",
+        "AIエージェント"
+      ],
+      "createdAt": "2026-12-02T18:00:00.000Z"
+    },
+    {
+      "id": 16,
+      "kind": "idea",
+      "title": "家庭菜園の記録にエージェントから聞けるようにする",
+      "body": "菜園の記録に MCP でつなぎ、話しかけると記録を検索して答える。拡張は https://github.com/example-org/garden-agent を参考にする。",
+      "tags": [
+        "家庭菜園",
+        "アイデア",
+        "MCP"
+      ],
+      "memo": "家庭菜園で触ってみる",
+      "createdAt": "2026-12-03T01:00:00.000Z"
+    },
+    {
+      "id": 17,
+      "kind": "tweet",
+      "title": "@recipe_lab：献立の提案はハイブリッド検索にすると外れが減った",
+      "body": "献立を提案するボットで、レシピの検索をベクトル検索だけにしていたら、食材の名前を取りこぼすことがあった。全文検索と組み合わせたハイブリッド検索にすると、冷蔵庫にある食材を使う献立がきちんと出てくるようになった。\n\n試した構成は次のとおり。まずレシピから食材・調理時間・ジャンルを抜き出して1件ずつ保存する。検索時は、質問文から食材の名前と条件を取り出して全文検索にかけ、同時に質問文の埋め込みでベクトル検索も行う。2つの結果は順位を足し合わせる方式で混ぜる。\n\nこれで「鶏むね肉とキャベツで15分」のような質問にも答えられるようになった。逆に「さっぱりしたもの」のようなあいまいな質問では、ベクトル側が効いている。どちらか一方に絞るより、両方の弱点を補い合える点が大きい。次は、家族の好みが変わったときの扱いを試したい。",
+      "url": "https://x.com/recipe_lab/status/1890000000000000006",
+      "author": "@recipe_lab",
+      "sourceDate": "2026-11-03",
+      "tags": [
+        "献立",
+        "AIエージェント",
+        "検索",
+        "アーキテクチャ"
+      ],
+      "memo": "献立ボットの実装の参考",
+      "createdAt": "2026-12-03T08:00:00.000Z"
+    },
+    {
+      "id": 18,
+      "kind": "article",
+      "title": "example-org/pantry-kit: 冷蔵庫の在庫を管理するライブラリ",
+      "body": "買った食材と消費期限を記録し、期限が近いものから使う献立を提案するライブラリ。在庫の数は買い物リストとも同期できる。",
+      "url": "https://github.com/example-org/pantry-kit",
+      "author": "example-org",
+      "sourceDate": "2026-11-04",
+      "tags": [
+        "GitHub",
+        "献立",
+        "在庫管理",
+        "オープンソース"
+      ],
+      "createdAt": "2026-12-03T15:00:00.000Z"
+    },
+    {
+      "id": 19,
+      "kind": "article",
+      "title": "季節と好みを考えた献立の組み立て（論文まとめ）",
+      "body": "旬の食材と家族の好みを条件に加えると、提案した献立が受け入れられやすくなる。同じ料理が続かないように、直近の献立との重なりを減らす手法も紹介。\n\n論文の要点は3つ。1つ目は、「今週」「来月」などの表現を日付を基準に具体的な期間へ直し、その時期の旬の食材を優先すること。2つ目は、提案の前に家族それぞれの好みとアレルギーを確かめ、合わない料理を候補から外すこと。3つ目は、同じ人の好みについて新旧の記録があるときに、新しいほうを優先すること。\n\n評価では、提案した献立を実際に作った割合が大きく改善した一方、作る手間の評価はほぼ変わらなかった。実装は簡単なので、手元の献立ボットにも入れやすい。",
+      "url": "https://example.org/papers/seasonal-menu",
+      "author": "example.org",
+      "sourceDate": "2026-11-06",
+      "tags": [
+        "献立",
+        "論文",
+        "栄養"
+      ],
+      "memo": "献立の提案に使えるか後でやる",
+      "createdAt": "2026-12-03T22:00:00.000Z"
+    },
+    {
+      "id": 20,
+      "kind": "idea",
+      "title": "手元で動く献立提案ボット",
+      "body": "レシピと冷蔵庫の在庫はすべて手元の SQLite に置き、全文検索とベクトルのハイブリッド検索で献立を出す。参考: https://x.com/recipe_lab/status/1890000000000000006 https://github.com/example-org/pantry-kit",
+      "tags": [
+        "献立",
+        "アイデア",
+        "献立ボット"
+      ],
+      "memo": "献立ボットの設計メモ",
+      "createdAt": "2026-12-04T05:00:00.000Z"
+    },
+    {
+      "id": 21,
+      "kind": "tweet",
+      "title": "@sample_ai_lab：献立ボットには好みの忘れ方の設計も必要",
+      "body": "一度「辛いものが好き」と覚えたボットは、ずっと辛い献立ばかり出してくる。好みが変わったら、古い情報を置き換える仕組みが要る。",
+      "url": "https://x.com/sample_ai_lab/status/1890000000000000007",
+      "author": "@sample_ai_lab",
+      "sourceDate": "2026-11-08",
+      "tags": [
+        "献立",
+        "AIエージェント"
+      ],
+      "createdAt": "2026-12-04T12:00:00.000Z"
+    },
+    {
+      "id": 22,
+      "kind": "idea",
+      "title": "献立の方針の変更を決定事項として残す",
+      "body": "ボットの方針を変えたら、古い決定を「更新」でつないで残す。理由もあわせて保存する。参考: https://example.org/papers/seasonal-menu",
+      "tags": [
+        "献立",
+        "アイデア"
+      ],
+      "memo": "献立ボットの実装、後でやる",
+      "createdAt": "2026-12-04T19:00:00.000Z"
+    },
+    {
+      "id": 23,
+      "kind": "tweet",
+      "title": "@homelab_jp：自宅サーバーでローカルLLMを動かす構成",
+      "body": "VRAM 12GB の GPU で、7B のモデルを GGUF にして llama.cpp で動かしている。家族のチャット用なら、これで十分な速さが出る。",
+      "url": "https://x.com/homelab_jp/status/1890000000000000008",
+      "author": "@homelab_jp",
+      "sourceDate": "2026-11-10",
+      "tags": [
+        "ローカルLLM",
+        "自宅サーバー",
+        "GGUF",
+        "システム構成"
+      ],
+      "memo": "自宅サーバーの構成メモ",
+      "createdAt": "2026-12-05T02:00:00.000Z"
+    },
+    {
+      "id": 24,
+      "kind": "article",
+      "title": "example-org/model-7b-GGUF: 日本語に強い量子化モデル",
+      "body": "日本語の指示追従を強化した 7B モデルの GGUF 量子化版。Q4 でもノートPCで実用的な速度で推論できる。",
+      "url": "https://huggingface.co/example-org/model-7b-GGUF",
+      "author": "example-org",
+      "sourceDate": "2026-11-12",
+      "tags": [
+        "Hugging Face",
+        "GGUF",
+        "ローカルLLM",
+        "モデル"
+      ],
+      "createdAt": "2026-12-05T09:00:00.000Z"
+    },
+    {
+      "id": 25,
+      "kind": "tweet",
+      "title": "@sample_ai_lab：小さいモデルの日本語の口調をそろえるコツ",
+      "body": "小さいモデルは、敬語とくだけた言い方が混ざりやすい。システムプロンプトで口調を1つに決め、例を2つ見せると安定した。",
+      "url": "https://x.com/sample_ai_lab/status/1890000000000000009",
+      "author": "@sample_ai_lab",
+      "sourceDate": "2026-11-13",
+      "tags": [
+        "ローカルLLM",
+        "日本語",
+        "推論"
+      ],
+      "memo": "自宅サーバーのチャットで試す",
+      "createdAt": "2026-12-05T16:00:00.000Z"
+    },
+    {
+      "id": 26,
+      "kind": "idea",
+      "title": "自宅サーバーを Tailscale 経由で使う",
+      "body": "サーバーは自宅に置き、外出先の端末からは Tailscale でつなぐ。必要なときだけ起動して電気代を抑える。参考: https://x.com/homelab_jp/status/1890000000000000008",
+      "tags": [
+        "自宅サーバー",
+        "アイデア",
+        "Homelab",
+        "ローカルLLM"
+      ],
+      "memo": "自宅サーバーの運用",
+      "createdAt": "2026-12-05T23:00:00.000Z"
+    },
+    {
+      "id": 27,
+      "kind": "article",
+      "title": "llama.cpp サーバーと vLLM の比較メモ",
+      "body": "1人で使うなら llama.cpp サーバーが手軽。同時に複数のリクエストをさばくなら vLLM のほうがスループットが高い。どちらも OpenAI 互換の API を持つ。",
+      "url": "https://example.com/blog/llamacpp-vs-vllm",
+      "author": "example blog",
+      "sourceDate": "2026-11-15",
+      "tags": [
+        "ローカルLLM",
+        "推論",
+        "llama.cpp"
+      ],
+      "createdAt": "2026-12-06T06:00:00.000Z"
+    },
+    {
+      "id": 28,
+      "kind": "tweet",
+      "title": "@homelab_jp：Docker Compose にまとめたら再起動が楽になった",
+      "body": "写真のバックアップ、LLM の API、家のダッシュボードを1つの Compose ファイルにまとめた。電源を入れ直しても、全部そろって立ち上がる。",
+      "url": "https://x.com/homelab_jp/status/1890000000000000010",
+      "author": "@homelab_jp",
+      "sourceDate": "2026-11-16",
+      "tags": [
+        "Docker",
+        "自宅サーバー",
+        "システム構成"
+      ],
+      "createdAt": "2026-12-06T13:00:00.000Z"
+    },
+    {
+      "id": 29,
+      "kind": "idea",
+      "title": "口調チェックを推論サーバーの前段に置く",
+      "body": "応答の口調がぶれたら自動で作り直すプロキシを、推論サーバーの前に置く。参考: https://x.com/sample_ai_lab/status/1890000000000000009 https://example.com/blog/llamacpp-vs-vllm",
+      "tags": [
+        "ローカルLLM",
+        "アイデア",
+        "日本語"
+      ],
+      "memo": "自宅サーバーに入れる候補",
+      "createdAt": "2026-12-06T20:00:00.000Z"
+    },
+    {
+      "id": 30,
+      "kind": "article",
+      "title": "DESIGN.md でエージェントにデザインの方針を渡す",
+      "body": "リポジトリに DESIGN.md を置き、色・余白・文字の大きさのルールを書いておくと、コーディングエージェントが作る画面の一貫性が上がる。",
+      "url": "https://example.com/blog/design-md",
+      "author": "example blog",
+      "sourceDate": "2026-11-18",
+      "tags": [
+        "DESIGN.md",
+        "デザイン",
+        "AIエージェント"
+      ],
+      "createdAt": "2026-12-07T03:00:00.000Z"
+    },
+    {
+      "id": 31,
+      "kind": "tweet",
+      "title": "@ui_sketch：ダークテーマの色は彩度を落とすと目が疲れない",
+      "body": "ダークテーマでは純粋な黒や鮮やかな色を避け、彩度を少し落とした色を使うと長時間見ていても疲れにくい。",
+      "url": "https://x.com/ui_sketch/status/1890000000000000011",
+      "author": "@ui_sketch",
+      "sourceDate": "2026-11-19",
+      "tags": [
+        "デザイン",
+        "UI",
+        "ダークテーマ"
+      ],
+      "createdAt": "2026-12-07T10:00:00.000Z"
+    },
+    {
+      "id": 32,
+      "kind": "idea",
+      "title": "保管庫の画面を DESIGN.md で統一する",
+      "body": "この保管庫の Web 画面にも DESIGN.md を用意して、カードの余白やタグの色をそろえる。参考: https://example.com/blog/design-md",
+      "tags": [
+        "デザイン",
+        "アイデア",
+        "UI"
+      ],
+      "memo": "デザインの統一、後でやる",
+      "createdAt": "2026-12-07T17:00:00.000Z"
+    },
+    {
+      "id": 33,
+      "kind": "article",
+      "title": "モーションデザインの基本：イージングと間",
+      "body": "動きは速さより間が大事。始まりと終わりをゆっくりにするイージングで、小さなアイコンの動きも自然に見える。",
+      "url": "https://example.com/blog/motion-basics",
+      "author": "example blog",
+      "sourceDate": "2026-11-21",
+      "tags": [
+        "モーション",
+        "デザイン",
+        "UI"
+      ],
+      "createdAt": "2026-12-08T00:00:00.000Z"
+    },
+    {
+      "id": 34,
+      "kind": "tweet",
+      "title": "@sample_ai_lab：MCP サーバーを自作して手元のメモをエージェントに渡す",
+      "body": "手元のメモを MCP サーバー経由でAIエージェントに渡すと、毎回コピペしなくてよくなる。ツールの説明文を丁寧に書くと呼び出しの精度が上がる。",
+      "url": "https://x.com/sample_ai_lab/status/1890000000000000012",
+      "author": "@sample_ai_lab",
+      "sourceDate": "2026-11-22",
+      "tags": [
+        "MCP",
+        "AIエージェント"
+      ],
+      "createdAt": "2026-12-08T07:00:00.000Z"
+    },
+    {
+      "id": 35,
+      "kind": "article",
+      "title": "example-org/fast-cli: Rust で書かれた高速なファイル検索ツール",
+      "body": "Rust 製のファイル検索ツール。巨大なリポジトリでも一瞬で結果を返す。エージェントのツールとして呼び出すのにも向いている。",
+      "url": "https://github.com/example-org/fast-cli",
+      "author": "example-org",
+      "sourceDate": "2026-11-23",
+      "tags": [
+        "GitHub",
+        "Rust",
+        "CLI"
+      ],
+      "createdAt": "2026-12-08T14:00:00.000Z"
+    },
+    {
+      "id": 36,
+      "kind": "tweet",
+      "title": "@example_maker：AIエージェントに作業を任せるときはゴールと制約を先に書く",
+      "body": "エージェントへの指示は、やり方よりゴールと制約を先に書くと迷わない。完了条件があるとさらに良い。",
+      "url": "https://x.com/example_maker/status/1890000000000000013",
+      "author": "@example_maker",
+      "sourceDate": "2026-11-24",
+      "tags": [
+        "AIエージェント",
+        "プロンプト"
+      ],
+      "createdAt": "2026-12-08T21:00:00.000Z"
+    },
+    {
+      "id": 37,
+      "kind": "article",
+      "title": "エージェント向けのコンテキストを小さく保つ方法",
+      "body": "プロジェクトの要点、決定事項、参考資料を分けて渡すと、少ないトークンで必要な情報が伝わる。長い本文は要約し、全文は必要なときに取りに行かせる。",
+      "url": "https://example.com/blog/small-context",
+      "author": "example blog",
+      "sourceDate": "2026-11-25",
+      "tags": [
+        "AIエージェント",
+        "コンテキスト"
+      ],
+      "createdAt": "2026-12-09T04:00:00.000Z"
+    },
+    {
+      "id": 38,
+      "kind": "idea",
+      "title": "保存したポストから週ごとのまとめを作る",
+      "body": "一週間に保存したポストと記事をAIにまとめさせ、気になった話題を振り返る。参考: https://x.com/sample_ai_lab/status/1890000000000000012",
+      "tags": [
+        "アイデア",
+        "AIエージェント"
+      ],
+      "createdAt": "2026-12-09T11:00:00.000Z"
+    },
+    {
+      "id": 39,
+      "kind": "tweet",
+      "title": "@maker_notes：LED のフェードはガンマ補正をかけると自然になる",
+      "body": "LED の明るさを数値どおりに変えると、暗いところで急に変わって見える。ガンマ補正をかけると、フェードがなめらかになる。",
+      "url": "https://x.com/maker_notes/status/1890000000000000014",
+      "author": "@maker_notes",
+      "sourceDate": "2026-11-26",
+      "tags": [
+        "LED",
+        "モーション",
+        "ハードウェア"
+      ],
+      "createdAt": "2026-12-09T18:00:00.000Z"
+    },
+    {
+      "id": 40,
+      "kind": "article",
+      "title": "量子化の基礎：Q4 と Q8 で何が変わるか",
+      "body": "量子化のビット数を下げるとメモリは減るが、長い文章での精度が落ちやすい。日本語の要約なら Q5 以上がおすすめ。",
+      "url": "https://example.com/blog/quantization-basics",
+      "author": "example blog",
+      "sourceDate": "2026-11-27",
+      "tags": [
+        "モデル",
+        "量子化",
+        "GGUF"
+      ],
+      "memo": "モデル選びの参考",
+      "createdAt": "2026-12-10T01:00:00.000Z"
+    },
+    {
+      "id": 41,
+      "kind": "idea",
+      "title": "AIにメモの関連づけを提案させる",
+      "body": "新しく保存したメモと似た既存のメモをAIに探させ、関連づけの候補を出す。人が確認してからリンクする。",
+      "tags": [
+        "アイデア",
+        "AIエージェント",
+        "検索"
+      ],
+      "createdAt": "2026-12-10T08:00:00.000Z"
+    }
+  ],
+  "tags": [
+    {
+      "tag": "アイデア",
+      "count": 12
+    },
+    {
+      "tag": "AIエージェント",
+      "count": 9
+    },
+    {
+      "tag": "UI",
+      "count": 6
+    },
+    {
+      "tag": "デザイン",
+      "count": 6
+    },
+    {
+      "tag": "ローカルLLM",
+      "count": 6
+    },
+    {
+      "tag": "家庭菜園",
+      "count": 6
+    },
+    {
+      "tag": "献立",
+      "count": 6
+    },
+    {
+      "tag": "GitHub",
+      "count": 5
+    },
+    {
+      "tag": "自作キーボード",
+      "count": 5
+    },
+    {
+      "tag": "キーマップ",
+      "count": 4
+    },
+    {
+      "tag": "GGUF",
+      "count": 3
+    },
+    {
+      "tag": "MCP",
+      "count": 3
+    },
+    {
+      "tag": "モデル",
+      "count": 3
+    },
+    {
+      "tag": "推論",
+      "count": 3
+    },
+    {
+      "tag": "自宅サーバー",
+      "count": 3
+    },
+    {
+      "tag": "ZMK",
+      "count": 2
+    },
+    {
+      "tag": "システム構成",
+      "count": 2
+    },
+    {
+      "tag": "センサー",
+      "count": 2
+    },
+    {
+      "tag": "ハードウェア",
+      "count": 2
+    },
+    {
+      "tag": "ファームウェア",
+      "count": 2
+    },
+    {
+      "tag": "モーション",
+      "count": 2
+    },
+    {
+      "tag": "レイヤー",
+      "count": 2
+    },
+    {
+      "tag": "日本語",
+      "count": 2
+    },
+    {
+      "tag": "検索",
+      "count": 2
+    },
+    {
+      "tag": "水やり",
+      "count": 2
+    },
+    {
+      "tag": "読書メモ",
+      "count": 2
+    },
+    {
+      "tag": "配色",
+      "count": 2
+    },
+    {
+      "tag": "CLI",
+      "count": 1
+    },
+    {
+      "tag": "DESIGN.md",
+      "count": 1
+    },
+    {
+      "tag": "Docker",
+      "count": 1
+    },
+    {
+      "tag": "Homelab",
+      "count": 1
+    },
+    {
+      "tag": "Hugging Face",
+      "count": 1
+    },
+    {
+      "tag": "LED",
+      "count": 1
+    },
+    {
+      "tag": "Rust",
+      "count": 1
+    },
+    {
+      "tag": "llama.cpp",
+      "count": 1
+    },
+    {
+      "tag": "アーキテクチャ",
+      "count": 1
+    },
+    {
+      "tag": "エンコーダー",
+      "count": 1
+    },
+    {
+      "tag": "オープンソース",
+      "count": 1
+    },
+    {
+      "tag": "コンテキスト",
+      "count": 1
+    },
+    {
+      "tag": "ダークテーマ",
+      "count": 1
+    },
+    {
+      "tag": "プロンプト",
+      "count": 1
+    },
+    {
+      "tag": "在庫管理",
+      "count": 1
+    },
+    {
+      "tag": "基板",
+      "count": 1
+    },
+    {
+      "tag": "文字認識",
+      "count": 1
+    },
+    {
+      "tag": "栄養",
+      "count": 1
+    },
+    {
+      "tag": "無線",
+      "count": 1
+    },
+    {
+      "tag": "献立ボット",
+      "count": 1
+    },
+    {
+      "tag": "画像分類",
+      "count": 1
+    },
+    {
+      "tag": "省電力",
+      "count": 1
+    },
+    {
+      "tag": "論文",
+      "count": 1
+    },
+    {
+      "tag": "通知",
+      "count": 1
+    },
+    {
+      "tag": "量子化",
+      "count": 1
+    }
+  ]
+}

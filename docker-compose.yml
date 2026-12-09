@@ -1,0 +1,23 @@
+services:
+  clipkura:
+    build: .
+    container_name: clipkura
+    restart: unless-stopped
+    ports:
+      # Bind to host loopback by default to avoid Docker UFW bypass;
+      # expose over Tailscale HTTPS with: tailscale serve --bg 3847
+      - "127.0.0.1:3847:3847"
+    environment:
+      # Inside the container, bind 0.0.0.0 so host loopback port-forwarding works.
+      # Set VAULT_API_TOKEN (recommended), or set ALLOW_UNAUTHENTICATED_LAN=true
+      # ONLY when the published port stays bound to 127.0.0.1 behind tailscale serve.
+      HOST: "0.0.0.0"
+      PORT: "3847"
+      VAULT_DB_PATH: "/app/data/vault.db"
+      MEDIA_DIR: "/app/data/media"
+      VAULT_API_TOKEN: "${VAULT_API_TOKEN:-}"
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-}"
+      ALLOW_UNAUTHENTICATED_LAN: "${ALLOW_UNAUTHENTICATED_LAN:-false}"
+      ALLOW_FXTWITTER_FALLBACK: "${ALLOW_FXTWITTER_FALLBACK:-false}"
+    volumes:
+      - ./data:/app/data

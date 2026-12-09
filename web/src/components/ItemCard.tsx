@@ -1,0 +1,90 @@
+import { Link2 } from 'lucide-react';
+import type { VaultItem } from '../../../src/types';
+import { kindLabel, onActivateKeyDown } from '../utils';
+
+/** One item in the card grid; its tags filter the list without opening the item. */
+export function ItemCard({
+  item,
+  onOpen,
+  onToggleTag,
+}: {
+  item: VaultItem;
+  onOpen: (id: number) => void;
+  onToggleTag: (tag: string) => void;
+}) {
+  return (
+    <article
+      className="item-card"
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(item.id)}
+      onKeyDown={onActivateKeyDown(() => onOpen(item.id))}
+    >
+      <div className="card-meta-top">
+        <div className="row" style={{ gap: 7, minWidth: 0 }}>
+          <span className={`kind-badge kind-${item.kind}`}>
+            <span className="kind-dot" />
+            {kindLabel(item.kind)}
+          </span>
+          <span className="mono" style={{ color: 'var(--ink-tertiary)' }}>
+            #{item.id}
+          </span>
+          {item.author && (
+            <span
+              style={{
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {item.author}
+            </span>
+          )}
+        </div>
+        <div className="row mono" style={{ gap: 8, flexShrink: 0 }}>
+          {(item.linkCount ?? 0) > 0 && (
+            <span title="紐づくアイテム数" className="row" style={{ gap: 3 }}>
+              <Link2 size={11} /> {item.linkCount}
+            </span>
+          )}
+          <span style={{ color: 'var(--ink-tertiary)' }}>
+            {item.sourceDate || item.createdAt.slice(0, 10)}
+          </span>
+        </div>
+      </div>
+
+      <h3 className="card-title">{item.title}</h3>
+
+      {item.memo && <div className="card-memo">{item.memo}</div>}
+
+      <p className="card-excerpt">
+        {item.snippet || (item.body.length > 360 ? `${item.body.slice(0, 360)}…` : item.body)}
+      </p>
+
+      <div className="card-footer">
+        <div className="mini-tags">
+          {(item.projects || []).slice(0, 2).map((p) => (
+            <span key={p.slug} className="proj-badge">
+              {p.slug}
+            </span>
+          ))}
+          {item.tags.slice(0, 4).map((t) => (
+            <button
+              type="button"
+              key={t}
+              className="mini-tag"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleTag(t);
+              }}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              {t}
+            </button>
+          ))}
+          {item.tags.length > 4 && <span className="mini-tag mono">+{item.tags.length - 4}</span>}
+        </div>
+      </div>
+    </article>
+  );
+}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- ClipKura: a Japanese storehouse (kura) with a paperclip crest -->
+  <defs>
+    <linearGradient id="ck-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6e7ae6"/>
+      <stop offset="1" stop-color="#4b56c0"/>
+    </linearGradient>
+    <clipPath id="ck-band"><rect x="12" y="45" width="40" height="11"/></clipPath>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#ck-bg)"/>
+  <!-- ridge with upturned ends -->
+  <path d="M13.5 8Q15 9.6 18 9.6H46Q49 9.6 50.5 8V13H13.5Z" fill="#fff"/>
+  <!-- roof with curved eaves -->
+  <path d="M17.5 14H46.5Q50 21 59 25.5H5Q14 21 17.5 14Z" fill="#fff"/>
+  <!-- white plaster wall -->
+  <rect x="12" y="27.5" width="40" height="28.5" fill="#fff"/>
+  <!-- namako-kabe (tiled lower wall) -->
+  <rect x="12" y="45" width="40" height="11" fill="#3c46a6"/>
+  <path d="M1 56L12 45M1 45L12 56M6.5 56L17.5 45M6.5 45L17.5 56M12 56L23 45M12 45L23 56M17.5 56L28.5 45M17.5 45L28.5 56M23 56L34 45M23 45L34 56M28.5 56L39.5 45M28.5 45L39.5 56M34 56L45 45M34 45L45 56M39.5 56L50.5 45M39.5 45L50.5 56M45 56L56 45M45 45L56 56M50.5 56L61.5 45M50.5 45L61.5 56M56 56L67 45M56 45L67 56" stroke="#fff" stroke-width="1.1" clip-path="url(#ck-band)"/>
+  <!-- crest: a paperclip -->
+  <circle cx="32" cy="36.2" r="7.4" fill="#3c46a6"/>
+  <path d="M5 9V17A2 2 0 0 0 9 17V5A4 4 0 0 0 1 5V19A3 3 0 0 0 7 19V11" transform="translate(29.3 30.1) scale(0.56)" fill="none" stroke="#fff" stroke-width="2.9" stroke-linecap="round"/>
+</svg>

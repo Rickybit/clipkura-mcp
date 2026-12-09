@@ -1,0 +1,150 @@
+---
+version: 1.0
+name: ClipKura-design-system
+inspired_by: VoltAgent/awesome-design-md (linear.app/DESIGN.md)
+description: "A quietly luxurious, software-craft knowledge workspace inspired by Linear's dark-first design system from VoltAgent/awesome-design-md. Built around a near-black obsidian canvas (#08090a), a four-step charcoal surface ladder (#0f1011 -> #141516 -> #18191a -> #1f2023), 1px hairline borders (#23252a), light gray ink (#f7f8f8), and restrained Linear lavender-blue (#5e6ad2) as the single primary accent. Includes a harmonized light theme parity layer so users can switch seamlessly between Dark, Light, and System modes."
+
+colors:
+  dark:
+    primary: "#5e6ad2"
+    primary-hover: "#7480e8"
+    primary-focus: "#5e69d1"
+    on-primary: "#ffffff"
+    accent-soft: "rgba(94, 106, 210, 0.14)"
+    accent-border: "rgba(94, 106, 210, 0.35)"
+    canvas: "#08090a"
+    surface-1: "#0f1011"
+    surface-2: "#141516"
+    surface-3: "#18191a"
+    surface-4: "#1f2023"
+    hairline: "#23252a"
+    hairline-strong: "#34343a"
+    hairline-tertiary: "#3e3e44"
+    ink: "#f7f8f8"
+    ink-muted: "#d0d6e0"
+    ink-subtle: "#8a8f98"
+    ink-tertiary: "#8b919c"
+    semantic-success: "#27a644"
+    semantic-warn: "#e5a00d"
+    semantic-danger: "#e5484d"
+    kind-tweet-bg: "rgba(56, 189, 248, 0.12)"
+    kind-tweet-fg: "#7dd3fc"
+    kind-article-bg: "rgba(52, 211, 153, 0.12)"
+    kind-article-fg: "#6ee7b7"
+    kind-idea-bg: "rgba(251, 191, 36, 0.12)"
+    kind-idea-fg: "#fcd34d"
+  light:
+    primary: "#5e6ad2"
+    primary-hover: "#4e5ac0"
+    primary-focus: "#5e69d1"
+    on-primary: "#ffffff"
+    accent-soft: "rgba(94, 106, 210, 0.10)"
+    accent-border: "rgba(94, 106, 210, 0.28)"
+    canvas: "#f7f8fa"
+    surface-1: "#ffffff"
+    surface-2: "#f1f3f6"
+    surface-3: "#e8ebf0"
+    surface-4: "#ffffff"
+    hairline: "#e3e6ee"
+    hairline-strong: "#ccd1dc"
+    hairline-tertiary: "#b6bccb"
+    ink: "#111318"
+    ink-muted: "#3b4252"
+    ink-subtle: "#646d7d"
+    ink-tertiary: "#5c6473"
+    semantic-success: "#1f883d"
+    semantic-warn: "#b45309"
+    semantic-danger: "#cf222e"
+    kind-tweet-bg: "rgba(2, 132, 199, 0.10)"
+    kind-tweet-fg: "#0369a1"
+    kind-article-bg: "rgba(22, 163, 74, 0.10)"
+    kind-article-fg: "#15803d"
+    kind-idea-bg: "rgba(217, 119, 6, 0.11)"
+    kind-idea-fg: "#b45309"
+
+typography:
+  sans: "'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Hiragino Sans', 'Noto Sans JP', sans-serif"
+  mono: "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+  headline:
+    fontSize: 22px
+    fontWeight: 600
+    lineHeight: 1.25
+    letterSpacing: -0.025em
+  card-title:
+    fontSize: 14.5px
+    fontWeight: 600
+    lineHeight: 1.42
+    letterSpacing: -0.012em
+  body-sm:
+    fontSize: 13.5px
+    fontWeight: 400
+    lineHeight: 1.60
+    letterSpacing: 0
+  caption:
+    fontSize: 12px
+    fontWeight: 500
+    lineHeight: 1.40
+    letterSpacing: 0
+  eyebrow:
+    fontSize: 11px
+    fontWeight: 600
+    lineHeight: 1.30
+    letterSpacing: 0.06em
+  mono-sm:
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 1.50
+
+rounded:
+  xs: 4px
+  sm: 6px
+  md: 8px
+  lg: 10px
+  xl: 14px
+  pill: 9999px
+
+spacing:
+  xxs: 4px
+  xs: 8px
+  sm: 12px
+  md: 16px
+  lg: 24px
+  xl: 32px
+---
+
+# ClipKura Design System (`DESIGN.md`)
+
+> Based on the `DESIGN.md` methodology from [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md) (specifically adapting the Linear dark-first design language for a Japanese/English personal knowledge vault and AI-agent workspace).
+
+## 1. Visual Philosophy & Atmosphere
+
+- **Dark-first craft**: Depth is expressed through a four-step charcoal surface ladder (`canvas` → `surface-1` → `surface-2` → `surface-3`) and crisp `1px` hairline borders rather than heavy drop shadows or noisy gradients.
+- **Subtle pixel-rendered edge**: Elevated cards and drawers on dark surfaces carry a faint `inset 0 1px 0 rgba(255, 255, 255, 0.04)` top edge highlight.
+- **Restrained chromatic accent**: Lavender-blue (`#5e6ad2`) is reserved for the brand mark, active navigation, focus rings (`2px` at 45% opacity), and primary CTAs — never used decoratively across large backgrounds.
+- **High information density without clutter**: Knowledge items (tweets, articles, ideas) support both a comfortable **Card Grid** and a **Linear-style Compact List** so 100+ saved items can be scanned and filtered rapidly.
+- **Seamless Dark / Light / System parity**: Every color token maps cleanly across `[data-theme="dark"]` (default) and `[data-theme="light"]`, with pre-paint initialization to eliminate flash of wrong theme.
+- **App icon (brand mark)**: A white Japanese storehouse (*kura*) on a lavender-blue gradient tile (`#6e7ae6` → `#4b56c0`): ridge with upturned ends, curved eaves, plaster wall, a *namako-kabe* lattice band, and a paperclip crest in a deep indigo (`#3c46a6`) circle. The source is `web/public/favicon.svg` (64-unit grid, `rx 14`); the PNGs next to it are rendered from it (`apple-touch-icon.png` and `icon-maskable-512.png` are full-bleed with the mark scaled to 88% and 72%).
+
+## 2. Surface & Elevation Rules
+
+| Level | Dark Surface | Light Surface | Border | Usage |
+|---|---|---|---|---|
+| 0 (Canvas) | `#08090a` | `#f7f8fa` | none | App background |
+| 1 (Panel) | `#0f1011` | `#ffffff` | `1px hairline` | Sidebar, cards, info panels |
+| 2 (Hover / Raised) | `#141516` | `#f1f3f6` | `1px hairline-strong` | Card hover, active tabs, search input |
+| 3 (Control / Active) | `#18191a` | `#e8ebf0` | `1px hairline-strong` | Pressed states, nested badges, kbd hints |
+| 4 (Overlay / Focus) | `#1f2023` + scrim | `#ffffff` + scrim | `1px hairline-strong` | Modals, slide-over detail drawer |
+
+## 3. Typography & Micro-Semantics
+
+- **Japanese + Latin clarity**: Headings use `-0.02em` tracking; Japanese body copy maintains `1.65` line-height for effortless reading of technical summaries.
+- **Monospace metadata**: Item IDs (`#136`), dates (`2026-12-07`), project slugs (`keyboard`), keyboard shortcuts (`⌘K`, `N`), and AI Context Briefs render in monospace.
+- **Kind indicators**: Low-saturation tinted badges distinguish `tweet` (sky), `article` (emerald), and `idea` (amber) without overpowering card titles.
+- **Memo callouts**: Personal action memos (`自作キーボードの参考に`, `後でやる`) use a quiet subtle surface with a `2px` warm left accent bar instead of bright solid yellow fills.
+
+## 4. Interaction & Keyboard Ergonomics
+
+- `⌘K` / `Ctrl+K` or `/`: Focus global search bar immediately.
+- `N`: Open Quick Capture modal (when not typing in an input).
+- `Esc`: Close open detail drawer or modal.
+- Theme toggle (`Dark` / `Light` / `System`) is always one click away in the sidebar footer and mobile/top bar.

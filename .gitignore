@@ -1,0 +1,18 @@
+node_modules/
+dist/
+web/dist/
+data/vault.db
+data/vault.db-wal
+data/vault.db-shm
+data/vault.dev.db
+data/vault.dev.db-wal
+data/vault.dev.db-shm
+data/backups/
+data/media/
+.env
+*.log
+.DS_Store
+data/presets.json
+
+# Your own export to seed from (personal data; the committed sample is data/seed/sample-export.json)
+data/seed/initial-export.json

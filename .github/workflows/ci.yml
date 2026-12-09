@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: verify (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22.16.0 is the oldest 22.x whose node:sqlite has FTS5 (23.x has none),
+        # so it is the oldest version package.json supports. The brief and
+        # search goldens only run on GOLDEN_NODE_MAJOR (src/testing/golden.ts),
+        # so that major must stay in this list.
+        node: ['22.16.0', '24', '26']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run verify
+
+  docker:
+    name: docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build -t clipkura-mcp:ci .
+      - name: Start it and wait for /api/health
+        run: |
+          docker run -d --name clipkura -p 127.0.0.1:3847:3847 -e VAULT_API_TOKEN=ci-only-token clipkura-mcp:ci
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3847/api/health; then
+              echo
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs clipkura
+          exit 1

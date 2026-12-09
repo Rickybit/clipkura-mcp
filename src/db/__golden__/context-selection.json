@@ -1,0 +1,315 @@
+{
+  "keyboard-default": {
+    "included": [
+      {
+        "id": 6,
+        "role": "idea",
+        "truncated": false,
+        "linkedIds": [
+          5
+        ]
+      },
+      {
+        "id": 4,
+        "role": "idea",
+        "truncated": false,
+        "linkedIds": [
+          1
+        ]
+      },
+      {
+        "id": 5,
+        "role": "ui_design",
+        "truncated": false,
+        "linkedIds": [
+          6
+        ]
+      },
+      {
+        "id": 3,
+        "role": "model_tool",
+        "truncated": false,
+        "linkedIds": []
+      },
+      {
+        "id": 2,
+        "role": "ui_design",
+        "truncated": false,
+        "linkedIds": []
+      },
+      {
+        "id": 8,
+        "role": "reference",
+        "truncated": false,
+        "linkedIds": []
+      },
+      {
+        "id": 1,
+        "role": "reference",
+        "truncated": false,
+        "linkedIds": [
+          4
+        ]
+      }
+    ],
+    "omittedItemIds": [],
+    "supersededIds": [],
+    "unassignedCandidates": [
+      {
+        "id": 7,
+        "score": 48.601
+      },
+      {
+        "id": 41,
+        "score": 16.777
+      },
+      {
+        "id": 34,
+        "score": 10
+      },
+      {
+        "id": 17,
+        "score": 7.012
+      },
+      {
+        "id": 37,
+        "score": 6.705
+      }
+    ]
+  },
+  "keyboard-focus-layer-colors": {
+    "included": [
+      {
+        "id": 4,
+        "role": "idea",
+        "truncated": false,
+        "linkedIds": [
+          1
+        ]
+      },
+      {
+        "id": 1,
+        "role": "reference",
+        "truncated": false,
+        "linkedIds": [
+          4
+        ]
+      },
+      {
+        "id": 5,
+        "role": "ui_design",
+        "truncated": false,
+        "linkedIds": [
+          6
+        ]
+      },
+      {
+        "id": 2,
+        "role": "ui_design",
+        "truncated": false,
+        "linkedIds": []
+      },
+      {
+        "id": 6,
+        "role": "idea",
+        "truncated": false,
+        "linkedIds": [
+          5
+        ]
+      }
+    ],
+    "omittedItemIds": [
+      3,
+      8
+    ],
+    "supersededIds": [],
+    "unassignedCandidates": [
+      {
+        "id": 7,
+        "score": 16.679
+      },
+      {
+        "id": 29,
+        "score": 2
+      },
+      {
+        "id": 20,
+        "score": 2
+      },
+      {
+        "id": 19,
+        "score": 2
+      },
+      {
+        "id": 17,
+        "score": 2
+      }
+    ]
+  },
+  "recipe-bot-tight-budget": {
+    "included": [
+      {
+        "id": 17,
+        "role": "architecture",
+        "truncated": true,
+        "linkedIds": [
+          20
+        ]
+      },
+      {
+        "id": 20,
+        "role": "idea",
+        "truncated": false,
+        "linkedIds": [
+          17,
+          18
+        ]
+      },
+      {
+        "id": 19,
+        "role": "todo",
+        "truncated": false,
+        "linkedIds": [
+          22
+        ]
+      },
+      {
+        "id": 22,
+        "role": "idea",
+        "truncated": false,
+        "linkedIds": [
+          19
+        ]
+      },
+      {
+        "id": 21,
+        "role": "reference",
+        "truncated": false,
+        "linkedIds": []
+      }
+    ],
+    "omittedItemIds": [
+      18
+    ],
+    "supersededIds": [],
+    "unassignedCandidates": [
+      {
+        "id": 35,
+        "score": 12
+      },
+      {
+        "id": 41,
+        "score": 8
+      },
+      {
+        "id": 16,
+        "score": 2
+      }
+    ]
+  },
+  "garden-log-roles-no-linked": {
+    "included": [
+      {
+        "id": 15,
+        "role": "model_tool",
+        "truncated": false,
+        "linkedIds": [
+          16
+        ]
+      },
+      {
+        "id": 14,
+        "role": "model_tool",
+        "truncated": false,
+        "linkedIds": []
+      },
+      {
+        "id": 11,
+        "role": "ui_design",
+        "truncated": false,
+        "linkedIds": [
+          13
+        ]
+      }
+    ],
+    "omittedItemIds": [],
+    "supersededIds": [],
+    "unassignedCandidates": []
+  },
+  "home-server-decisions": {
+    "included": [
+      {
+        "id": 43,
+        "role": "decision",
+        "truncated": false,
+        "linkedIds": [
+          23,
+          42
+        ]
+      },
+      {
+        "id": 25,
+        "role": "model_tool",
+        "truncated": false,
+        "linkedIds": [
+          29
+        ]
+      },
+      {
+        "id": 29,
+        "role": "idea",
+        "truncated": false,
+        "linkedIds": [
+          25,
+          27
+        ]
+      },
+      {
+        "id": 24,
+        "role": "model_tool",
+        "truncated": false,
+        "linkedIds": [
+          42
+        ]
+      },
+      {
+        "id": 27,
+        "role": "model_tool",
+        "truncated": false,
+        "linkedIds": [
+          29
+        ]
+      },
+      {
+        "id": 23,
+        "role": "linked_source",
+        "truncated": false,
+        "linkedIds": [
+          43
+        ]
+      }
+    ],
+    "omittedItemIds": [
+      28,
+      23,
+      26
+    ],
+    "supersededIds": [
+      42
+    ],
+    "unassignedCandidates": [
+      {
+        "id": 14,
+        "score": 8
+      },
+      {
+        "id": 40,
+        "score": 4.811
+      },
+      {
+        "id": 9,
+        "score": 4.778
+      }
+    ]
+  }
+}

@@ -1,0 +1,153 @@
+import { useRef, useState } from 'react';
+import { CaptureModal } from './components/CaptureModal';
+import { ExploreView } from './components/ExploreView';
+import { ItemDetailDrawer } from './components/ItemDetailDrawer';
+import { MobileNavBar } from './components/MobileNavBar';
+import { ProjectsView } from './components/ProjectsView';
+import { SettingsView } from './components/SettingsView';
+import { Sidebar } from './components/Sidebar';
+import { Topbar } from './components/Topbar';
+import { useDisplayMode } from './hooks/useDisplayMode';
+import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
+import { useItemSearch } from './hooks/useItemSearch';
+import { useTheme } from './hooks/useTheme';
+import { useVaultMeta } from './hooks/useVaultMeta';
+import type { TabView } from './labels';
+
+export function App() {
+  const [view, setView] = useState<TabView>('explore');
+  const { themePref, setThemePref, cycleTheme } = useTheme();
+  const { displayMode, setDisplayMode } = useDisplayMode();
+  const [error, setError] = useState('');
+  const [mobileTagsOpen, setMobileTagsOpen] = useState(false);
+  const [activeItemId, setActiveItemId] = useState<number | null>(null);
+  const [showCapture, setShowCapture] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useGlobalShortcuts({
+    focusSearch: (select) => {
+      setView('explore');
+      searchInputRef.current?.focus();
+      if (select) searchInputRef.current?.select();
+    },
+    openCapture: () => setShowCapture(true),
+  });
+
+  const meta = useVaultMeta(setError);
+  const search = useItemSearch(setError);
+  const { stats, tags, projects } = meta;
+
+  const toggleTag = (tag: string) => {
+    setView('explore');
+    search.toggleTag(tag);
+  };
+
+  const toggleProject = (slug: string) => {
+    setView('explore');
+    search.setSelectedProject((cur) => (cur === slug ? '' : slug));
+  };
+
+  const refreshAll = () => {
+    void meta.reload();
+    search.reload();
+  };
+
+  return (
+    <div className="app-shell">
+      <Sidebar
+        view={view}
+        onChangeView={setView}
+        stats={stats}
+        projects={projects}
+        selectedProject={search.selectedProject}
+        onToggleProject={toggleProject}
+        tags={tags}
+        selectedTags={search.selectedTags}
+        onToggleTag={toggleTag}
+        themePref={themePref}
+        onChangeTheme={setThemePref}
+      />
+
+      {/* Main Content */}
+      <div className="main-area">
+        {/* Mobile Nav Bar (Tailscale iPhone/iPad) */}
+        <MobileNavBar
+          view={view}
+          onChangeView={setView}
+          stats={stats}
+          themePref={themePref}
+          onCycleTheme={cycleTheme}
+        />
+
+        <Topbar
+          searchInputRef={searchInputRef}
+          query={search.query}
+          onChangeQuery={(q) => {
+            search.setQuery(q);
+            if (view !== 'explore') setView('explore');
+          }}
+          onClearQuery={() => search.setQuery('')}
+          themePref={themePref}
+          onCycleTheme={cycleTheme}
+          onOpenCapture={() => setShowCapture(true)}
+        />
+
+        <main className="content-body">
+          {error && (
+            <div className="alert alert-err" style={{ marginBottom: 14 }}>
+              通信エラー: {error}（サーバー側でトークン認証を有効にしている場合は「MCP・設定」からトークンを入力してください）
+            </div>
+          )}
+
+          {view === 'explore' && (
+            <ExploreView
+              search={search}
+              stats={stats}
+              tags={tags}
+              projects={projects}
+              displayMode={displayMode}
+              onChangeDisplayMode={setDisplayMode}
+              mobileTagsOpen={mobileTagsOpen}
+              onToggleMobileTags={() => setMobileTagsOpen((v) => !v)}
+              onToggleTag={toggleTag}
+              onOpenItem={setActiveItemId}
+            />
+          )}
+
+          {view === 'projects' && (
+            <ProjectsView
+              projects={projects}
+              onRefreshProjects={refreshAll}
+              onSelectItem={(id) => setActiveItemId(id)}
+            />
+          )}
+
+          {view === 'settings' && <SettingsView onImported={refreshAll} />}
+        </main>
+      </div>
+
+      {activeItemId !== null && (
+        <ItemDetailDrawer
+          itemId={activeItemId}
+          projects={projects}
+          isTopLayer={!showCapture}
+          onClose={() => setActiveItemId(null)}
+          onSelectItem={(id) => setActiveItemId(id)}
+          onChanged={refreshAll}
+        />
+      )}
+
+      {showCapture && (
+        <CaptureModal
+          projects={projects}
+          onClose={() => setShowCapture(false)}
+          onSaved={(newId) => {
+            setShowCapture(false);
+            refreshAll();
+            setActiveItemId(newId);
+          }}
+        />
+      )}
+    </div>
+  );
+}

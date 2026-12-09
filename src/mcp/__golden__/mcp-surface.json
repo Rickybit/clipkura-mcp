@@ -1,0 +1,987 @@
+{
+  "server": {
+    "name": "clipkura",
+    "version": "0.2.1"
+  },
+  "tools": [
+    {
+      "name": "vault_assign_to_project",
+      "title": "Assign Item to Project",
+      "description": "Attaches a vault item to a project with a specific role (idea, reference, architecture, ui_design, model_tool, decision, todo).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectSlug": {
+            "type": "string",
+            "minLength": 1
+          },
+          "itemId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "idea",
+              "reference",
+              "architecture",
+              "ui_design",
+              "model_tool",
+              "decision",
+              "todo"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "projectSlug",
+          "itemId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vault_delete_item",
+      "title": "Delete Vault Item",
+      "description": "Permanently deletes an item from ClipKura along with its tag/project/link associations.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Vault item ID to delete"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vault_fetch_url",
+      "title": "Fetch X Post/Thread or Web URL",
+      "description": "Fetches an X (Twitter) post/thread (without browser/login/API key, including self-thread, quoted posts, replies, note tweets, and X Articles) OR a GitHub repo / Hugging Face model / general web page. Also checks if the URL or any linked URLs already exist in the vault and returns structured rawMetadata ready for vault_save_item.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "description": "X status URL, numeric post ID, GitHub URL, Hugging Face URL, or any http(s) web URL"
+          },
+          "mode": {
+            "description": "For X URLs: \"thread\" (default, full thread + quotes + long-form) or \"post\" (fast single post)",
+            "type": "string",
+            "enum": [
+              "thread",
+              "post"
+            ]
+          },
+          "downloadMedia": {
+            "description": "For X URLs: download photo attachments locally (default false)",
+            "type": "boolean"
+          },
+          "allowFxTwitterFallback": {
+            "description": "Opt-in: allow third-party api.fxtwitter.com fallback if official X endpoints fail (defaults to server config, false by default)",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vault_get_item",
+      "title": "Get Full Vault Item",
+      "description": "Retrieves full body, metadata, project assignments, and linked items by item ID or URL.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vault_get_project_context",
+      "title": "Get Project Context Brief for AI Deliverables",
+      "description": "Compiles a structured, injection-fenced Project Context Brief (Markdown + metadata) combining project goal, constraints, pinned decisions, focus-ranked architecture/UI/model references, linked source tweets/articles, omitted item IDs, and unassigned vault candidates. Call this BEFORE designing, coding, or planning deliverables for a project.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectSlug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project slug (use vault_list_projects to discover available slugs)"
+          },
+          "focus": {
+            "description": "Optional natural-language Japanese/English task focus to rank relevant items (e.g. \"キーマップのレイヤー切り替えを実装したい\", \"水やり 通知\")",
+            "type": "string"
+          },
+          "roles": {
+            "description": "Optional filter by project item roles",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "idea",
+                "reference",
+                "architecture",
+                "ui_design",
+                "model_tool",
+                "decision",
+                "todo"
+              ]
+            }
+          },
+          "includeLinkedSources": {
+            "description": "Also include source tweets/articles linked from project ideas (default true)",
+            "type": "boolean"
+          },
+          "maxItems": {
+            "description": "Maximum items to include (default 25)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "maxBodyChars": {
+            "description": "Per-item body character limit before explicit truncation marker (default 1200)",
+            "type": "integer",
+            "minimum": 150,
+            "maximum": 8000
+          },
+          "maxTotalChars": {
+            "description": "Total brief character budget (default 24000)",
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 200000
+          },
+          "includeArchived": {
+            "description": "Include archived items (default false)",
+            "type": "boolean"
+          },
+          "includeDone": {
+            "description": "Include done items (default false)",
+            "type": "boolean"
+          },
+          "includeUnassignedCandidates": {
+            "description": "Surface up to 5 relevant unassigned vault items (default true)",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "projectSlug"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vault_link_items",
+      "title": "Link Two Vault Items",
+      "description": "Creates a typed relationship between two existing items (e.g. an idea inspired_by a tweet, or a decision supersedes an earlier item).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "targetId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "relation": {
+            "description": "Default: related",
+            "type": "string",
+            "enum": [
+              "inspired_by",
+              "related",
+              "explains",
+              "implements",
+              "supersedes"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sourceId",
+          "targetId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vault_list_projects",
+      "title": "List Projects",
+      "description": "Lists all projects in ClipKura with goals, constraints, and item counts by role.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vault_list_tags",
+      "title": "List Tags & Stats",
+      "description": "Returns vault summary stats and all tags sorted by item count.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vault_record_decision",
+      "title": "Record Project Decision (ADR)",
+      "description": "Records an architectural or design decision (ADR) pinned at the top of a project context brief, with optional evidence item links and supersedes links to retire older decisions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectSlug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Target project slug"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Short decision title"
+          },
+          "decision": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What was decided"
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Why this decision was made (trade-offs, constraints)"
+          },
+          "evidenceIds": {
+            "description": "Optional vault item IDs supporting this decision",
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "supersedesIds": {
+            "description": "Optional older vault item IDs superseded by this decision",
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "tags": {
+            "description": "Optional extra tags (決定事項 and ADR are added automatically)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "projectSlug",
+          "title",
+          "decision",
+          "rationale"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vault_remove_from_project",
+      "title": "Remove Item from Project",
+      "description": "Detaches a vault item from a project without deleting the item itself.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectSlug": {
+            "type": "string",
+            "minLength": 1
+          },
+          "itemId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "projectSlug",
+          "itemId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vault_save_item",
+      "title": "Save Item to Vault",
+      "description": "Saves a tweet, article, or idea into ClipKura. Supports deduplication by URL (and full upsert via updateIfUrlExists), rawMetadata persistence, tagging, assigning to projects, linking to related items, incremental URL auto-linking, and optionally creating a paired linked idea in one step.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tweet",
+              "article",
+              "idea"
+            ],
+            "description": "Item type: tweet, article, or idea"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Concise, searchable title (Japanese preferred)"
+          },
+          "body": {
+            "type": "string",
+            "description": "Detailed summary, technical specs, quotes, caveats, and URLs"
+          },
+          "url": {
+            "description": "Source http(s) URL (null for standalone ideas)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "author": {
+            "description": "Author name or @handle",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "memo": {
+            "description": "Short personal action/context memo (e.g. \"自作キーボードの参考に\")",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceDate": {
+            "description": "Original publication date YYYY-MM-DD",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "Status: inbox, active, reference, done, archived",
+            "type": "string",
+            "enum": [
+              "inbox",
+              "active",
+              "reference",
+              "done",
+              "archived"
+            ]
+          },
+          "tags": {
+            "description": "Tags for filtering and discovery",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rawMetadata": {
+            "description": "Structured metadata from vault_fetch_url (stars, diagnostics, externalLinks, etc.)",
+            "anyOf": [
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "projectSlugs": {
+            "description": "Assign this item to one or more existing projects",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "idea",
+                    "reference",
+                    "architecture",
+                    "ui_design",
+                    "model_tool",
+                    "decision",
+                    "todo"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ]
+            }
+          },
+          "relatedItemIds": {
+            "description": "Explicit links to existing vault items",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "targetId": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "relation": {
+                  "type": "string",
+                  "enum": [
+                    "inspired_by",
+                    "related",
+                    "explains",
+                    "implements",
+                    "supersedes"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "targetId"
+              ]
+            }
+          },
+          "updateIfUrlExists": {
+            "description": "If true and canonical URL already exists, update existing item (including kind, rawMetadata, projects, links, and pairedIdea) instead of returning duplicate_exists",
+            "type": "boolean"
+          },
+          "pairedIdea": {
+            "description": "Optionally create a linked kind=\"idea\" item inspired_by this saved item",
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "body": {
+                "default": "",
+                "type": "string"
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "projectSlugs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "required": [
+              "title"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "body"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vault_search",
+      "title": "Search Vault Items",
+      "description": "Full-text Japanese/English search across saved tweets, articles, and ideas with BM25 relevance ranking, match-centered FTS5 snippets, and filters by kind, tags, project, status, author, date range, or updatedSince.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "description": "Search keywords (Japanese or English, space-separated)",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tweet",
+              "article",
+              "idea"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "inbox",
+              "active",
+              "reference",
+              "done",
+              "archived"
+            ]
+          },
+          "tags": {
+            "description": "Require all specified tags",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "projectSlug": {
+            "description": "Filter items assigned to a specific project slug",
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "dateFrom": {
+            "description": "YYYY-MM-DD",
+            "type": "string"
+          },
+          "dateTo": {
+            "description": "YYYY-MM-DD",
+            "type": "string"
+          },
+          "updatedSince": {
+            "description": "ISO timestamp or YYYY-MM-DD lower bound for items updated at or after this time",
+            "type": "string"
+          },
+          "hasMemo": {
+            "type": "boolean"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "relevance",
+              "newest",
+              "source_date",
+              "updated"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vault_unlink_items",
+      "title": "Unlink Two Vault Items",
+      "description": "Removes a link between two items and records bidirectional suppression so auto-linking will not resurrect it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "targetId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "relation": {
+            "description": "Optional specific relation to delete; omit to remove all links between the two items",
+            "type": "string",
+            "enum": [
+              "inspired_by",
+              "related",
+              "explains",
+              "implements",
+              "supersedes"
+            ]
+          }
+        },
+        "required": [
+          "sourceId",
+          "targetId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vault_update_item",
+      "title": "Update Vault Item",
+      "description": "Updates title, body, memo, tags, status, url, or rawMetadata of an existing vault item.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tweet",
+              "article",
+              "idea"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "body": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "memo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceDate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "inbox",
+              "active",
+              "reference",
+              "done",
+              "archived"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rawMetadata": {
+            "anyOf": [
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vault_upsert_project",
+      "title": "Create or Update Project",
+      "description": "Creates or updates a project with goal, constraints, description, and status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "description": "URL-safe slug (e.g. keyboard, garden-log)",
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "constraints": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "planning",
+              "paused",
+              "done"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    }
+  ],
+  "resources": [
+    {
+      "name": "vault-projects",
+      "title": "All Projects",
+      "uri": "vault://projects",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "vault-stats",
+      "title": "Vault Statistics",
+      "uri": "vault://stats",
+      "mimeType": "application/json"
+    }
+  ],
+  "resourceTemplates": [
+    {
+      "name": "project-brief",
+      "title": "Project Context Brief",
+      "uriTemplate": "vault://project/{slug}/brief",
+      "mimeType": "text/markdown"
+    },
+    {
+      "name": "vault-item",
+      "title": "Vault Item Detail",
+      "uriTemplate": "vault://item/{id}",
+      "mimeType": "application/json"
+    }
+  ],
+  "prompts": [
+    {
+      "name": "ingest-url",
+      "title": "Fetch, Summarize, and Save URL to Vault",
+      "description": "Fetches an X post/thread or website, summarizes it cleanly in Japanese with tags and links, and saves it to ClipKura.",
+      "arguments": [
+        {
+          "name": "url",
+          "description": "Target URL to fetch and save",
+          "required": true
+        },
+        {
+          "name": "memo",
+          "description": "Optional personal note or project intent",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "project-deliverable",
+      "title": "Build High-Precision Project Deliverable from Vault",
+      "description": "Loads a project context brief from ClipKura and grounds architecture/implementation/design decisions in saved knowledge.",
+      "arguments": [
+        {
+          "name": "projectSlug",
+          "description": "Project slug (e.g. keyboard, garden-log, recipe-bot)",
+          "required": true
+        },
+        {
+          "name": "task",
+          "description": "What you want to design, research, or implement",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

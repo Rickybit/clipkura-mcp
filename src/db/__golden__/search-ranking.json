@@ -1,0 +1,925 @@
+[
+  {
+    "name": "no query: newest first",
+    "params": {},
+    "total": 41,
+    "hits": [
+      {
+        "id": 41,
+        "kind": "idea",
+        "score": 0,
+        "title": "AIにメモの関連づけを提案させる",
+        "snippet": null
+      },
+      {
+        "id": 40,
+        "kind": "article",
+        "score": 0,
+        "title": "量子化の基礎：Q4 と Q8 で何が変わるか",
+        "snippet": null
+      },
+      {
+        "id": 39,
+        "kind": "tweet",
+        "score": 0,
+        "title": "@maker_notes：LED のフェードはガンマ補正をかけると自然になる",
+        "snippet": null
+      },
+      {
+        "id": 38,
+        "kind": "idea",
+        "score": 0,
+        "title": "保存したポストから週ごとのまとめを作る",
+        "snippet": null
+      },
+      {
+        "id": 37,
+        "kind": "article",
+        "score": 0,
+        "title": "エージェント向けのコンテキストを小さく保つ方法",
+        "snippet": null
+      },
+      {
+        "id": 36,
+        "kind": "tweet",
+        "score": 0,
+        "title": "@example_maker：AIエージェントに作業を任せるときはゴールと制約を先に書く",
+        "snippet": null
+      },
+      {
+        "id": 35,
+        "kind": "article",
+        "score": 0,
+        "title": "example-org/fast-cli: Rust で書かれた高速なファイル検索ツール",
+        "snippet": null
+      },
+      {
+        "id": 34,
+        "kind": "tweet",
+        "score": 0,
+        "title": "@sample_ai_lab：MCP サーバーを自作して手元のメモをエージェントに渡す",
+        "snippet": null
+      },
+      {
+        "id": 33,
+        "kind": "article",
+        "score": 0,
+        "title": "モーションデザインの基本：イージングと間",
+        "snippet": null
+      },
+      {
+        "id": 32,
+        "kind": "idea",
+        "score": 0,
+        "title": "保管庫の画面を DESIGN.md で統一する",
+        "snippet": null
+      }
+    ]
+  },
+  {
+    "name": "FTS single term (3+ chars, ja)",
+    "params": {
+      "query": "家庭菜園"
+    },
+    "total": 6,
+    "hits": [
+      {
+        "id": 16,
+        "kind": "idea",
+        "score": 3.584,
+        "title": "家庭菜園の記録にエージェントから聞けるようにする",
+        "snippet": "【家庭菜園】の記録にエージェントから聞けるようにする"
+      },
+      {
+        "id": 11,
+        "kind": "tweet",
+        "score": 3.542,
+        "title": "@green_notes：ベランダの家庭菜園で水やりを通知するようにした",
+        "snippet": "【家庭菜園】のプランターに土壌センサーを挿して、乾いたら…"
+      },
+      {
+        "id": 13,
+        "kind": "idea",
+        "score": 3.433,
+        "title": "天気予報と記録から水やりを提案する",
+        "snippet": "【家庭菜園】の水やり提案"
+      },
+      {
+        "id": 14,
+        "kind": "tweet",
+        "score": 3.412,
+        "title": "@sample_ai_lab：葉の写真から病気を見分ける小さなモデル",
+        "snippet": "【家庭菜園】の病気チェックの候補"
+      },
+      {
+        "id": 12,
+        "kind": "article",
+        "score": 3.375,
+        "title": "水やりのタイミングと土の乾き具合",
+        "snippet": "…朝のうちにたっぷりと。【家庭菜園】のプランターでも、セン…"
+      },
+      {
+        "id": 15,
+        "kind": "article",
+        "score": 3.334,
+        "title": "example-org/garden-agent: 菜園の記録をエージェントから使う",
+        "snippet": "【家庭菜園】の水やりや収穫の記録を MCP ツールとして…"
+      }
+    ]
+  },
+  {
+    "name": "FTS multi-term AND (ja)",
+    "params": {
+      "query": "家庭菜園 水やり"
+    },
+    "total": 4,
+    "hits": [
+      {
+        "id": 11,
+        "kind": "tweet",
+        "score": 7.966,
+        "title": "@green_notes：ベランダの家庭菜園で水やりを通知するようにした",
+        "snippet": "【家庭菜園】のプランターに土壌センサーを挿して、乾いたら…"
+      },
+      {
+        "id": 12,
+        "kind": "article",
+        "score": 7.803,
+        "title": "水やりのタイミングと土の乾き具合",
+        "snippet": "【水やり】は土の表面が乾いてから、朝のうちにたっぷりと。…"
+      },
+      {
+        "id": 13,
+        "kind": "idea",
+        "score": 7.803,
+        "title": "天気予報と記録から水やりを提案する",
+        "snippet": "【水やり】の記録と天気予報から、今日水をやるべきかを朝に…"
+      },
+      {
+        "id": 15,
+        "kind": "article",
+        "score": 6.246,
+        "title": "example-org/garden-agent: 菜園の記録をエージェントから使う",
+        "snippet": "【家庭菜園】の【水やり】や収穫の記録を MCP ツールとして…"
+      }
+    ]
+  },
+  {
+    "name": "FTS single term (ascii)",
+    "params": {
+      "query": "ZMK"
+    },
+    "total": 3,
+    "hits": [
+      {
+        "id": 3,
+        "kind": "tweet",
+        "score": 4.667,
+        "title": "@maker_notes：無線の分割キーボードを省電力にするメモ",
+        "snippet": "…ン電池でも数か月もつ。【ZMK】 なら設定を数行変えるだ…"
+      },
+      {
+        "id": 1,
+        "kind": "tweet",
+        "score": 4.607,
+        "title": "@example_maker：分割キーボードのキーマップをレイヤーで整理した",
+        "snippet": "…ョンから手を離さずに済む。ファームウェアは 【ZMK】。"
+      },
+      {
+        "id": 5,
+        "kind": "article",
+        "score": 3.299,
+        "title": "example-org/keymap-viewer: キーマップを図にするツール",
+        "snippet": "…の配列図を描くツール。【ZMK】 と QMK の両方の設…"
+      }
+    ]
+  },
+  {
+    "name": "short token LIKE (2 chars, ascii)",
+    "params": {
+      "query": "AI"
+    },
+    "total": 14,
+    "hits": [
+      {
+        "id": 41,
+        "kind": "idea",
+        "score": 10,
+        "title": "AIにメモの関連づけを提案させる",
+        "snippet": "新しく保存したメモと似た既存のメモを【AI】に探させ、関連づけの候補を出す。人が確認してからリンクする。"
+      },
+      {
+        "id": 36,
+        "kind": "tweet",
+        "score": 10,
+        "title": "@example_maker：AIエージェントに作業を任せるときはゴールと制約を先に書く",
+        "snippet": "@example_maker：【AI】エージェントに作業を任せるときはゴールと制約を先に書く"
+      },
+      {
+        "id": 34,
+        "kind": "tweet",
+        "score": 10,
+        "title": "@sample_ai_lab：MCP サーバーを自作して手元のメモをエージェントに渡す",
+        "snippet": "手元のメモを MCP サーバー経由で【AI】エージェントに渡すと、毎回コピペしなくてよくなる。ツールの説明文を丁寧に書くと呼び出しの精度が上がる。"
+      },
+      {
+        "id": 26,
+        "kind": "idea",
+        "score": 10,
+        "title": "自宅サーバーを Tailscale 経由で使う",
+        "snippet": "サーバーは自宅に置き、外出先の端末からは T【ai】lscale でつなぐ。必要なときだけ起動して電気代を抑える。参考: https://x.com/homelab_jp/status/1890000000000000008"
+      },
+      {
+        "id": 25,
+        "kind": "tweet",
+        "score": 10,
+        "title": "@sample_ai_lab：小さいモデルの日本語の口調をそろえるコツ",
+        "snippet": "@sample_【ai】_lab：小さいモデルの日本語の口調をそろえるコツ"
+      },
+      {
+        "id": 21,
+        "kind": "tweet",
+        "score": 10,
+        "title": "@sample_ai_lab：献立ボットには好みの忘れ方の設計も必要",
+        "snippet": "@sample_【ai】_lab：献立ボットには好みの忘れ方の設計も必要"
+      },
+      {
+        "id": 14,
+        "kind": "tweet",
+        "score": 10,
+        "title": "@sample_ai_lab：葉の写真から病気を見分ける小さなモデル",
+        "snippet": "@sample_【ai】_lab：葉の写真から病気を見分ける小さなモデル"
+      },
+      {
+        "id": 38,
+        "kind": "idea",
+        "score": 0,
+        "title": "保存したポストから週ごとのまとめを作る",
+        "snippet": "一週間に保存したポストと記事を【AI】にまとめさせ、気になった話題を振り返る。参考: https://x.com/sample_【ai】_lab/status/1890000000000000012"
+      },
+      {
+        "id": 37,
+        "kind": "article",
+        "score": 0,
+        "title": "エージェント向けのコンテキストを小さく保つ方法",
+        "snippet": "プロジェクトの要点、決定事項、参考資料を分けて渡すと、少ないトークンで必要な情報が伝わる。長い本文は要約し、全文は必要なときに取りに行かせる。"
+      },
+      {
+        "id": 30,
+        "kind": "article",
+        "score": 0,
+        "title": "DESIGN.md でエージェントにデザインの方針を渡す",
+        "snippet": "リポジトリに DESIGN.md を置き、色・余白・文字の大きさのルールを書いておくと、コーディングエージェントが作る画面の一貫性が上がる。"
+      }
+    ]
+  },
+  {
+    "name": "short token LIKE (2 chars, ja)",
+    "params": {
+      "query": "献立"
+    },
+    "total": 6,
+    "hits": [
+      {
+        "id": 22,
+        "kind": "idea",
+        "score": 15,
+        "title": "献立の方針の変更を決定事項として残す",
+        "snippet": "【献立】ボットの実装、後でやる"
+      },
+      {
+        "id": 20,
+        "kind": "idea",
+        "score": 15,
+        "title": "手元で動く献立提案ボット",
+        "snippet": "レシピと冷蔵庫の在庫はすべて手元の SQLite に置き、全文検索とベクトルのハイブリッド検索で【献立】を出す。参考: https://x.com/recipe_lab/status/1890000000000000006 https://github.com/example-org/pantry-kit"
+      },
+      {
+        "id": 19,
+        "kind": "article",
+        "score": 15,
+        "title": "季節と好みを考えた献立の組み立て（論文まとめ）",
+        "snippet": "旬の食材と家族の好みを条件に加えると、提案した【献立】が受け入れられやすくなる。同じ料理が続かないように、直近の【献立】との重なりを減らす手法も紹介。 論文の要点は3つ。1つ目は、「今週」「来月」などの表現を日付を基準に具体的な期間へ直し、その時期の旬の食材を優先すること。2つ目は、提案の前に家族それぞれの好みとアレルギーを確かめ、合わない料理を候補から外すこと。3つ目は、同じ人の好みについて新旧の記録が…"
+      },
+      {
+        "id": 17,
+        "kind": "tweet",
+        "score": 15,
+        "title": "@recipe_lab：献立の提案はハイブリッド検索にすると外れが減った",
+        "snippet": "【献立】を提案するボットで、レシピの検索をベクトル検索だけにしていたら、食材の名前を取りこぼすことがあった。全文検索と組み合わせたハイブリッド検索にすると、冷蔵庫にある食材を使う【献立】がきちんと出てくるようになった。 試した構成は次のとおり。まずレシピから食材・調理時間・ジャンルを抜き出して1件ずつ保存する。検索時は、質問文から食材の名前と条件を取り出して全文検索にかけ、同時に質問文の埋め込みでベクトル…"
+      },
+      {
+        "id": 21,
+        "kind": "tweet",
+        "score": 10,
+        "title": "@sample_ai_lab：献立ボットには好みの忘れ方の設計も必要",
+        "snippet": "一度「辛いものが好き」と覚えたボットは、ずっと辛い【献立】ばかり出してくる。好みが変わったら、古い情報を置き換える仕組みが要る。"
+      },
+      {
+        "id": 18,
+        "kind": "article",
+        "score": 0,
+        "title": "example-org/pantry-kit: 冷蔵庫の在庫を管理するライブラリ",
+        "snippet": "買った食材と消費期限を記録し、期限が近いものから使う【献立】を提案するライブラリ。在庫の数は買い物リストとも同期できる。"
+      }
+    ]
+  },
+  {
+    "name": "mixed short + FTS AND",
+    "params": {
+      "query": "AI エージェント"
+    },
+    "total": 9,
+    "hits": [
+      {
+        "id": 30,
+        "kind": "article",
+        "score": 2.032,
+        "title": "DESIGN.md でエージェントにデザインの方針を渡す",
+        "snippet": "…おくと、コーディング【エージェント】が作る画面の一貫性が…"
+      },
+      {
+        "id": 36,
+        "kind": "tweet",
+        "score": 2.028,
+        "title": "@example_maker：AIエージェントに作業を任せるときはゴールと制約を先に書く",
+        "snippet": "【エージェント】への指示は、やり方よりゴールと制約を先に…"
+      },
+      {
+        "id": 37,
+        "kind": "article",
+        "score": 2.024,
+        "title": "エージェント向けのコンテキストを小さく保つ方法",
+        "snippet": "【エージェント】向けのコンテキストを小さく保つ方法"
+      },
+      {
+        "id": 15,
+        "kind": "article",
+        "score": 2.024,
+        "title": "example-org/garden-agent: 菜園の記録をエージェントから使う",
+        "snippet": "…ルとして公開し、AI【エージェント】から「先週の収穫量は…"
+      },
+      {
+        "id": 34,
+        "kind": "tweet",
+        "score": 2.018,
+        "title": "@sample_ai_lab：MCP サーバーを自作して手元のメモをエージェントに渡す",
+        "snippet": "手元のメモを MCP サーバー経由でAI【エージェント】…"
+      },
+      {
+        "id": 41,
+        "kind": "idea",
+        "score": 1.973,
+        "title": "AIにメモの関連づけを提案させる",
+        "snippet": "アイデア AI【エージェント】 検索"
+      },
+      {
+        "id": 38,
+        "kind": "idea",
+        "score": 1.921,
+        "title": "保存したポストから週ごとのまとめを作る",
+        "snippet": "アイデア AI【エージェント】"
+      },
+      {
+        "id": 21,
+        "kind": "tweet",
+        "score": 1.873,
+        "title": "@sample_ai_lab：献立ボットには好みの忘れ方の設計も必要",
+        "snippet": "AI【エージェント】 献立"
+      },
+      {
+        "id": 17,
+        "kind": "tweet",
+        "score": 1.587,
+        "title": "@recipe_lab：献立の提案はハイブリッド検索にすると外れが減った",
+        "snippet": "AI【エージェント】 献立 検索 アーキテクチャ"
+      }
+    ]
+  },
+  {
+    "name": "AND -> OR fallback, FTS terms only",
+    "params": {
+      "query": "家庭菜園 存在しない単語XYZ"
+    },
+    "total": 6,
+    "hits": [
+      {
+        "id": 16,
+        "kind": "idea",
+        "score": 103.584,
+        "title": "家庭菜園の記録にエージェントから聞けるようにする",
+        "snippet": "【家庭菜園】の記録にエージェントから聞けるようにする"
+      },
+      {
+        "id": 11,
+        "kind": "tweet",
+        "score": 103.542,
+        "title": "@green_notes：ベランダの家庭菜園で水やりを通知するようにした",
+        "snippet": "【家庭菜園】のプランターに土壌センサーを挿して、乾いたら…"
+      },
+      {
+        "id": 13,
+        "kind": "idea",
+        "score": 103.433,
+        "title": "天気予報と記録から水やりを提案する",
+        "snippet": "【家庭菜園】の水やり提案"
+      },
+      {
+        "id": 14,
+        "kind": "tweet",
+        "score": 103.412,
+        "title": "@sample_ai_lab：葉の写真から病気を見分ける小さなモデル",
+        "snippet": "【家庭菜園】の病気チェックの候補"
+      },
+      {
+        "id": 12,
+        "kind": "article",
+        "score": 103.375,
+        "title": "水やりのタイミングと土の乾き具合",
+        "snippet": "…朝のうちにたっぷりと。【家庭菜園】のプランターでも、セン…"
+      },
+      {
+        "id": 15,
+        "kind": "article",
+        "score": 103.334,
+        "title": "example-org/garden-agent: 菜園の記録をエージェントから使う",
+        "snippet": "【家庭菜園】の水やりや収穫の記録を MCP ツールとして…"
+      }
+    ]
+  },
+  {
+    "name": "AND -> OR fallback, with short token",
+    "params": {
+      "query": "AI 存在しないZZ"
+    },
+    "total": 14,
+    "hits": [
+      {
+        "id": 41,
+        "kind": "idea",
+        "score": 110,
+        "title": "AIにメモの関連づけを提案させる",
+        "snippet": "新しく保存したメモと似た既存のメモを【AI】に探させ、関連づけの候補を出す。人が確認してからリンクする。"
+      },
+      {
+        "id": 36,
+        "kind": "tweet",
+        "score": 110,
+        "title": "@example_maker：AIエージェントに作業を任せるときはゴールと制約を先に書く",
+        "snippet": "@example_maker：【AI】エージェントに作業を任せるときはゴールと制約を先に書く"
+      },
+      {
+        "id": 34,
+        "kind": "tweet",
+        "score": 110,
+        "title": "@sample_ai_lab：MCP サーバーを自作して手元のメモをエージェントに渡す",
+        "snippet": "手元のメモを MCP サーバー経由で【AI】エージェントに渡すと、毎回コピペしなくてよくなる。ツールの説明文を丁寧に書くと呼び出しの精度が上がる。"
+      },
+      {
+        "id": 26,
+        "kind": "idea",
+        "score": 110,
+        "title": "自宅サーバーを Tailscale 経由で使う",
+        "snippet": "サーバーは自宅に置き、外出先の端末からは T【ai】lscale でつなぐ。必要なときだけ起動して電気代を抑える。参考: https://x.com/homelab_jp/status/1890000000000000008"
+      },
+      {
+        "id": 25,
+        "kind": "tweet",
+        "score": 110,
+        "title": "@sample_ai_lab：小さいモデルの日本語の口調をそろえるコツ",
+        "snippet": "@sample_【ai】_lab：小さいモデルの日本語の口調をそろえるコツ"
+      },
+      {
+        "id": 21,
+        "kind": "tweet",
+        "score": 110,
+        "title": "@sample_ai_lab：献立ボットには好みの忘れ方の設計も必要",
+        "snippet": "@sample_【ai】_lab：献立ボットには好みの忘れ方の設計も必要"
+      },
+      {
+        "id": 14,
+        "kind": "tweet",
+        "score": 110,
+        "title": "@sample_ai_lab：葉の写真から病気を見分ける小さなモデル",
+        "snippet": "@sample_【ai】_lab：葉の写真から病気を見分ける小さなモデル"
+      },
+      {
+        "id": 38,
+        "kind": "idea",
+        "score": 100,
+        "title": "保存したポストから週ごとのまとめを作る",
+        "snippet": "一週間に保存したポストと記事を【AI】にまとめさせ、気になった話題を振り返る。参考: https://x.com/sample_【ai】_lab/status/1890000000000000012"
+      },
+      {
+        "id": 37,
+        "kind": "article",
+        "score": 100,
+        "title": "エージェント向けのコンテキストを小さく保つ方法",
+        "snippet": "プロジェクトの要点、決定事項、参考資料を分けて渡すと、少ないトークンで必要な情報が伝わる。長い本文は要約し、全文は必要なときに取りに行かせる。"
+      },
+      {
+        "id": 30,
+        "kind": "article",
+        "score": 100,
+        "title": "DESIGN.md でエージェントにデザインの方針を渡す",
+        "snippet": "リポジトリに DESIGN.md を置き、色・余白・文字の大きさのルールを書いておくと、コーディングエージェントが作る画面の一貫性が上がる。"
+      }
+    ]
+  },
+  {
+    "name": "kind filter + FTS",
+    "params": {
+      "query": "ZMK",
+      "kind": "tweet"
+    },
+    "total": 2,
+    "hits": [
+      {
+        "id": 3,
+        "kind": "tweet",
+        "score": 4.667,
+        "title": "@maker_notes：無線の分割キーボードを省電力にするメモ",
+        "snippet": "…ン電池でも数か月もつ。【ZMK】 なら設定を数行変えるだ…"
+      },
+      {
+        "id": 1,
+        "kind": "tweet",
+        "score": 4.607,
+        "title": "@example_maker：分割キーボードのキーマップをレイヤーで整理した",
+        "snippet": "…ョンから手を離さずに済む。ファームウェアは 【ZMK】。"
+      }
+    ]
+  },
+  {
+    "name": "tag filter, no query",
+    "params": {
+      "tags": [
+        "家庭菜園"
+      ]
+    },
+    "total": 6,
+    "hits": [
+      {
+        "id": 16,
+        "kind": "idea",
+        "score": 0,
+        "title": "家庭菜園の記録にエージェントから聞けるようにする",
+        "snippet": null
+      },
+      {
+        "id": 15,
+        "kind": "article",
+        "score": 0,
+        "title": "example-org/garden-agent: 菜園の記録をエージェントから使う",
+        "snippet": null
+      },
+      {
+        "id": 14,
+        "kind": "tweet",
+        "score": 0,
+        "title": "@sample_ai_lab：葉の写真から病気を見分ける小さなモデル",
+        "snippet": null
+      },
+      {
+        "id": 13,
+        "kind": "idea",
+        "score": 0,
+        "title": "天気予報と記録から水やりを提案する",
+        "snippet": null
+      },
+      {
+        "id": 12,
+        "kind": "article",
+        "score": 0,
+        "title": "水やりのタイミングと土の乾き具合",
+        "snippet": null
+      },
+      {
+        "id": 11,
+        "kind": "tweet",
+        "score": 0,
+        "title": "@green_notes：ベランダの家庭菜園で水やりを通知するようにした",
+        "snippet": null
+      }
+    ]
+  },
+  {
+    "name": "project filter + short token",
+    "params": {
+      "query": "献立",
+      "projectSlug": "recipe-bot"
+    },
+    "total": 6,
+    "hits": [
+      {
+        "id": 22,
+        "kind": "idea",
+        "score": 15,
+        "title": "献立の方針の変更を決定事項として残す",
+        "snippet": "【献立】ボットの実装、後でやる"
+      },
+      {
+        "id": 20,
+        "kind": "idea",
+        "score": 15,
+        "title": "手元で動く献立提案ボット",
+        "snippet": "レシピと冷蔵庫の在庫はすべて手元の SQLite に置き、全文検索とベクトルのハイブリッド検索で【献立】を出す。参考: https://x.com/recipe_lab/status/1890000000000000006 https://github.com/example-org/pantry-kit"
+      },
+      {
+        "id": 19,
+        "kind": "article",
+        "score": 15,
+        "title": "季節と好みを考えた献立の組み立て（論文まとめ）",
+        "snippet": "旬の食材と家族の好みを条件に加えると、提案した【献立】が受け入れられやすくなる。同じ料理が続かないように、直近の【献立】との重なりを減らす手法も紹介。 論文の要点は3つ。1つ目は、「今週」「来月」などの表現を日付を基準に具体的な期間へ直し、その時期の旬の食材を優先すること。2つ目は、提案の前に家族それぞれの好みとアレルギーを確かめ、合わない料理を候補から外すこと。3つ目は、同じ人の好みについて新旧の記録が…"
+      },
+      {
+        "id": 17,
+        "kind": "tweet",
+        "score": 15,
+        "title": "@recipe_lab：献立の提案はハイブリッド検索にすると外れが減った",
+        "snippet": "【献立】を提案するボットで、レシピの検索をベクトル検索だけにしていたら、食材の名前を取りこぼすことがあった。全文検索と組み合わせたハイブリッド検索にすると、冷蔵庫にある食材を使う【献立】がきちんと出てくるようになった。 試した構成は次のとおり。まずレシピから食材・調理時間・ジャンルを抜き出して1件ずつ保存する。検索時は、質問文から食材の名前と条件を取り出して全文検索にかけ、同時に質問文の埋め込みでベクトル…"
+      },
+      {
+        "id": 21,
+        "kind": "tweet",
+        "score": 10,
+        "title": "@sample_ai_lab：献立ボットには好みの忘れ方の設計も必要",
+        "snippet": "一度「辛いものが好き」と覚えたボットは、ずっと辛い【献立】ばかり出してくる。好みが変わったら、古い情報を置き換える仕組みが要る。"
+      },
+      {
+        "id": 18,
+        "kind": "article",
+        "score": 0,
+        "title": "example-org/pantry-kit: 冷蔵庫の在庫を管理するライブラリ",
+        "snippet": "買った食材と消費期限を記録し、期限が近いものから使う【献立】を提案するライブラリ。在庫の数は買い物リストとも同期できる。"
+      }
+    ]
+  },
+  {
+    "name": "hasMemo filter + FTS",
+    "params": {
+      "query": "モデル",
+      "hasMemo": true
+    },
+    "total": 4,
+    "hits": [
+      {
+        "id": 14,
+        "kind": "tweet",
+        "score": 3.923,
+        "title": "@sample_ai_lab：葉の写真から病気を見分ける小さなモデル",
+        "snippet": "葉の写真から病気の種類を当てる小さな画像分類【モデル】を…"
+      },
+      {
+        "id": 40,
+        "kind": "article",
+        "score": 3.854,
+        "title": "量子化の基礎：Q4 と Q8 で何が変わるか",
+        "snippet": "【モデル】選びの参考"
+      },
+      {
+        "id": 25,
+        "kind": "tweet",
+        "score": 3.777,
+        "title": "@sample_ai_lab：小さいモデルの日本語の口調をそろえるコツ",
+        "snippet": "小さい【モデル】は、敬語とくだけた言い方が混ざりやすい。…"
+      },
+      {
+        "id": 23,
+        "kind": "tweet",
+        "score": 2.501,
+        "title": "@homelab_jp：自宅サーバーでローカルLLMを動かす構成",
+        "snippet": "VRAM 12GB の GPU で、7B の【モデル】を…"
+      }
+    ]
+  },
+  {
+    "name": "sort newest with query",
+    "params": {
+      "query": "家庭菜園",
+      "sort": "newest"
+    },
+    "total": 6,
+    "hits": [
+      {
+        "id": 16,
+        "kind": "idea",
+        "score": 0,
+        "title": "家庭菜園の記録にエージェントから聞けるようにする",
+        "snippet": "【家庭菜園】の記録にエージェントから聞けるようにする"
+      },
+      {
+        "id": 15,
+        "kind": "article",
+        "score": 0,
+        "title": "example-org/garden-agent: 菜園の記録をエージェントから使う",
+        "snippet": "【家庭菜園】の水やりや収穫の記録を MCP ツールとして…"
+      },
+      {
+        "id": 14,
+        "kind": "tweet",
+        "score": 0,
+        "title": "@sample_ai_lab：葉の写真から病気を見分ける小さなモデル",
+        "snippet": "【家庭菜園】の病気チェックの候補"
+      },
+      {
+        "id": 13,
+        "kind": "idea",
+        "score": 0,
+        "title": "天気予報と記録から水やりを提案する",
+        "snippet": "【家庭菜園】の水やり提案"
+      },
+      {
+        "id": 12,
+        "kind": "article",
+        "score": 0,
+        "title": "水やりのタイミングと土の乾き具合",
+        "snippet": "…朝のうちにたっぷりと。【家庭菜園】のプランターでも、セン…"
+      },
+      {
+        "id": 11,
+        "kind": "tweet",
+        "score": 0,
+        "title": "@green_notes：ベランダの家庭菜園で水やりを通知するようにした",
+        "snippet": "【家庭菜園】のプランターに土壌センサーを挿して、乾いたら…"
+      }
+    ]
+  },
+  {
+    "name": "sort source_date with query",
+    "params": {
+      "query": "家庭菜園",
+      "sort": "source_date"
+    },
+    "total": 6,
+    "hits": [
+      {
+        "id": 16,
+        "kind": "idea",
+        "score": 0,
+        "title": "家庭菜園の記録にエージェントから聞けるようにする",
+        "snippet": "【家庭菜園】の記録にエージェントから聞けるようにする"
+      },
+      {
+        "id": 13,
+        "kind": "idea",
+        "score": 0,
+        "title": "天気予報と記録から水やりを提案する",
+        "snippet": "【家庭菜園】の水やり提案"
+      },
+      {
+        "id": 15,
+        "kind": "article",
+        "score": 0,
+        "title": "example-org/garden-agent: 菜園の記録をエージェントから使う",
+        "snippet": "【家庭菜園】の水やりや収穫の記録を MCP ツールとして…"
+      },
+      {
+        "id": 14,
+        "kind": "tweet",
+        "score": 0,
+        "title": "@sample_ai_lab：葉の写真から病気を見分ける小さなモデル",
+        "snippet": "【家庭菜園】の病気チェックの候補"
+      },
+      {
+        "id": 12,
+        "kind": "article",
+        "score": 0,
+        "title": "水やりのタイミングと土の乾き具合",
+        "snippet": "…朝のうちにたっぷりと。【家庭菜園】のプランターでも、セン…"
+      },
+      {
+        "id": 11,
+        "kind": "tweet",
+        "score": 0,
+        "title": "@green_notes：ベランダの家庭菜園で水やりを通知するようにした",
+        "snippet": "【家庭菜園】のプランターに土壌センサーを挿して、乾いたら…"
+      }
+    ]
+  },
+  {
+    "name": "sort updated, no query",
+    "params": {
+      "sort": "updated"
+    },
+    "total": 41,
+    "hits": [
+      {
+        "id": 41,
+        "kind": "idea",
+        "score": 0,
+        "title": "AIにメモの関連づけを提案させる",
+        "snippet": null
+      },
+      {
+        "id": 40,
+        "kind": "article",
+        "score": 0,
+        "title": "量子化の基礎：Q4 と Q8 で何が変わるか",
+        "snippet": null
+      },
+      {
+        "id": 39,
+        "kind": "tweet",
+        "score": 0,
+        "title": "@maker_notes：LED のフェードはガンマ補正をかけると自然になる",
+        "snippet": null
+      },
+      {
+        "id": 38,
+        "kind": "idea",
+        "score": 0,
+        "title": "保存したポストから週ごとのまとめを作る",
+        "snippet": null
+      },
+      {
+        "id": 37,
+        "kind": "article",
+        "score": 0,
+        "title": "エージェント向けのコンテキストを小さく保つ方法",
+        "snippet": null
+      },
+      {
+        "id": 36,
+        "kind": "tweet",
+        "score": 0,
+        "title": "@example_maker：AIエージェントに作業を任せるときはゴールと制約を先に書く",
+        "snippet": null
+      },
+      {
+        "id": 35,
+        "kind": "article",
+        "score": 0,
+        "title": "example-org/fast-cli: Rust で書かれた高速なファイル検索ツール",
+        "snippet": null
+      },
+      {
+        "id": 34,
+        "kind": "tweet",
+        "score": 0,
+        "title": "@sample_ai_lab：MCP サーバーを自作して手元のメモをエージェントに渡す",
+        "snippet": null
+      },
+      {
+        "id": 33,
+        "kind": "article",
+        "score": 0,
+        "title": "モーションデザインの基本：イージングと間",
+        "snippet": null
+      },
+      {
+        "id": 32,
+        "kind": "idea",
+        "score": 0,
+        "title": "保管庫の画面を DESIGN.md で統一する",
+        "snippet": null
+      }
+    ]
+  },
+  {
+    "name": "pagination offset",
+    "params": {
+      "query": "AI",
+      "limit": 5,
+      "offset": 5
+    },
+    "total": 14,
+    "hits": [
+      {
+        "id": 21,
+        "kind": "tweet",
+        "score": 10,
+        "title": "@sample_ai_lab：献立ボットには好みの忘れ方の設計も必要",
+        "snippet": "@sample_【ai】_lab：献立ボットには好みの忘れ方の設計も必要"
+      },
+      {
+        "id": 14,
+        "kind": "tweet",
+        "score": 10,
+        "title": "@sample_ai_lab：葉の写真から病気を見分ける小さなモデル",
+        "snippet": "@sample_【ai】_lab：葉の写真から病気を見分ける小さなモデル"
+      },
+      {
+        "id": 38,
+        "kind": "idea",
+        "score": 0,
+        "title": "保存したポストから週ごとのまとめを作る",
+        "snippet": "一週間に保存したポストと記事を【AI】にまとめさせ、気になった話題を振り返る。参考: https://x.com/sample_【ai】_lab/status/1890000000000000012"
+      },
+      {
+        "id": 37,
+        "kind": "article",
+        "score": 0,
+        "title": "エージェント向けのコンテキストを小さく保つ方法",
+        "snippet": "プロジェクトの要点、決定事項、参考資料を分けて渡すと、少ないトークンで必要な情報が伝わる。長い本文は要約し、全文は必要なときに取りに行かせる。"
+      },
+      {
+        "id": 30,
+        "kind": "article",
+        "score": 0,
+        "title": "DESIGN.md でエージェントにデザインの方針を渡す",
+        "snippet": "リポジトリに DESIGN.md を置き、色・余白・文字の大きさのルールを書いておくと、コーディングエージェントが作る画面の一貫性が上がる。"
+      }
+    ]
+  }
+]

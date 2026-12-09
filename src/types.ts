@@ -1,0 +1,315 @@
+import type { FetchedTarget } from './fetchers/types.js';
+
+export type ItemKind = 'tweet' | 'article' | 'idea';
+
+export type ItemStatus = 'inbox' | 'active' | 'reference' | 'done' | 'archived';
+
+export type ProjectStatus = 'active' | 'planning' | 'paused' | 'done';
+
+export type ProjectItemRole =
+  | 'idea'
+  | 'reference'
+  | 'architecture'
+  | 'ui_design'
+  | 'model_tool'
+  | 'decision'
+  | 'todo';
+
+export type LinkRelation =
+  | 'inspired_by'
+  | 'related'
+  | 'explains'
+  | 'implements'
+  | 'supersedes';
+
+export interface VaultItem {
+  id: number;
+  kind: ItemKind;
+  title: string;
+  body: string;
+  url: string | null;
+  canonicalUrl: string | null;
+  author: string | null;
+  memo: string | null;
+  sourceDate: string | null;
+  status: ItemStatus;
+  rawMetadata: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+  tags: string[];
+  projects?: ProjectAssignmentSummary[];
+  linkCount?: number;
+  score?: number;
+  snippet?: string;
+}
+
+export interface ProjectAssignmentSummary {
+  projectId: number;
+  slug: string;
+  name: string;
+  role: ProjectItemRole;
+  note: string | null;
+}
+
+export interface ItemLinkView {
+  id: number;
+  direction: 'outgoing' | 'incoming';
+  relation: LinkRelation;
+  note: string | null;
+  otherItem: {
+    id: number;
+    kind: ItemKind;
+    title: string;
+    url: string | null;
+    author: string | null;
+    memo: string | null;
+    tags: string[];
+  };
+}
+
+export interface VaultItemDetail extends VaultItem {
+  links: ItemLinkView[];
+  projects: ProjectAssignmentSummary[];
+}
+
+export interface Project {
+  id: number;
+  slug: string;
+  name: string;
+  description: string;
+  goal: string;
+  constraints: string;
+  status: ProjectStatus;
+  createdAt: string;
+  updatedAt: string;
+  itemCount?: number;
+  roleCounts?: Record<string, number>;
+}
+
+export interface ProjectItemEntry {
+  role: ProjectItemRole;
+  note: string | null;
+  addedAt: string;
+  item: VaultItem;
+}
+
+export interface ProjectDetail extends Project {
+  items: ProjectItemEntry[];
+}
+
+export interface CreateItemInput {
+  id?: number;
+  kind: ItemKind;
+  title: string;
+  body: string;
+  url?: string | null;
+  author?: string | null;
+  memo?: string | null;
+  sourceDate?: string | null;
+  status?: ItemStatus;
+  tags?: string[];
+  rawMetadata?: Record<string, unknown> | null;
+  createdAt?: string;
+  projectSlugs?: Array<string | { slug: string; role?: ProjectItemRole; note?: string | null }>;
+  relatedItemIds?: Array<number | { targetId: number; relation?: LinkRelation; note?: string | null }>;
+}
+
+export interface UpdateItemInput {
+  kind?: ItemKind;
+  title?: string;
+  body?: string;
+  url?: string | null;
+  author?: string | null;
+  memo?: string | null;
+  sourceDate?: string | null;
+  status?: ItemStatus;
+  tags?: string[];
+  rawMetadata?: Record<string, unknown> | null;
+}
+
+export interface SearchItemsParams {
+  query?: string;
+  kind?: ItemKind;
+  status?: ItemStatus;
+  tags?: string[];
+  projectSlug?: string;
+  author?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  updatedSince?: string;
+  hasMemo?: boolean;
+  sort?: 'relevance' | 'newest' | 'source_date' | 'updated';
+  limit?: number;
+  offset?: number;
+}
+
+export interface SearchItemsResult {
+  items: VaultItem[];
+  total: number;
+}
+
+export interface TagCount {
+  tag: string;
+  count: number;
+}
+
+export interface VaultStats {
+  totalItems: number;
+  byKind: Record<ItemKind, number>;
+  byStatus: Record<ItemStatus, number>;
+  totalTags: number;
+  totalProjects: number;
+  totalLinks: number;
+  /** Items from the bundled sample data, deleted once the vault gets its own items. */
+  sampleItems: number;
+}
+
+export interface LegacyExportItem {
+  id?: number;
+  kind: ItemKind;
+  title: string;
+  body: string;
+  url?: string | null;
+  author?: string | null;
+  memo?: string | null;
+  sourceDate?: string | null;
+  createdAt?: string;
+  tags?: string[];
+}
+
+export interface LegacyExportJson {
+  exportedAt: string;
+  /**
+   * Marks the bundled sample data (data/seed/sample-export.json). Its items can
+   * only go into a vault with no items of its own, and are deleted as soon as
+   * the vault gets one.
+   */
+  sample?: boolean;
+  total: number;
+  items: LegacyExportItem[];
+  tags: TagCount[];
+}
+
+export interface FullBackupItem {
+  id: number;
+  kind: ItemKind;
+  title: string;
+  body: string;
+  url: string | null;
+  canonicalUrl?: string | null;
+  author: string | null;
+  memo: string | null;
+  sourceDate: string | null;
+  status: ItemStatus;
+  rawMetadata: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+  tags: string[];
+}
+
+export interface FullBackupProject {
+  id: number;
+  slug: string;
+  name: string;
+  description: string;
+  goal: string;
+  constraints: string;
+  status: ProjectStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FullBackupProjectItem {
+  projectSlug: string;
+  itemId: number;
+  role: ProjectItemRole;
+  note: string | null;
+  addedAt: string;
+}
+
+export interface FullBackupLink {
+  sourceId: number;
+  targetId: number;
+  relation: LinkRelation;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface FullBackupV2Json {
+  version: 2;
+  exportedAt: string;
+  items: FullBackupItem[];
+  projects: FullBackupProject[];
+  projectItems: FullBackupProjectItem[];
+  links: FullBackupLink[];
+  suppressedLinks?: Array<{ sourceId: number; targetId: number }>;
+}
+
+export interface ProjectContextOptions {
+  focus?: string;
+  roles?: ProjectItemRole[];
+  includeLinkedSources?: boolean;
+  maxItems?: number;
+  maxBodyChars?: number;
+  maxTotalChars?: number;
+  includeArchived?: boolean;
+  includeDone?: boolean;
+  includeUnassignedCandidates?: boolean;
+}
+
+export interface ProjectContextPack {
+  project: Project;
+  focus: string | null;
+  generatedAt: string;
+  totalProjectItems: number;
+  includedItems: Array<{
+    id: number;
+    kind: ItemKind;
+    role: ProjectItemRole | 'linked_source';
+    roleNote: string | null;
+    title: string;
+    author: string | null;
+    url: string | null;
+    sourceDate: string | null;
+    updatedAt?: string;
+    status?: ItemStatus;
+    memo: string | null;
+    tags: string[];
+    body: string;
+    linkedIds: number[];
+    truncated?: boolean;
+  }>;
+  omittedItemIds: number[];
+  unassignedCandidates: Array<{
+    id: number;
+    kind: ItemKind;
+    title: string;
+    url: string | null;
+    memo: string | null;
+    tags: string[];
+    score: number;
+  }>;
+  supersededIds: number[];
+  markdown: string;
+}
+
+export interface RecordDecisionInput {
+  projectSlug: string;
+  title: string;
+  decision: string;
+  rationale: string;
+  evidenceIds?: number[];
+  supersedesIds?: number[];
+  tags?: string[];
+}
+
+/**
+ * POST /api/fetch response: a fetch matched against the vault (is the URL, or
+ * anything it links to, already saved?) plus the rawMetadata to store with the
+ * item when it is saved.
+ */
+export type CaptureFetchResult = FetchedTarget & {
+  existingItem: VaultItem | null;
+  existingLinkedItems: VaultItem[];
+  rawMetadata: Record<string, unknown>;
+};
