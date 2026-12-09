@@ -18,7 +18,7 @@ export function createVaultMcpServer(
 ): McpServer {
   const server = new McpServer({
     name: 'clipkura',
-    version: '0.2.1',
+    version: '0.3.0',
   });
   const ctx: McpContext = { repo, config, deps };
 

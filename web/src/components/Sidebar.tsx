@@ -62,7 +62,7 @@ export function Sidebar({
           </div>
         </div>
         <span className="mono" style={{ color: 'var(--ink-tertiary)', fontSize: 11 }}>
-          v0.2
+          v{__APP_VERSION__}
         </span>
       </div>
 
