@@ -18,6 +18,7 @@ export function registerMediaRoutes(app: Hono, { config }: RouteContext): void {
       'content-type': mimeTypeFor(file.filePath),
       'content-length': String(file.size),
       'cache-control': config.apiToken ? 'private, max-age=86400' : 'public, max-age=86400',
+      'x-content-type-options': 'nosniff',
     });
   });
 }

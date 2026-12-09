@@ -150,6 +150,7 @@ function saveItemSteps(repo: VaultRepository, input: SaveItemInput): SaveItemRes
 
       repo.autoLinkMentionedUrls(existing.id);
       if (contentChanged) repo.requestEnrichment(existing.id);
+      repo.requestImages(existing.id);
       const pairedIdea = createPairedIdeaFor(existing.id);
       const updated = repo.getItemById(existing.id);
       if (!updated) {
@@ -188,6 +189,7 @@ function saveItemSteps(repo: VaultRepository, input: SaveItemInput): SaveItemRes
 
   repo.autoLinkMentionedUrls(created.id);
   repo.requestEnrichment(created.id);
+  repo.requestImages(created.id);
   const pairedIdea = createPairedIdeaFor(created.id);
   const reloaded = repo.getItemById(created.id) ?? created;
 

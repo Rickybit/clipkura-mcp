@@ -27,6 +27,7 @@ import { BackupRepository, type ImportResult } from './repos/backup.js';
 import { ProjectBootstrapper } from './repos/bootstrap.js';
 import { DecisionRepository } from './repos/decisions.js';
 import { EnrichmentRepository } from './repos/enrichment.js';
+import { MediaRepository } from './repos/media.js';
 import { ItemRepository } from './repos/items.js';
 import { LinkRepository } from './repos/links.js';
 import { ProjectContextRepository } from './repos/project-context.js';
@@ -57,14 +58,21 @@ export class VaultRepository {
   readonly bootstrapper: ProjectBootstrapper;
   readonly backup: BackupRepository;
   readonly enrichment: EnrichmentRepository;
+  readonly media: MediaRepository;
   /** The presets this vault runs with (starter projects, role and tag rules). */
   readonly presets: VaultPresets;
   /** Queue saved items for AI enrichment (see requestEnrichment). */
   readonly autoEnrich: boolean;
+  /** Queue saved items with a URL for image download (see requestImages). */
+  readonly autoFetchImages: boolean;
 
-  constructor(db: DatabaseSync, options: { presets?: VaultPresets; autoEnrich?: boolean } = {}) {
+  constructor(
+    db: DatabaseSync,
+    options: { presets?: VaultPresets; autoEnrich?: boolean; autoFetchImages?: boolean } = {}
+  ) {
     this.presets = options.presets ?? DEFAULT_PRESETS;
     this.autoEnrich = options.autoEnrich ?? false;
+    this.autoFetchImages = options.autoFetchImages ?? false;
     const vdb = new VaultDb(db);
     this.vdb = vdb;
     this.links = new LinkRepository(vdb);
@@ -77,6 +85,17 @@ export class VaultRepository {
     this.bootstrapper = new ProjectBootstrapper(vdb, this.projects, this.presets);
     this.backup = new BackupRepository(vdb, this.items, this.links, this.bootstrapper, this.stats);
     this.enrichment = new EnrichmentRepository(vdb, this.items, this.projects);
+    this.media = new MediaRepository(vdb);
+  }
+
+  /**
+   * Called by the save pipeline for a new item (or one saved again by URL).
+   * Queues it for image download once, when this vault was opened with
+   * autoFetchImages (FETCH_IMAGES); items without a URL are skipped.
+   */
+  requestImages(itemId: number): void {
+    if (!this.autoFetchImages) return;
+    this.media.enqueueIfNew(itemId);
   }
 
   /**

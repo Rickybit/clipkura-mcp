@@ -27,6 +27,7 @@ import {
 } from '../labels';
 import { kindLabel, onActivateKeyDown, safeExternalHref } from '../utils';
 import { EnrichmentPanel } from './EnrichmentPanel';
+import { ItemImagesPanel } from './ItemImagesPanel';
 
 interface ItemDetailDrawerProps {
   itemId: number;
@@ -482,6 +483,7 @@ export function ItemDetailDrawer({
             ) : (
               <>
                 {item.memo && <div className="card-memo">{item.memo}</div>}
+                <ItemImagesPanel itemId={item.id} hasUrl={Boolean(item.url)} title={item.title} />
                 <div className="detail-body">{item.body || '（本文なし）'}</div>
                 <div className="mini-tags">
                   {item.tags.map((t) => (

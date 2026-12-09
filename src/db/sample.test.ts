@@ -132,6 +132,7 @@ test('REST: saving an item clears the sample, and importing the sample into an o
     allowUnauthenticatedLan: false,
     allowFxTwitterFallback: false,
     presetsPath: EXAMPLE_PRESETS_PATH,
+    fetchImages: false,
     enrichment: getEnrichmentConfig({}),
   };
   const app = createApp(repo, config);

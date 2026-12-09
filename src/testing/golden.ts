@@ -138,6 +138,7 @@ export function createTestConfig(overrides: Partial<AppConfig> = {}): AppConfig 
     allowUnauthenticatedLan: false,
     allowFxTwitterFallback: false,
     presetsPath: EXAMPLE_PRESETS_PATH,
+    fetchImages: false,
     enrichment: getEnrichmentConfig({}),
     ...overrides,
   };

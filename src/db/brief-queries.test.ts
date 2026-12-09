@@ -14,8 +14,9 @@ function seededWithCounter() {
 }
 
 // Project rows (5) + superseded links + FTS focus scores + links (2) + linked
-// sources (4) + unassigned candidates (up to 5). None of it depends on item count.
-const MAX_BRIEF_QUERIES = 18;
+// sources (5) + unassigned candidates (up to 6); item hydration includes the
+// images query. None of it depends on item count.
+const MAX_BRIEF_QUERIES = 20;
 
 test('buildProjectContext runs a fixed number of queries however large the project grows', () => {
   const { db, repo, counter } = seededWithCounter();
@@ -68,12 +69,12 @@ test('getItemLinksForItems loads any number of items in two queries, same as one
   db.close();
 });
 
-test('getItemsByIds hydrates many items in four queries, matching getItemById', () => {
+test('getItemsByIds hydrates many items in five queries, matching getItemById', () => {
   const { db, repo, counter } = seededWithCounter();
   const ids = (repo.exportLegacyJson().items as Array<{ id: number }>).map((i) => i.id).slice(0, 40);
 
   const measured = counter.measure(() => repo.items.getItemsByIds([...ids, 987654]));
-  assert.equal(measured.count, 4);
+  assert.equal(measured.count, 5);
 
   const byId = repo.items.getItemsByIds([...ids, 987654]);
   assert.equal(byId.size, ids.length);

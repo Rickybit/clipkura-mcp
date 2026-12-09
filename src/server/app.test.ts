@@ -34,6 +34,7 @@ function createTestContext(overrides: Partial<AppConfig> = {}, seedDb = true, de
     allowUnauthenticatedLan: false,
     allowFxTwitterFallback: false,
     presetsPath: EXAMPLE_PRESETS_PATH,
+    fetchImages: false,
     enrichment: getEnrichmentConfig({}),
     ...overrides,
   };
@@ -305,6 +306,7 @@ test('Safe bind startup guard blocks unauthenticated non-loopback binds', () => 
     allowUnauthenticatedLan: false,
     allowFxTwitterFallback: false,
     presetsPath: EXAMPLE_PRESETS_PATH,
+    fetchImages: false,
     enrichment: getEnrichmentConfig({}),
   };
 

@@ -3,6 +3,7 @@ import { Check, Copy, Download, KeyRound, Loader2, Upload } from 'lucide-react';
 import { api, getSavedToken, setSavedToken } from '../api';
 import { copyToClipboard } from '../utils';
 import { EnrichmentSettings } from './EnrichmentSettings';
+import { ImageSettings } from './ImageSettings';
 
 interface SettingsViewProps {
   onImported: () => void;
@@ -183,6 +184,8 @@ export function SettingsView({ onImported }: SettingsViewProps) {
       </div>
 
       <EnrichmentSettings copiedId={copiedId} onCopy={(id, text) => void copyText(id, text)} />
+
+      <ImageSettings />
 
       <div className="info-panel">
         <h3 style={{ margin: 0, fontSize: 16 }}>

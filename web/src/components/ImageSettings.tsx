@@ -1,0 +1,104 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ImageIcon, Loader2 } from 'lucide-react';
+import type { ItemMediaQueueStats } from '../../../src/types';
+import { api } from '../api';
+
+const POLL_MS = 5000;
+
+/** Settings section: image download status, and fetching the images of items saved earlier. */
+export function ImageSettings() {
+  const [stats, setStats] = useState<ItemMediaQueueStats | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    try {
+      setStats(await api.getImagesStatus(signal));
+    } catch (err) {
+      if (!signal?.aborted) setError(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  const working = Boolean(stats?.enabled) && (stats?.pending ?? 0) + (stats?.running ?? 0) > 0;
+  useEffect(() => {
+    if (!working) return;
+    const timer = window.setInterval(() => void load(), POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [working, load]);
+
+  const backfill = async () => {
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const res = await api.backfillImages();
+      setStats(res.status);
+      setMessage(res.queued > 0 ? `${res.queued} 件を取得待ちに入れました。裏で順番に取得します。` : '取得待ちに入れるアイテムはありませんでした。');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const todo = (stats?.missing ?? 0) + (stats?.failed ?? 0);
+
+  return (
+    <div className="info-panel">
+      <h3 style={{ margin: 0, fontSize: 16 }}>
+        <ImageIcon size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
+        5. 画像
+      </h3>
+      <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+        X の投稿の写真と、Web ページの代表画像（og:image）を保存して、一覧のカードと詳細画面に表示します。画像は手元の
+        <code>data/media</code> に保存するので、元の投稿が消えても残ります。
+      </div>
+
+      {error && <div className="alert alert-err">{error}</div>}
+      {!stats && !error && (
+        <div className="row" style={{ fontSize: 13, color: 'var(--ink-tertiary)' }}>
+          <Loader2 size={13} className="spin" /> 状態を確認しています…
+        </div>
+      )}
+
+      {stats && !stats.enabled && (
+        <div className="ai-note">
+          このサーバーでは画像の保存がオフです（<code>FETCH_IMAGES=false</code>）。
+        </div>
+      )}
+
+      {stats?.enabled && (
+        <>
+          <div className="row-wrap" style={{ fontSize: 13, gap: 14 }}>
+            <span>取得済み {stats.done}</span>
+            <span>取得待ち {stats.pending + stats.running}</span>
+            {stats.failed > 0 && <span>失敗 {stats.failed}</span>}
+            <span>未取得 {stats.missing}</span>
+          </div>
+          <div className="row" style={{ gap: 10 }}>
+            <button type="button" className="btn" disabled={busy || todo === 0} onClick={() => void backfill()}>
+              {busy ? <Loader2 size={13} className="spin" /> : <ImageIcon size={13} />}
+              未取得と失敗したアイテムの画像を取得{todo > 0 ? `（${todo} 件）` : ''}
+            </button>
+            {working && (
+              <span className="row ai-note" style={{ gap: 6 }}>
+                <Loader2 size={13} className="spin" /> 取得中…
+              </span>
+            )}
+          </div>
+          <div className="ai-note">
+            以前に保存したアイテムや、取り込んだアイテムは、URL を開き直して画像を探します。X への負荷を抑えるため、1 件ずつ間を空けて取得します。
+          </div>
+          {message && <div className="alert alert-ok">{message}</div>}
+        </>
+      )}
+    </div>
+  );
+}

@@ -7,6 +7,7 @@ import { installSecurity } from './middleware/security.js';
 import { registerBackupRoutes } from './routes/backup.js';
 import { registerCaptureRoutes } from './routes/capture.js';
 import { registerEnrichmentRoutes } from './routes/enrichment.js';
+import { registerImageRoutes } from './routes/images.js';
 import type { RouteContext } from './routes/context.js';
 import { registerItemsRoutes } from './routes/items.js';
 import { registerMcpRoutes } from './routes/mcp.js';
@@ -28,6 +29,7 @@ export function createApp(repo: VaultRepository, config: AppConfig, deps: Captur
   registerMetaRoutes(app, ctx);
   registerItemsRoutes(app, ctx);
   registerEnrichmentRoutes(app, ctx);
+  registerImageRoutes(app, ctx);
   registerProjectsRoutes(app, ctx);
   registerCaptureRoutes(app, ctx);
   registerBackupRoutes(app, ctx);

@@ -1,6 +1,7 @@
 import { Link2 } from 'lucide-react';
 import type { VaultItem } from '../../../src/types';
 import { kindLabel, onActivateKeyDown } from '../utils';
+import { VaultImage } from './VaultImage';
 
 /** One item in the card grid; its tags filter the list without opening the item. */
 export function ItemCard({
@@ -52,6 +53,13 @@ export function ItemCard({
           </span>
         </div>
       </div>
+
+      {item.images && item.images.length > 0 && (
+        <div className="card-thumb">
+          <VaultImage src={item.images[0].url} alt="" />
+          {item.images.length > 1 && <span className="card-thumb-count mono">+{item.images.length - 1}</span>}
+        </div>
+      )}
 
       <h3 className="card-title">{item.title}</h3>
 

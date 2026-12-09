@@ -94,6 +94,13 @@ export interface FetchXThreadOptions {
   totalTimeoutMs?: number;
 }
 
+/** An image a fetched post or page points at (not downloaded yet). */
+export interface FetchedImage {
+  url: string;
+  width?: number;
+  height?: number;
+}
+
 export interface WebFetchResult {
   source: 'github' | 'huggingface' | 'web';
   url: string;
@@ -103,6 +110,8 @@ export interface WebFetchResult {
   description: string | null;
   content: string;
   externalLinks: string[];
+  /** The page's representative image (og:image), or GitHub's social card. */
+  images?: FetchedImage[];
   metadata: Record<string, unknown>;
   suggestedDraft: SuggestedDraft;
 }

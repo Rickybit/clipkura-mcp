@@ -2,6 +2,9 @@ import type {
   CaptureFetchResult,
   EnrichmentQueueStats,
   ItemEnrichment,
+  ItemImage,
+  ItemMediaQueueStats,
+  ItemMediaStatus,
   ItemKind,
   ItemLinkView,
   ItemStatus,
@@ -53,6 +56,36 @@ async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
     throw new Error(msg);
   }
   return (await res.json()) as T;
+}
+
+export interface ItemImagesState {
+  enabled: boolean;
+  status: ItemMediaStatus | null;
+  error: string | null;
+  images: ItemImage[];
+}
+
+/**
+ * The address to put in <img src> for a file under /media/. Without an API
+ * token that is the path itself; with one, an <img> cannot send the header,
+ * so the file is fetched with it and shown from a blob URL (cached per path).
+ */
+const mediaBlobCache = new Map<string, Promise<string>>();
+
+export function mediaSrc(path: string): Promise<string> {
+  const token = getSavedToken();
+  if (!token) return Promise.resolve(path);
+  const key = `${token}\n${path}`;
+  let pending = mediaBlobCache.get(key);
+  if (!pending) {
+    pending = fetch(path, { headers: { authorization: `Bearer ${token}` } }).then(async (res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return URL.createObjectURL(await res.blob());
+    });
+    pending.catch(() => mediaBlobCache.delete(key));
+    mediaBlobCache.set(key, pending);
+  }
+  return pending;
 }
 
 export const api = {
@@ -184,6 +217,14 @@ export const api = {
       `/api/items/${itemId}/suggestions/${suggestionId}/${decision}`,
       { method: 'POST' }
     ),
+
+  getItemImages: (itemId: number, signal?: AbortSignal) =>
+    apiFetch<ItemImagesState>(`/api/items/${itemId}/images`, { signal }),
+  refetchItemImages: (itemId: number) =>
+    apiFetch<ItemImagesState>(`/api/items/${itemId}/images`, { method: 'POST' }),
+  getImagesStatus: (signal?: AbortSignal) => apiFetch<ItemMediaQueueStats>('/api/images/status', { signal }),
+  backfillImages: () =>
+    apiFetch<{ queued: number; status: ItemMediaQueueStats }>('/api/images/backfill', { method: 'POST' }),
 
   getProjectBrief: (slug: string, focus?: string) => {
     const qs = new URLSearchParams();

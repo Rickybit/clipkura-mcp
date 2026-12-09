@@ -1,4 +1,4 @@
-import type { WebFetchResult } from './types.js';
+import type { FetchedImage, WebFetchResult } from './types.js';
 import { assertSafeUrl, decodeBufferText, safeFetch } from './ssrf.js';
 import { decodeHtml } from '../core/html.js';
 
@@ -52,6 +52,38 @@ async function fetchText(
     contentType,
     finalUrl: res.finalUrl,
   };
+}
+
+/** GitHub's generated social card for a repository (or one of its issues). */
+function githubCardImage(owner: string, repo: string, issueNumber?: string): FetchedImage[] {
+  const parts = [owner, repo].map(encodeURIComponent);
+  const suffix = issueNumber ? `/issues/${issueNumber}` : '';
+  return [{ url: `https://opengraph.githubassets.com/1/${parts.join('/')}${suffix}`, width: 1200, height: 600 }];
+}
+
+/** The page's og:image / twitter:image as an absolute http(s) URL, with its size when declared. */
+export function getPageImage(html: string, pageUrl: string): FetchedImage[] {
+  const raw = getMeta(html, ['og:image:secure_url', 'og:image', 'og:image:url', 'twitter:image', 'twitter:image:src']);
+  if (!raw) return [];
+  let abs: URL;
+  try {
+    abs = new URL(raw, pageUrl);
+  } catch {
+    return [];
+  }
+  if (abs.protocol !== 'https:' && abs.protocol !== 'http:') return [];
+  const size = (name: string): number | undefined => {
+    const n = Number.parseInt(getMeta(html, [name]) ?? '', 10);
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  };
+  const image: FetchedImage = { url: abs.toString() };
+  const width = size('og:image:width');
+  const height = size('og:image:height');
+  if (width && height) {
+    image.width = width;
+    image.height = height;
+  }
+  return [image];
 }
 
 export function getMeta(html: string, names: string[]): string | null {
@@ -231,6 +263,7 @@ async function fetchGitHubRepo(
           description: issueTitle,
           content: body,
           externalLinks: info.homepage ? [String(info.homepage)] : [],
+          images: githubCardImage(owner, repo, ctx.issueNumber),
           metadata: {
             stars,
             license,
@@ -327,6 +360,7 @@ async function fetchGitHubRepo(
     description,
     content: summaryBody,
     externalLinks: info.homepage ? [String(info.homepage)] : [],
+    images: githubCardImage(owner, repo),
     metadata: {
       stars,
       license,
@@ -520,6 +554,7 @@ export async function fetchWebPage(url: string): Promise<WebFetchResult> {
     description,
     content: excerpt,
     externalLinks: [...links],
+    images: res.contentType.toLowerCase().includes('text/plain') ? [] : getPageImage(html, url),
     metadata: { hostname: parsed.hostname },
     suggestedDraft: {
       kind: 'article',

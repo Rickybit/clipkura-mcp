@@ -187,6 +187,8 @@ export interface AppConfig {
   allowFxTwitterFallback: boolean;
   /** Optional presets file (starter projects, role rules); absent means built-in defaults. */
   presetsPath: string;
+  /** Download the images of saved posts and pages (FETCH_IMAGES, default on). */
+  fetchImages: boolean;
   enrichment: EnrichmentConfig;
 }
 
@@ -201,6 +203,7 @@ export function getConfig(): AppConfig {
   const allowUnauthenticatedLan = parseBoolEnv(process.env.ALLOW_UNAUTHENTICATED_LAN, false);
   const allowFxTwitterFallback = parseBoolEnv(process.env.ALLOW_FXTWITTER_FALLBACK, false);
   const presetsPath = path.resolve(PACKAGE_ROOT, process.env.VAULT_PRESETS_PATH?.trim() || './data/presets.json');
+  const fetchImages = parseBoolEnv(process.env.FETCH_IMAGES, true);
   return {
     packageRoot: PACKAGE_ROOT,
     host,
@@ -212,6 +215,7 @@ export function getConfig(): AppConfig {
     allowUnauthenticatedLan,
     allowFxTwitterFallback,
     presetsPath,
+    fetchImages,
     enrichment: getEnrichmentConfig(),
   };
 }

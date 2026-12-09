@@ -1,0 +1,130 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ImageIcon, Loader2, RefreshCw } from 'lucide-react';
+import { api, mediaSrc, type ItemImagesState } from '../api';
+import { VaultImage } from './VaultImage';
+
+const POLL_MS = 4000;
+
+/** One wide image, two side by side (or 2x2 for four), otherwise three across. */
+function galleryColumns(count: number): 1 | 2 | 3 {
+  if (count === 1) return 1;
+  return count === 2 || count === 4 ? 2 : 3;
+}
+
+/**
+ * The images saved with an item (photos of a post, a page's representative
+ * image). Shows progress while they are being downloaded and lets the user
+ * fetch them again. Hidden for items that have no URL and no images.
+ */
+export function ItemImagesPanel({ itemId, hasUrl, title }: { itemId: number; hasUrl: boolean; title: string }) {
+  const [data, setData] = useState<ItemImagesState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const seqRef = useRef(0);
+
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      const seq = ++seqRef.current;
+      try {
+        const next = await api.getItemImages(itemId, signal);
+        if (seq === seqRef.current) setData(next);
+      } catch (err) {
+        if (signal?.aborted || seq !== seqRef.current) return;
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [itemId]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setData(null);
+    setError('');
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  const inProgress = Boolean(data?.enabled) && (data?.status === 'pending' || data?.status === 'running');
+  useEffect(() => {
+    if (!inProgress) return;
+    const timer = window.setInterval(() => void load(), POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [inProgress, load]);
+
+  const refetch = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      setData(await api.refetchItemImages(itemId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openFull = async (path: string) => {
+    // A new tab from a click keeps the popup blocker quiet; the blob URL is filled in once it resolves.
+    const tab = window.open('', '_blank');
+    try {
+      const url = await mediaSrc(path);
+      if (tab) tab.location.href = url;
+    } catch {
+      tab?.close();
+    }
+  };
+
+  if (!data) return null;
+  const images = data.images;
+  if (images.length === 0 && (!hasUrl || !data.enabled) && !inProgress) return null;
+
+  const statusText = inProgress
+    ? '画像を取得しています…'
+    : data.status === 'failed'
+      ? `画像を取得できませんでした${data.error ? `（${data.error}）` : ''}`
+      : images.length === 0 && data.status === 'done'
+        ? 'このページ・投稿には画像がありません'
+        : images.length === 0
+          ? 'まだ画像を取得していません'
+          : '';
+
+  return (
+    <div className="detail-section">
+      <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
+        <h4 className="row" style={{ gap: 6 }}>
+          <ImageIcon size={12} /> 画像{images.length > 0 ? ` (${images.length})` : ''}
+        </h4>
+        {data.enabled && hasUrl && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={busy || inProgress}
+            onClick={() => void refetch()}
+            title="URL から画像を取り直します"
+          >
+            {busy || inProgress ? <Loader2 size={13} className="spin" /> : <RefreshCw size={13} />}
+            取り直す
+          </button>
+        )}
+      </div>
+      {statusText && <div className="ai-note">{statusText}</div>}
+      {error && <div className="alert alert-err">{error}</div>}
+      {images.length > 0 && (
+        <div className={`image-gallery image-gallery-${galleryColumns(images.length)}`}>
+          {images.map((img, i) => (
+            <button
+              type="button"
+              key={img.url}
+              className="image-gallery-item"
+              onClick={() => void openFull(img.url)}
+              title="新しいタブで開く"
+            >
+              <VaultImage src={img.url} alt={`${title} の画像 ${i + 1}`} width={img.width} height={img.height} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

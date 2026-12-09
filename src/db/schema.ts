@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export interface SchemaInitResult {
   previousVersion: number;
@@ -190,6 +190,23 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
     );
 
     CREATE INDEX IF NOT EXISTS idx_enrichment_suggestions_item ON enrichment_suggestions(item_id, status);
+
+    -- Images of saved posts and pages (schema v5). One row per item that was
+    -- queued: the queue state plus, once done, the downloaded files as JSON
+    -- ([{ file, sourceUrl, width, height }], file relative to the media dir).
+    CREATE TABLE IF NOT EXISTS item_media (
+      item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'running', 'done', 'failed')),
+      images TEXT NOT NULL DEFAULT '[]',
+      error TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      requested_at TEXT NOT NULL,
+      next_attempt_at TEXT,
+      started_at TEXT,
+      completed_at TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_item_media_queue ON item_media(status, requested_at);
   `);
 
   let ftsRebuilt = false;

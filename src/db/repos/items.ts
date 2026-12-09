@@ -125,7 +125,7 @@ export class ItemRepository extends BaseRepository {
     return this.hydrateItems([this.mapItemRow(row)])[0];
   }
 
-  /** Many items (tags, projects, link counts hydrated) in four queries; missing ids are absent. */
+  /** Many items (tags, projects, link counts, images hydrated) in five queries; missing ids are absent. */
   getItemsByIds(ids: number[]): Map<number, VaultItem> {
     const unique = [...new Set(ids)];
     if (unique.length === 0) return new Map();

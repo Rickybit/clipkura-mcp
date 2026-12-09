@@ -18,6 +18,7 @@ async function main() {
   const repo = new VaultRepository(db, {
     presets: loadPresets(config.presetsPath),
     autoEnrich: config.enrichment.enabled,
+    autoFetchImages: config.fetchImages,
   });
   const server = createVaultMcpServer(repo, config);
   const transport = new StdioServerTransport();

@@ -1,6 +1,7 @@
 import type { VaultRepository } from '../db/vault.js';
 import { fetchUrlSmart, type FetchedTarget } from '../fetchers/index.js';
 import type { FetchXThreadOptions } from '../fetchers/x-thread.js';
+import type { FetchedImage } from '../fetchers/types.js';
 import { compileTagRules } from '../presets/match.js';
 import type { TagRule } from '../presets/types.js';
 import type { CaptureFetchResult, VaultItem } from '../types.js';
@@ -57,8 +58,40 @@ export function applyTweetTagRules(fetched: FetchedTarget, rules: readonly TagRu
   return { type: 'x_thread', data: { ...data, suggestedDraft: { ...draft, tags } } };
 }
 
+/** Most images kept per item: enough for a thread of photo posts, not a whole album. */
+export const MAX_ITEM_IMAGES = 8;
+
+/**
+ * The images of a fetch, in reading order: the thread's own posts first, then
+ * quoted posts (replies are someone else's). Only URLs; the media worker
+ * downloads them after the item is saved.
+ */
+export function collectFetchedImages(result: FetchedTarget): FetchedImage[] {
+  const seen = new Set<string>();
+  const out: FetchedImage[] = [];
+  const add = (image: FetchedImage) => {
+    if (out.length >= MAX_ITEM_IMAGES || seen.has(image.url)) return;
+    seen.add(image.url);
+    out.push(image);
+  };
+  if (result.type === 'x_thread') {
+    for (const post of [...result.data.posts, ...result.data.quoted]) {
+      for (const m of post.media ?? []) {
+        add({
+          url: m.mediumUrl || m.url,
+          ...(m.width && m.height ? { width: m.width, height: m.height } : {}),
+        });
+      }
+    }
+  } else {
+    for (const image of result.data.images ?? []) add(image);
+  }
+  return out;
+}
+
 /** Structured metadata worth persisting with the saved item (item.rawMetadata). */
 export function buildCaptureRawMetadata(result: FetchedTarget): Record<string, unknown> {
+  const images = collectFetchedImages(result);
   if (result.type === 'x_thread') {
     return {
       fetcher: 'x_thread',
@@ -70,6 +103,7 @@ export function buildCaptureRawMetadata(result: FetchedTarget): Record<string, u
       externalLinks: result.data.externalLinks,
       diagnostics: result.data.diagnostics,
       notes: result.data.notes,
+      ...(images.length > 0 ? { images } : {}),
     };
   }
   return {
@@ -77,5 +111,6 @@ export function buildCaptureRawMetadata(result: FetchedTarget): Record<string, u
     source: result.data.source,
     ...(result.data.metadata ?? {}),
     externalLinks: result.data.externalLinks,
+    ...(images.length > 0 ? { images } : {}),
   };
 }

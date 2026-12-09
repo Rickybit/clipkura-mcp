@@ -31,6 +31,8 @@ tailscale serve --bg 3847
 | `ALLOWED_ORIGINS` | (空) | クロスオリジン許可リスト（カンマ区切り、`*` は不可） |
 | `ALLOW_UNAUTHENTICATED_LAN` | `false` | 非ループバック＋未認証起動の明示的オプトイン（Docker の `127.0.0.1:3847` + `tailscale serve` 運用時のみ検討） |
 | `ALLOW_FXTWITTER_FALLBACK` | `false` | X公式エンドポイント失敗時の `api.fxtwitter.com` フォールバック許可 |
+| `FETCH_IMAGES` | `true` | 保存した投稿の写真とページの代表画像を `MEDIA_DIR` に保存して表示する（[機能の詳細](features.md#画像の保存と表示)） |
+| `MEDIA_DIR` | `./data/media` | 画像の保存先 |
 | `ENRICH_ENABLED` | `false` | AI による要約と提案（[機能の詳細](features.md#ai-による要約と提案任意初期設定はオフ)）。有効にするとアイテムの内容が接続先に送られます |
 | `ENRICH_PROVIDER` | (空) | `sakura`（さくらの AI Engine）または `openai`。この2つは接続先とモデルが自動で決まります。ほかの OpenAI 互換 API は `custom` |
 | `ENRICH_API_KEY` | (空) | API キー（さくらは [sakura-subagent-mcp](https://github.com/Rickybit/sakura-subagent-mcp) の `SAKURA_AI_TOKEN` と同じトークン） |

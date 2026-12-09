@@ -37,10 +37,32 @@ export interface VaultItem {
   createdAt: string;
   updatedAt: string;
   tags: string[];
+  /** Downloaded images of the post or page; absent when there are none. */
+  images?: ItemImage[];
   projects?: ProjectAssignmentSummary[];
   linkCount?: number;
   score?: number;
   snippet?: string;
+}
+
+/** An image saved with an item, served from the media directory. */
+export interface ItemImage {
+  /** Path under the server, e.g. /media/items/12/1.jpg */
+  url: string;
+  width: number | null;
+  height: number | null;
+}
+
+export type ItemMediaStatus = 'pending' | 'running' | 'done' | 'failed';
+
+export interface ItemMediaQueueStats {
+  enabled: boolean;
+  pending: number;
+  running: number;
+  done: number;
+  failed: number;
+  /** Items with a URL that were never queued (saved before images were fetched, or imported). */
+  missing: number;
 }
 
 export interface ProjectAssignmentSummary {

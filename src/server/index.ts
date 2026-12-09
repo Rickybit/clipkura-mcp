@@ -5,6 +5,7 @@ import { openDatabase } from '../db/schema.js';
 import { VaultRepository } from '../db/vault.js';
 import { createChatClient } from '../enrichment/client.js';
 import { EnrichmentWorker } from '../enrichment/worker.js';
+import { MediaWorker } from '../media/worker.js';
 import { loadPresets } from '../presets/load.js';
 import { createApp, isLoopbackHost } from './app.js';
 
@@ -59,6 +60,7 @@ function main() {
   const repo = new VaultRepository(db, {
     presets: loadPresets(config.presetsPath),
     autoEnrich: config.enrichment.enabled,
+    autoFetchImages: config.fetchImages,
   });
   const app = createApp(repo, config);
 
@@ -69,6 +71,14 @@ function main() {
         model: config.enrichment.model,
         maxInputChars: config.enrichment.maxInputChars,
         pollIntervalMs: config.enrichment.pollIntervalMs,
+      })
+    : null;
+  const mediaWorker = config.fetchImages
+    ? new MediaWorker(repo, {
+        mediaDir: config.mediaDir,
+        pollIntervalMs: 10_000,
+        delayBetweenItemsMs: 2_000,
+        allowFxTwitterFallback: config.allowFxTwitterFallback,
       })
     : null;
 
@@ -117,15 +127,17 @@ function main() {
               : 'Disabled'
         }`
       );
+      console.log(`  Images: ${config.fetchImages ? `Enabled (saved under ${config.mediaDir})` : 'Disabled (FETCH_IMAGES=false)'}`);
       console.log('===============================================');
       console.log('');
       worker?.start();
+      mediaWorker?.start();
     }
   );
 
   const shutdown = () => {
     server.close();
-    void (worker?.stop() ?? Promise.resolve()).finally(() => {
+    void Promise.all([worker?.stop(), mediaWorker?.stop()]).finally(() => {
       try {
         db.close();
       } catch {

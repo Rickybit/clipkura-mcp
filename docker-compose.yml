@@ -19,6 +19,7 @@ services:
       ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-}"
       ALLOW_UNAUTHENTICATED_LAN: "${ALLOW_UNAUTHENTICATED_LAN:-false}"
       ALLOW_FXTWITTER_FALLBACK: "${ALLOW_FXTWITTER_FALLBACK:-false}"
+      FETCH_IMAGES: "${FETCH_IMAGES:-true}"
       # Optional AI enrichment (see docs/features.md); off unless ENRICH_ENABLED=true.
       ENRICH_ENABLED: "${ENRICH_ENABLED:-false}"
       ENRICH_PROVIDER: "${ENRICH_PROVIDER:-}"

@@ -1,5 +1,6 @@
 import type { Project, ProjectAssignmentSummary, ProjectItemRole, VaultItem } from '../../types.js';
 import type { RawItemRow, RawProjectRow } from '../rows.js';
+import { toItemImages } from './media-images.js';
 import type { VaultDb } from '../connection.js';
 
 /** Row mapping and item hydration shared by every repository. */
@@ -118,8 +119,23 @@ export abstract class BaseRepository {
       linkCountMap.set(Number(r.item_id), Number(r.cnt));
     }
 
+    // Downloaded images (only items whose fetch finished)
+    const mediaRows = this.db
+      .prepare(
+        `SELECT item_id, images FROM item_media
+         WHERE item_id IN (${placeholders}) AND status = 'done' AND images != '[]'`
+      )
+      .all(...ids) as Array<{ item_id: number; images: string }>;
+    const imageMap = new Map<number, ReturnType<typeof toItemImages>>();
+    for (const r of mediaRows) {
+      const images = toItemImages(r.images);
+      if (images.length > 0) imageMap.set(Number(r.item_id), images);
+    }
+
     for (const item of items) {
       item.tags = tagMap.get(item.id) ?? [];
+      const images = imageMap.get(item.id);
+      if (images) item.images = images;
       item.projects = projMap.get(item.id) ?? [];
       item.linkCount = linkCountMap.get(item.id) ?? 0;
     }
