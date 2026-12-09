@@ -14,7 +14,11 @@ console.log = (...args: unknown[]) => {
 async function main() {
   const config = getConfig();
   const db = openDatabase(config.dbPath);
-  const repo = new VaultRepository(db, { presets: loadPresets(config.presetsPath) });
+  // Items saved over MCP are queued here and enriched by the REST server's worker.
+  const repo = new VaultRepository(db, {
+    presets: loadPresets(config.presetsPath),
+    autoEnrich: config.enrichment.enabled,
+  });
   const server = createVaultMcpServer(repo, config);
   const transport = new StdioServerTransport();
 

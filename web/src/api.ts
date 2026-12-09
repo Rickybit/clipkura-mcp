@@ -1,5 +1,6 @@
 import type {
   CaptureFetchResult,
+  ItemEnrichment,
   ItemKind,
   ItemLinkView,
   ItemStatus,
@@ -170,6 +171,16 @@ export const api = {
     }),
   removeItemFromProject: (slug: string, itemId: number) =>
     apiFetch<{ ok: boolean }>(`/api/projects/${slug}/items/${itemId}`, { method: 'DELETE' }),
+
+  getEnrichment: (itemId: number, signal?: AbortSignal) =>
+    apiFetch<ItemEnrichment>(`/api/items/${itemId}/enrichment`, { signal }),
+  requestEnrichment: (itemId: number) =>
+    apiFetch<ItemEnrichment>(`/api/items/${itemId}/enrichment`, { method: 'POST' }),
+  decideSuggestion: (itemId: number, suggestionId: number, decision: 'accept' | 'dismiss') =>
+    apiFetch<{ item: VaultItemDetail | null; enrichment: ItemEnrichment }>(
+      `/api/items/${itemId}/suggestions/${suggestionId}/${decision}`,
+      { method: 'POST' }
+    ),
 
   getProjectBrief: (slug: string, focus?: string) => {
     const qs = new URLSearchParams();

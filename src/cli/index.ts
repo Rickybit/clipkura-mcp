@@ -4,6 +4,8 @@ import path from 'node:path';
 import { getConfig } from '../config.js';
 import { openDatabase } from '../db/schema.js';
 import { VaultRepository } from '../db/vault.js';
+import { createChatClient } from '../enrichment/client.js';
+import { EnrichmentWorker } from '../enrichment/worker.js';
 import { loadPresets } from '../presets/load.js';
 import { buildBrief } from '../services/brief.js';
 import { fetchForCapture } from '../services/capture.js';
@@ -39,7 +41,10 @@ async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const config = getConfig();
   const db = openDatabase(config.dbPath);
-  const repo = new VaultRepository(db, { presets: loadPresets(config.presetsPath) });
+  const repo = new VaultRepository(db, {
+    presets: loadPresets(config.presetsPath),
+    autoEnrich: config.enrichment.enabled,
+  });
 
   try {
     switch (cmd) {
@@ -163,6 +168,52 @@ async function main() {
         break;
       }
 
+      case 'enrich': {
+        const target = rest[0];
+        if (!target || target === 'status' || target === '--status') {
+          console.log(JSON.stringify(repo.enrichment.getQueueStats(config.enrichment.enabled, config.enrichment.model || null), null, 2));
+          break;
+        }
+        if (!config.enrichment.enabled) {
+          console.error(
+            `AI enrichment is not enabled${config.enrichment.disabledReason ? ` (${config.enrichment.disabledReason})` : ''}. ` +
+              'Set ENRICH_ENABLED=true, ENRICH_API_BASE_URL, ENRICH_API_KEY and ENRICH_MODEL in .env.'
+          );
+          process.exit(2);
+        }
+        if (target === 'all' || target === '--all') {
+          const queued = repo.enrichment.enqueueMissing();
+          console.log(`Queued ${queued} item(s) that have no AI summary yet.`);
+        } else if (/^#?\d+$/.test(target)) {
+          const id = Number.parseInt(target.replace(/^#/, ''), 10);
+          if (!repo.getItemById(id)) {
+            console.error(`Item #${id} not found`);
+            process.exit(1);
+          }
+          repo.enrichment.enqueue(id);
+        } else {
+          console.error('Usage: cli enrich [status] | cli enrich <item-id> | cli enrich all');
+          process.exit(2);
+        }
+        const worker = new EnrichmentWorker(repo, createChatClient(config.enrichment), {
+          model: config.enrichment.model,
+          maxInputChars: config.enrichment.maxInputChars,
+          pollIntervalMs: config.enrichment.pollIntervalMs,
+          log: (m) => console.log(m),
+        });
+        let done = 0;
+        let failed = 0;
+        for (;;) {
+          const outcome = await worker.processNext();
+          if (outcome.status === 'idle') break;
+          if (outcome.status === 'done') done += 1;
+          if (outcome.status === 'failed') failed += 1;
+        }
+        console.log(`Done: ${done} enriched, ${failed} failed.`);
+        if (failed > 0) process.exitCode = 1;
+        break;
+      }
+
       default: {
         console.log(`ClipKura CLI
 Usage:
@@ -172,7 +223,8 @@ Usage:
   npm run cli -- export-brief <project-slug> [focus...] [--out <path>]
   npm run cli -- snapshot [destPath]
   npm run cli -- stats
-  npm run cli -- export [--legacy]`);
+  npm run cli -- export [--legacy]
+  npm run cli -- enrich [status | <item-id> | all]`);
       }
     }
   } finally {

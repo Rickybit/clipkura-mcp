@@ -26,6 +26,7 @@ import { VaultDb } from './connection.js';
 import { BackupRepository, type ImportResult } from './repos/backup.js';
 import { ProjectBootstrapper } from './repos/bootstrap.js';
 import { DecisionRepository } from './repos/decisions.js';
+import { EnrichmentRepository } from './repos/enrichment.js';
 import { ItemRepository } from './repos/items.js';
 import { LinkRepository } from './repos/links.js';
 import { ProjectContextRepository } from './repos/project-context.js';
@@ -55,11 +56,15 @@ export class VaultRepository {
   readonly context: ProjectContextRepository;
   readonly bootstrapper: ProjectBootstrapper;
   readonly backup: BackupRepository;
+  readonly enrichment: EnrichmentRepository;
   /** The presets this vault runs with (starter projects, role and tag rules). */
   readonly presets: VaultPresets;
+  /** Queue saved items for AI enrichment (see requestEnrichment). */
+  readonly autoEnrich: boolean;
 
-  constructor(db: DatabaseSync, options: { presets?: VaultPresets } = {}) {
+  constructor(db: DatabaseSync, options: { presets?: VaultPresets; autoEnrich?: boolean } = {}) {
     this.presets = options.presets ?? DEFAULT_PRESETS;
+    this.autoEnrich = options.autoEnrich ?? false;
     const vdb = new VaultDb(db);
     this.vdb = vdb;
     this.links = new LinkRepository(vdb);
@@ -71,6 +76,18 @@ export class VaultRepository {
     this.context = new ProjectContextRepository(vdb, this.projects, this.links, this.items);
     this.bootstrapper = new ProjectBootstrapper(vdb, this.projects, this.presets);
     this.backup = new BackupRepository(vdb, this.items, this.links, this.bootstrapper, this.stats);
+    this.enrichment = new EnrichmentRepository(vdb, this.items, this.projects);
+  }
+
+  /**
+   * Called by the save and update pipelines when an item's content is new or
+   * changed. Queues it for AI enrichment when this vault was opened with
+   * autoEnrich (ENRICH_ENABLED); otherwise does nothing, so nothing is sent
+   * anywhere unless the user turned the feature on.
+   */
+  requestEnrichment(itemId: number): void {
+    if (!this.autoEnrich) return;
+    this.enrichment.enqueue(itemId);
   }
 
   /**

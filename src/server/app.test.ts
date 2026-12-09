@@ -8,7 +8,7 @@ import { VaultRepository } from '../db/vault.js';
 import { createApp } from './app.js';
 import type { CaptureDeps } from '../services/capture.js';
 import { assertSafeBindConfig } from './index.js';
-import { PACKAGE_ROOT, type AppConfig } from '../config.js';
+import { getEnrichmentConfig, PACKAGE_ROOT, type AppConfig } from '../config.js';
 import type { FullBackupV2Json, LegacyExportJson } from '../types.js';
 import { EXAMPLE_PRESETS, EXAMPLE_PRESETS_PATH, loadSampleSeed } from '../testing/golden.js';
 
@@ -34,6 +34,7 @@ function createTestContext(overrides: Partial<AppConfig> = {}, seedDb = true, de
     allowUnauthenticatedLan: false,
     allowFxTwitterFallback: false,
     presetsPath: EXAMPLE_PRESETS_PATH,
+    enrichment: getEnrichmentConfig({}),
     ...overrides,
   };
   const app = createApp(repo, config, deps);
@@ -304,6 +305,7 @@ test('Safe bind startup guard blocks unauthenticated non-loopback binds', () => 
     allowUnauthenticatedLan: false,
     allowFxTwitterFallback: false,
     presetsPath: EXAMPLE_PRESETS_PATH,
+    enrichment: getEnrichmentConfig({}),
   };
 
   assert.doesNotThrow(() => assertSafeBindConfig(base));

@@ -6,6 +6,7 @@ import { handleError } from './http.js';
 import { installSecurity } from './middleware/security.js';
 import { registerBackupRoutes } from './routes/backup.js';
 import { registerCaptureRoutes } from './routes/capture.js';
+import { registerEnrichmentRoutes } from './routes/enrichment.js';
 import type { RouteContext } from './routes/context.js';
 import { registerItemsRoutes } from './routes/items.js';
 import { registerMcpRoutes } from './routes/mcp.js';
@@ -26,6 +27,7 @@ export function createApp(repo: VaultRepository, config: AppConfig, deps: Captur
   // Order matters: the web UI catch-all must come last.
   registerMetaRoutes(app, ctx);
   registerItemsRoutes(app, ctx);
+  registerEnrichmentRoutes(app, ctx);
   registerProjectsRoutes(app, ctx);
   registerCaptureRoutes(app, ctx);
   registerBackupRoutes(app, ctx);

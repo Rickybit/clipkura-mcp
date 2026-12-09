@@ -61,7 +61,8 @@ function normalizeRelatedItems(
 /**
  * Shared save pipeline for both REST POST /api/items and MCP vault_save_item.
  * Guarantees consistent duplicate handling, pairedIdea creation, incremental URL auto-linking,
- * and warnings for nonexistent project slugs.
+ * warnings for nonexistent project slugs, and queueing new or changed content for AI
+ * enrichment when it is enabled.
  *
  * Runs as one transaction: if any step fails (a missing related item, the paired
  * idea), nothing is saved and an updateIfUrlExists update is not half-applied.
@@ -107,6 +108,7 @@ function saveItemSteps(repo: VaultRepository, input: SaveItemInput): SaveItemRes
       relatedItemIds: [{ targetId: parentItemId, relation: 'inspired_by' }],
     });
     repo.autoLinkMentionedUrls(createdIdea.id);
+    repo.requestEnrichment(createdIdea.id);
     return repo.getItemById(createdIdea.id) ?? createdIdea;
   };
 
@@ -120,6 +122,8 @@ function saveItemSteps(repo: VaultRepository, input: SaveItemInput): SaveItemRes
         };
       }
 
+      const contentChanged =
+        existing.title !== input.title || (input.body !== undefined && existing.body !== input.body);
       repo.updateItem(existing.id, {
         kind: input.kind,
         title: input.title,
@@ -145,6 +149,7 @@ function saveItemSteps(repo: VaultRepository, input: SaveItemInput): SaveItemRes
       }
 
       repo.autoLinkMentionedUrls(existing.id);
+      if (contentChanged) repo.requestEnrichment(existing.id);
       const pairedIdea = createPairedIdeaFor(existing.id);
       const updated = repo.getItemById(existing.id);
       if (!updated) {
@@ -182,6 +187,7 @@ function saveItemSteps(repo: VaultRepository, input: SaveItemInput): SaveItemRes
   });
 
   repo.autoLinkMentionedUrls(created.id);
+  repo.requestEnrichment(created.id);
   const pairedIdea = createPairedIdeaFor(created.id);
   const reloaded = repo.getItemById(created.id) ?? created;
 

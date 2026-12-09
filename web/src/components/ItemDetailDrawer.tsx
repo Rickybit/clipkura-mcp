@@ -26,6 +26,7 @@ import {
   ROLE_SELECT_ORDER,
 } from '../labels';
 import { kindLabel, onActivateKeyDown, safeExternalHref } from '../utils';
+import { EnrichmentPanel } from './EnrichmentPanel';
 
 interface ItemDetailDrawerProps {
   itemId: number;
@@ -186,6 +187,19 @@ export function ItemDetailDrawer({
     } finally {
       setBusy(false);
     }
+  };
+
+  /** An accepted AI suggestion changed the item (tags or projects). */
+  const applyUpdatedItem = (updated: VaultItemDetail) => {
+    setItem(updated);
+    if (!editing) {
+      setTitle(updated.title);
+      setBody(updated.body);
+      setMemo(updated.memo || '');
+      setStatus(updated.status);
+      setTagsText(updated.tags.join(', '));
+    }
+    onChanged();
   };
 
   const handleDelete = async () => {
@@ -478,6 +492,13 @@ export function ItemDetailDrawer({
                 </div>
               </>
             )}
+
+            <EnrichmentPanel
+              itemId={item.id}
+              itemUpdatedAt={item.updatedAt}
+              disabled={editing || busy}
+              onItemUpdated={applyUpdatedItem}
+            />
 
             {/* Projects assignment */}
             <div className="detail-section">

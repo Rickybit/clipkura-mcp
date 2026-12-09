@@ -3,6 +3,8 @@ import os from 'node:os';
 import { getConfig, type AppConfig } from '../config.js';
 import { openDatabase } from '../db/schema.js';
 import { VaultRepository } from '../db/vault.js';
+import { createChatClient } from '../enrichment/client.js';
+import { EnrichmentWorker } from '../enrichment/worker.js';
 import { loadPresets } from '../presets/load.js';
 import { createApp, isLoopbackHost } from './app.js';
 
@@ -54,8 +56,21 @@ function main() {
   }
 
   const db = openDatabase(config.dbPath);
-  const repo = new VaultRepository(db, { presets: loadPresets(config.presetsPath) });
+  const repo = new VaultRepository(db, {
+    presets: loadPresets(config.presetsPath),
+    autoEnrich: config.enrichment.enabled,
+  });
   const app = createApp(repo, config);
+
+  // The long-lived server is the process that drains the AI enrichment queue;
+  // the stdio MCP server and the CLI only add to it.
+  const worker = config.enrichment.enabled
+    ? new EnrichmentWorker(repo, createChatClient(config.enrichment), {
+        model: config.enrichment.model,
+        maxInputChars: config.enrichment.maxInputChars,
+        pollIntervalMs: config.enrichment.pollIntervalMs,
+      })
+    : null;
 
   const server = serve(
     {
@@ -93,19 +108,31 @@ function main() {
         console.log(`  Tailscale HTTPS: tailscale serve --bg ${info.port}`);
       }
       console.log(`  MCP (Streamable HTTP POST): http://127.0.0.1:${info.port}/mcp`);
+      console.log(
+        `  AI enrich: ${
+          config.enrichment.enabled
+            ? `Enabled (${config.enrichment.model} via ${new URL(config.enrichment.baseUrl).host})`
+            : config.enrichment.disabledReason
+              ? `Disabled (${config.enrichment.disabledReason})`
+              : 'Disabled'
+        }`
+      );
       console.log('===============================================');
       console.log('');
+      worker?.start();
     }
   );
 
   const shutdown = () => {
     server.close();
-    try {
-      db.close();
-    } catch {
-      // ignore
-    }
-    process.exit(0);
+    void (worker?.stop() ?? Promise.resolve()).finally(() => {
+      try {
+        db.close();
+      } catch {
+        // ignore
+      }
+      process.exit(0);
+    });
   };
 
   process.on('SIGINT', shutdown);

@@ -45,6 +45,82 @@ function parseCsvEnv(raw: string | undefined): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Optional AI enrichment: after an item is saved, the server sends its text to
+ * an OpenAI-compatible Chat Completions API for a summary and project/tag
+ * suggestions. Off unless ENRICH_ENABLED=true and the endpoint, key and model
+ * are all set, because it sends vault content to a third party.
+ */
+export interface EnrichmentConfig {
+  enabled: boolean;
+  /** Why enrichment is off although ENRICH_ENABLED=true (missing settings); null otherwise. */
+  disabledReason: string | null;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  pollIntervalMs: number;
+  maxInputChars: number;
+  maxTokens: number;
+  timeoutMs: number;
+}
+
+function parseIntEnv(raw: string | undefined, fallback: number, min: number, max: number): number {
+  const n = Number.parseInt(raw ?? '', 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(Math.max(n, min), max);
+}
+
+/**
+ * The endpoint must be https, or plain http on a loopback host (a local model
+ * server such as Ollama). Anything else would send the API key in clear text.
+ */
+export function validateEnrichmentBaseUrl(raw: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return 'ENRICH_API_BASE_URL is not a valid URL';
+  }
+  if (url.username || url.password) return 'ENRICH_API_BASE_URL must not contain credentials';
+  if (url.protocol === 'https:') return null;
+  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (url.protocol === 'http:' && (host === '127.0.0.1' || host === 'localhost' || host === '::1')) return null;
+  return 'ENRICH_API_BASE_URL must use https (plain http is allowed only for 127.0.0.1 / localhost)';
+}
+
+export function getEnrichmentConfig(env: NodeJS.ProcessEnv = process.env): EnrichmentConfig {
+  const requested = parseBoolEnv(env.ENRICH_ENABLED, false);
+  const baseUrl = (env.ENRICH_API_BASE_URL?.trim() || '').replace(/\/+$/, '');
+  const apiKey = env.ENRICH_API_KEY?.trim() || '';
+  const model = env.ENRICH_MODEL?.trim() || '';
+
+  let disabledReason: string | null = null;
+  if (requested) {
+    const missing = [
+      !baseUrl && 'ENRICH_API_BASE_URL',
+      !apiKey && 'ENRICH_API_KEY',
+      !model && 'ENRICH_MODEL',
+    ].filter(Boolean);
+    if (missing.length > 0) {
+      disabledReason = `missing ${missing.join(', ')}`;
+    } else {
+      disabledReason = validateEnrichmentBaseUrl(baseUrl);
+    }
+  }
+
+  return {
+    enabled: requested && disabledReason === null,
+    disabledReason,
+    baseUrl,
+    apiKey,
+    model,
+    pollIntervalMs: parseIntEnv(env.ENRICH_POLL_INTERVAL_SECONDS, 10, 2, 3600) * 1000,
+    maxInputChars: parseIntEnv(env.ENRICH_MAX_INPUT_CHARS, 12000, 500, 200000),
+    maxTokens: parseIntEnv(env.ENRICH_MAX_TOKENS, 8192, 256, 32000),
+    timeoutMs: parseIntEnv(env.ENRICH_TIMEOUT_SECONDS, 180, 10, 600) * 1000,
+  };
+}
+
 export interface AppConfig {
   packageRoot: string;
   host: string;
@@ -57,6 +133,7 @@ export interface AppConfig {
   allowFxTwitterFallback: boolean;
   /** Optional presets file (starter projects, role rules); absent means built-in defaults. */
   presetsPath: string;
+  enrichment: EnrichmentConfig;
 }
 
 export function getConfig(): AppConfig {
@@ -81,5 +158,6 @@ export function getConfig(): AppConfig {
     allowUnauthenticatedLan,
     allowFxTwitterFallback,
     presetsPath,
+    enrichment: getEnrichmentConfig(),
   };
 }

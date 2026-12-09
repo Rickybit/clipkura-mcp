@@ -28,6 +28,7 @@ ClipKura is a vault for one person. Its protections are built for that:
 - The URL fetchers accept only `http` and `https`, and refuse hosts that resolve to private or reserved addresses, also after each redirect.
 - `/media/*` serves only files inside the media directory.
 - Saved text that goes into a project brief for an AI agent is wrapped in `<<<UNTRUSTED_VAULT_ITEM>>>` fences, so the agent can tell it apart from instructions.
+- Optional AI enrichment (`ENRICH_ENABLED`, off by default) sends item content to the configured OpenAI-compatible API. The endpoint must be https (http only on loopback), redirects are refused, and the key is never written to logs or the database. The model gets no tools; its answer is reduced to a summary, tags and existing project slugs, and every project or tag change it proposes waits for the user's approval.
 
 ## In scope
 

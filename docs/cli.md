@@ -14,6 +14,11 @@ npm run cli -- brief keyboard キーマップ レイヤー
 # Codex / 非MCPエージェント向けに AGENTS.md / CLAUDE.md へ直接書き出し
 npm run cli -- export-brief keyboard "キーマップとレイヤーの実装" --out ./AGENTS.md
 
+# AI 要約と提案（.env で ENRICH_* を設定したとき）
+npm run cli -- enrich            # 待ち・完了・失敗の件数
+npm run cli -- enrich 42         # #42 をいま処理する
+npm run cli -- enrich all        # まだ要約のないアイテム（と失敗したもの）をまとめて処理する
+
 # オンライン SQLite スナップショット作成
 npm run cli -- snapshot
 npm run cli -- snapshot ./data/backups/before-migration.db

@@ -1,0 +1,334 @@
+import type {
+  EnrichmentQueueStats,
+  EnrichmentStatus,
+  EnrichmentSuggestion,
+  EnrichmentSuggestionKind,
+  ItemEnrichment,
+  ProjectItemRole,
+  VaultItemDetail,
+} from '../../types.js';
+import type { VaultDb } from '../connection.js';
+import { BaseRepository } from './base.js';
+import type { ItemRepository } from './items.js';
+import type { ProjectRepository } from './projects.js';
+
+/** Validated model output, ready to store. Projects are already resolved to ids. */
+export interface EnrichmentResult {
+  summary: string;
+  model: string;
+  projects: Array<{ projectId: number; role: ProjectItemRole; reason: string | null }>;
+  tags: Array<{ tag: string; reason: string | null }>;
+}
+
+export interface ClaimedEnrichment {
+  itemId: number;
+  attempts: number;
+}
+
+interface RawEnrichmentRow {
+  item_id: number;
+  status: EnrichmentStatus;
+  summary: string | null;
+  model: string | null;
+  error: string | null;
+  attempts: number;
+  requested_at: string;
+  completed_at: string | null;
+}
+
+interface RawSuggestionRow {
+  id: number;
+  kind: EnrichmentSuggestionKind;
+  project_id: number | null;
+  project_slug: string | null;
+  project_name: string | null;
+  tag: string | null;
+  role: ProjectItemRole | null;
+  reason: string | null;
+  created_at: string;
+}
+
+export type SuggestionDecision = 'accept' | 'dismiss';
+
+export type DecideSuggestionOutcome =
+  | { status: 'not_found' }
+  | { status: 'already_decided' }
+  | { status: 'decided'; item: VaultItemDetail | null };
+
+/** Retry delays after a failed attempt: 1 min, then 5 min; the third failure is final. */
+const RETRY_DELAYS_MS = [60_000, 5 * 60_000];
+export const MAX_ENRICHMENT_ATTEMPTS = RETRY_DELAYS_MS.length + 1;
+
+const MAX_ERROR_CHARS = 500;
+
+/**
+ * Queue and results of the optional AI enrichment.
+ *
+ * The queue lives in the database so that items saved by any process (the
+ * REST server, the stdio MCP server, the CLI) are picked up by whichever
+ * process runs the worker. A claim is one UPDATE ... RETURNING, so two
+ * workers never process the same row.
+ */
+export class EnrichmentRepository extends BaseRepository {
+  constructor(
+    db: VaultDb,
+    private readonly items: ItemRepository,
+    private readonly projects: ProjectRepository,
+  ) {
+    super(db);
+  }
+
+  /**
+   * Queues (or re-queues) an item. A summary from an earlier run is kept and
+   * shown until the new one replaces it. Re-queueing a running item makes the
+   * running attempt's result stale: complete() then discards it.
+   */
+  enqueue(itemId: number, now: string = new Date().toISOString()): void {
+    this.db
+      .prepare(
+        `INSERT INTO item_enrichments (item_id, status, attempts, requested_at)
+         VALUES (?, 'pending', 0, ?)
+         ON CONFLICT(item_id) DO UPDATE SET
+           status = 'pending',
+           attempts = 0,
+           error = NULL,
+           requested_at = excluded.requested_at,
+           next_attempt_at = NULL,
+           started_at = NULL`
+      )
+      .run(itemId, now);
+  }
+
+  /** Queues every item that has no finished enrichment yet. Returns how many were queued. */
+  enqueueMissing(now: string = new Date().toISOString()): number {
+    const result = this.db
+      .prepare(
+        `INSERT INTO item_enrichments (item_id, status, attempts, requested_at)
+         SELECT i.id, 'pending', 0, ?
+         FROM items i
+         WHERE NOT EXISTS (SELECT 1 FROM sample_items s WHERE s.item_id = i.id)
+         ON CONFLICT(item_id) DO UPDATE SET
+           status = 'pending',
+           attempts = 0,
+           error = NULL,
+           requested_at = excluded.requested_at,
+           next_attempt_at = NULL,
+           started_at = NULL
+         WHERE item_enrichments.status = 'failed'`
+      )
+      .run(now);
+    return Number(result.changes);
+  }
+
+  /** Takes the oldest due pending item, or null when the queue is empty. */
+  claimNext(now: string = new Date().toISOString()): ClaimedEnrichment | null {
+    const row = this.db
+      .prepare(
+        `UPDATE item_enrichments
+         SET status = 'running', started_at = ?, attempts = attempts + 1
+         WHERE item_id = (
+           SELECT item_id FROM item_enrichments
+           WHERE status = 'pending' AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+           ORDER BY requested_at ASC, item_id ASC
+           LIMIT 1
+         ) AND status = 'pending'
+         RETURNING item_id, attempts`
+      )
+      .get(now, now) as { item_id: number; attempts: number } | undefined;
+    return row ? { itemId: Number(row.item_id), attempts: Number(row.attempts) } : null;
+  }
+
+  /**
+   * Puts rows left 'running' by a process that died back in the queue. Only
+   * the process that runs the worker calls this, at startup.
+   */
+  requeueStale(): number {
+    const result = this.db
+      .prepare(`UPDATE item_enrichments SET status = 'pending', started_at = NULL WHERE status = 'running'`)
+      .run();
+    return Number(result.changes);
+  }
+
+  /**
+   * Stores a finished run and replaces the item's pending suggestions. Returns
+   * false (and stores nothing) when the item was re-queued or deleted while
+   * the model was working, so a stale result never overwrites a newer request.
+   */
+  complete(itemId: number, result: EnrichmentResult, now: string = new Date().toISOString()): boolean {
+    return this.withTransaction(() => {
+      const updated = this.db
+        .prepare(
+          `UPDATE item_enrichments
+           SET status = 'done', summary = ?, model = ?, error = NULL, completed_at = ?, next_attempt_at = NULL
+           WHERE item_id = ? AND status = 'running'`
+        )
+        .run(result.summary, result.model, now, itemId);
+      if (Number(updated.changes) === 0) return false;
+
+      this.db.prepare(`DELETE FROM enrichment_suggestions WHERE item_id = ? AND status = 'pending'`).run(itemId);
+
+      const item = this.items.getItemById(itemId);
+      if (!item) return true;
+      const assignedProjectIds = new Set(item.projects.map((p) => p.projectId));
+      const currentTags = new Set(item.tags.map((t) => t.toLowerCase()));
+
+      const decided = this.db
+        .prepare(`SELECT kind, project_id, tag FROM enrichment_suggestions WHERE item_id = ? AND status != 'pending'`)
+        .all(itemId) as Array<{ kind: EnrichmentSuggestionKind; project_id: number | null; tag: string | null }>;
+      const decidedProjects = new Set(decided.filter((d) => d.kind === 'project').map((d) => Number(d.project_id)));
+      const decidedTags = new Set(decided.filter((d) => d.kind === 'tag').map((d) => (d.tag ?? '').toLowerCase()));
+
+      const insert = this.db.prepare(
+        `INSERT INTO enrichment_suggestions (item_id, kind, project_id, tag, role, reason, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`
+      );
+      for (const p of result.projects) {
+        if (assignedProjectIds.has(p.projectId) || decidedProjects.has(p.projectId)) continue;
+        insert.run(itemId, 'project', p.projectId, null, p.role, p.reason, now);
+      }
+      for (const t of result.tags) {
+        const key = t.tag.toLowerCase();
+        if (currentTags.has(key) || decidedTags.has(key)) continue;
+        insert.run(itemId, 'tag', null, t.tag, null, t.reason, now);
+      }
+      return true;
+    });
+  }
+
+  /**
+   * Records a failed attempt: back to the queue with a delay, or 'failed'
+   * after the last attempt. Ignored when the row is no longer running.
+   */
+  fail(itemId: number, message: string, nowMs: number = Date.now()): EnrichmentStatus | null {
+    const row = this.db
+      .prepare(`SELECT attempts FROM item_enrichments WHERE item_id = ? AND status = 'running'`)
+      .get(itemId) as { attempts: number } | undefined;
+    if (!row) return null;
+    const attempts = Number(row.attempts);
+    const error = message.slice(0, MAX_ERROR_CHARS);
+    if (attempts >= MAX_ENRICHMENT_ATTEMPTS) {
+      this.db
+        .prepare(
+          `UPDATE item_enrichments SET status = 'failed', error = ?, completed_at = ?, next_attempt_at = NULL
+           WHERE item_id = ? AND status = 'running'`
+        )
+        .run(error, new Date(nowMs).toISOString(), itemId);
+      return 'failed';
+    }
+    const delay = RETRY_DELAYS_MS[Math.min(attempts - 1, RETRY_DELAYS_MS.length - 1)];
+    this.db
+      .prepare(
+        `UPDATE item_enrichments SET status = 'pending', error = ?, next_attempt_at = ?, started_at = NULL
+         WHERE item_id = ? AND status = 'running'`
+      )
+      .run(error, new Date(nowMs + delay).toISOString(), itemId);
+    return 'pending';
+  }
+
+  getEnrichment(itemId: number, enabled: boolean): ItemEnrichment {
+    const row = this.db
+      .prepare(
+        `SELECT item_id, status, summary, model, error, attempts, requested_at, completed_at
+         FROM item_enrichments WHERE item_id = ?`
+      )
+      .get(itemId) as RawEnrichmentRow | undefined;
+    return {
+      itemId,
+      enabled,
+      status: row?.status ?? null,
+      summary: row?.summary ?? null,
+      model: row?.model ?? null,
+      error: row?.error ?? null,
+      attempts: Number(row?.attempts ?? 0),
+      requestedAt: row?.requested_at ?? null,
+      completedAt: row?.completed_at ?? null,
+      suggestions: this.listPendingSuggestions(itemId),
+    };
+  }
+
+  private listPendingSuggestions(itemId: number): EnrichmentSuggestion[] {
+    const rows = this.db
+      .prepare(
+        `SELECT s.id, s.kind, s.project_id, p.slug AS project_slug, p.name AS project_name,
+                s.tag, s.role, s.reason, s.created_at
+         FROM enrichment_suggestions s
+         LEFT JOIN projects p ON p.id = s.project_id
+         WHERE s.item_id = ? AND s.status = 'pending'
+         ORDER BY CASE s.kind WHEN 'project' THEN 0 ELSE 1 END, s.id ASC`
+      )
+      .all(itemId) as unknown as RawSuggestionRow[];
+    return rows.map((r) => ({
+      id: Number(r.id),
+      kind: r.kind,
+      project:
+        r.kind === 'project' && r.project_id !== null && r.project_slug !== null
+          ? { id: Number(r.project_id), slug: r.project_slug, name: r.project_name ?? r.project_slug }
+          : null,
+      tag: r.tag ?? null,
+      role: r.role ?? null,
+      reason: r.reason ?? null,
+      createdAt: r.created_at,
+    }));
+  }
+
+  /**
+   * Accepting applies the suggestion (assigns the project with the proposed
+   * role, or adds the tag); dismissing only records the decision. Either way
+   * the suggestion is not made again for this item.
+   */
+  decideSuggestion(
+    itemId: number,
+    suggestionId: number,
+    decision: SuggestionDecision,
+    now: string = new Date().toISOString()
+  ): DecideSuggestionOutcome {
+    return this.withTransaction(() => {
+      const row = this.db
+        .prepare(
+          `SELECT s.kind, s.status, s.tag, s.role, p.slug AS project_slug
+           FROM enrichment_suggestions s
+           LEFT JOIN projects p ON p.id = s.project_id
+           WHERE s.id = ? AND s.item_id = ?`
+        )
+        .get(suggestionId, itemId) as
+        | { kind: EnrichmentSuggestionKind; status: string; tag: string | null; role: ProjectItemRole | null; project_slug: string | null }
+        | undefined;
+      if (!row) return { status: 'not_found' };
+      if (row.status !== 'pending') return { status: 'already_decided' };
+
+      if (decision === 'accept') {
+        if (row.kind === 'project' && row.project_slug) {
+          this.projects.assignItemToProject(row.project_slug, itemId, row.role ?? 'reference', null);
+        } else if (row.kind === 'tag' && row.tag) {
+          const item = this.items.getItemById(itemId);
+          if (!item) return { status: 'not_found' };
+          this.items.updateItem(itemId, { tags: [...item.tags, row.tag] });
+        }
+      }
+
+      this.db
+        .prepare(`UPDATE enrichment_suggestions SET status = ?, decided_at = ? WHERE id = ?`)
+        .run(decision === 'accept' ? 'accepted' : 'dismissed', now, suggestionId);
+      return { status: 'decided', item: this.items.getItemById(itemId) };
+    });
+  }
+
+  getQueueStats(enabled: boolean, model: string | null): EnrichmentQueueStats {
+    const counts = this.db
+      .prepare(`SELECT status, COUNT(*) AS cnt FROM item_enrichments GROUP BY status`)
+      .all() as Array<{ status: EnrichmentStatus; cnt: number }>;
+    const byStatus = new Map(counts.map((c) => [c.status, Number(c.cnt)]));
+    const pendingSuggestions = this.db
+      .prepare(`SELECT COUNT(*) AS cnt FROM enrichment_suggestions WHERE status = 'pending'`)
+      .get() as { cnt: number };
+    return {
+      enabled,
+      model: enabled ? model : null,
+      pending: byStatus.get('pending') ?? 0,
+      running: byStatus.get('running') ?? 0,
+      done: byStatus.get('done') ?? 0,
+      failed: byStatus.get('failed') ?? 0,
+      pendingSuggestions: Number(pendingSuggestions.cnt),
+    };
+  }
+}

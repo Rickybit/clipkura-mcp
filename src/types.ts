@@ -72,6 +72,55 @@ export interface VaultItemDetail extends VaultItem {
   projects: ProjectAssignmentSummary[];
 }
 
+/** Lifecycle of the optional AI enrichment (summary + suggestions) of one item. */
+export type EnrichmentStatus = 'pending' | 'running' | 'done' | 'failed';
+
+export type EnrichmentSuggestionKind = 'project' | 'tag';
+
+/**
+ * A change the AI proposes for an item. Nothing is applied until the user
+ * accepts it; dismissed suggestions are remembered and not proposed again.
+ */
+export interface EnrichmentSuggestion {
+  id: number;
+  kind: EnrichmentSuggestionKind;
+  /** Set for project suggestions. */
+  project: { id: number; slug: string; name: string } | null;
+  /** Set for tag suggestions. */
+  tag: string | null;
+  /** Proposed role for project suggestions. */
+  role: ProjectItemRole | null;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface ItemEnrichment {
+  itemId: number;
+  /** Whether this server is configured to run enrichment at all. */
+  enabled: boolean;
+  /** null when the item was never queued. */
+  status: EnrichmentStatus | null;
+  /** AI-generated summary (untrusted model output; shown as such). */
+  summary: string | null;
+  model: string | null;
+  error: string | null;
+  attempts: number;
+  requestedAt: string | null;
+  completedAt: string | null;
+  /** Pending suggestions only. */
+  suggestions: EnrichmentSuggestion[];
+}
+
+export interface EnrichmentQueueStats {
+  enabled: boolean;
+  model: string | null;
+  pending: number;
+  running: number;
+  done: number;
+  failed: number;
+  pendingSuggestions: number;
+}
+
 export interface Project {
   id: number;
   slug: string;

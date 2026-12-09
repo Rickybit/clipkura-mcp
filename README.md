@@ -20,6 +20,7 @@ ClipKura is a local-first knowledge vault for the posts, articles, GitHub reposi
 - **Safe by default.** It listens on `127.0.0.1`; any other address needs an API token. It works well behind `tailscale serve`.
 - **Fetches what you clip.** X posts and threads without an account or API key, GitHub repositories, Hugging Face model cards and ordinary web pages.
 - **Briefs for agents.** Project briefs pin your decisions, rank items by a focus you write in plain words, stay within a character budget and fence off untrusted text.
+- **AI summaries (optional, off by default).** An OpenAI-compatible API you configure can write a short summary for each item and suggest projects and tags; nothing is applied until you approve it.
 - **Backups.** Full JSON backups and online SQLite snapshots.
 
 The web UI and most of this README are in Japanese. To try it: `npm install`, `npm run seed` (optional fictional sample data, removed automatically once you add an item of your own), `npm run build`, `npm start`, then open http://127.0.0.1:3847. MCP setup is under [AIエージェントとのMCP連携](#aiエージェントとのmcp連携). To report a vulnerability, see [SECURITY.md](SECURITY.md).
@@ -30,6 +31,7 @@ The web UI and most of this README are in Japanese. To try it: `npm install`, `n
 - 初期設定では `127.0.0.1` だけで待ち受けます。ほかのアドレスで公開するには API トークンが必要です。
 - X の投稿とスレッド（ログインや API キーなし）、GitHub リポジトリ、Hugging Face のモデルカード、一般の Web ページを取得して保存できます。
 - プロジェクトごとに、決定事項を先頭に固定し、日本語で書いた focus に合うアイテムを選んで、文字数の上限内で AI 向けのブリーフにまとめます。
+- 任意で、OpenAI 互換の API（さくらの AI Engine など）に各アイテムの要約を書かせ、プロジェクトやタグを提案させられます。提案は承認するまで反映されません（初期設定はオフ）。
 - JSON の完全バックアップと、SQLite のオンラインスナップショットを取れます。
 
 詳しくは [機能の詳細](docs/features.md) を見てください。

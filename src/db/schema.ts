@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export interface SchemaInitResult {
   previousVersion: number;
@@ -155,6 +155,41 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
     CREATE TABLE IF NOT EXISTS sample_items (
       item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE
     );
+
+    -- Optional AI enrichment (schema v4). One row per item that was queued;
+    -- the summary is model output and is kept apart from the user's memo.
+    CREATE TABLE IF NOT EXISTS item_enrichments (
+      item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'running', 'done', 'failed')),
+      summary TEXT,
+      model TEXT,
+      error TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      requested_at TEXT NOT NULL,
+      next_attempt_at TEXT,
+      started_at TEXT,
+      completed_at TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_item_enrichments_queue ON item_enrichments(status, requested_at);
+
+    -- Project/tag changes the AI proposes. Nothing is applied until accepted;
+    -- dismissed rows are kept so the same proposal is not made again.
+    CREATE TABLE IF NOT EXISTS enrichment_suggestions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('project', 'tag')),
+      project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+      tag TEXT,
+      role TEXT CHECK (role IS NULL OR role IN ('idea', 'reference', 'architecture', 'ui_design', 'model_tool', 'decision', 'todo')),
+      reason TEXT,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'dismissed')),
+      created_at TEXT NOT NULL,
+      decided_at TEXT,
+      CHECK ((kind = 'project' AND project_id IS NOT NULL) OR (kind = 'tag' AND tag IS NOT NULL))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_enrichment_suggestions_item ON enrichment_suggestions(item_id, status);
   `);
 
   let ftsRebuilt = false;
