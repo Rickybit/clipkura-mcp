@@ -152,7 +152,7 @@ export function SettingsView({ onImported }: SettingsViewProps) {
       <div className="info-panel">
         <h3 style={{ margin: 0, fontSize: 16 }}>3. JSONインポート / エクスポート</h3>
         <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
-          完全バックアップ（v2：プロジェクト・リンク・ステータス含む）と元の136件エクスポート互換形式（legacy）の両方に対応しています。URL重複は自動でスキップし、本文中のURL参照からアイテム間リンクも自動生成します。
+          プロジェクト・リンク・ステータスを含めて、JSON で丸ごとバックアップ・復元できます。URL が重複するアイテムは自動でスキップし、本文中の URL 参照からアイテム間のリンクも自動で作ります。
         </div>
         <label className="row" style={{ fontSize: 13, cursor: 'pointer' }}>
           <input
@@ -174,16 +174,7 @@ export function SettingsView({ onImported }: SettingsViewProps) {
             onClick={() => void handleDownloadExport('v2')}
           >
             {exportingFormat === 'v2' ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
-            完全バックアップ (v2)
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={exportingFormat !== null}
-            onClick={() => void handleDownloadExport('legacy')}
-          >
-            {exportingFormat === 'legacy' ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
-            互換JSON書き出し (legacy)
+            JSONファイルに書き出す
           </button>
         </div>
         {importMsg && <div className="alert alert-ok">{importMsg}</div>}
