@@ -2,6 +2,8 @@ import type {
   CaptureFetchResult,
   EnrichmentQueueStats,
   ItemEnrichment,
+  ShareLink,
+  ShareLinksState,
   ItemKind,
   ItemLinkView,
   ItemStatus,
@@ -188,6 +190,14 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ source, options }),
     }),
+
+  listShares: (signal?: AbortSignal) => apiFetch<ShareLinksState>('/api/shares', { signal }),
+  createShare: (source: ShareSourceInput, options: ShareOptionsInput, days: number) =>
+    apiFetch<{ share: ShareLink }>('/api/shares', {
+      method: 'POST',
+      body: JSON.stringify({ source, options, days }),
+    }),
+  revokeShare: (id: string) => apiFetch<{ share: ShareLink }>(`/api/shares/${id}`, { method: 'DELETE' }),
 
   getEnrichmentStatus: (signal?: AbortSignal) =>
     apiFetch<EnrichmentQueueStats>('/api/enrichment/status', { signal }),

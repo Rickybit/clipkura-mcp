@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Download, Eye, Loader2, Share2, X } from 'lucide-react';
+import { Check, Copy, Download, Eye, Link2, Loader2, Share2, X } from 'lucide-react';
+import type { ShareLink } from '../../../src/types';
 import { api, type ShareSourceInput } from '../api';
+import { copyToClipboard, formatDateTime } from '../utils';
+
+const LINK_DAYS = [1, 3, 7, 30] as const;
 
 interface ShareDialogProps {
   source: ShareSourceInput;
@@ -10,8 +14,8 @@ interface ShareDialogProps {
 }
 
 /**
- * Builds a read-only page from a project or some tags. The page is made on the
- * server and handed back here; nothing is uploaded anywhere.
+ * Builds a read-only page from a project or some tags: as a file to hand over,
+ * or, when the server has GitHub Pages set up, as an encrypted time-limited link.
  */
 export function ShareDialog({ source, label, onClose }: ShareDialogProps) {
   const [includeIdeaBody, setIncludeIdeaBody] = useState(true);
@@ -22,6 +26,22 @@ export function ShareDialog({ source, label, onClose }: ShareDialogProps) {
   const [busy, setBusy] = useState<'preview' | 'download' | null>(null);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<{ html: string; itemCount: number } | null>(null);
+  const [linksEnabled, setLinksEnabled] = useState<boolean | null>(null);
+  const [days, setDays] = useState<(typeof LINK_DAYS)[number]>(7);
+  const [publishing, setPublishing] = useState(false);
+  const [published, setPublished] = useState<ShareLink | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api
+      .listShares(controller.signal)
+      .then((state) => setLinksEnabled(state.enabled))
+      .catch(() => {
+        if (!controller.signal.aborted) setLinksEnabled(false);
+      });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -34,18 +54,45 @@ export function ShareDialog({ source, label, onClose }: ShareDialogProps) {
   // Options changed: the preview no longer matches.
   useEffect(() => setPreview(null), [includeIdeaBody, includeImportedBody, includeMemo, title, note]);
 
+  const currentOptions = () => ({
+    includeIdeaBody,
+    includeImportedBody,
+    includeMemo,
+    title: title.trim() || undefined,
+    note: note.trim() || undefined,
+  });
+
+  const publish = async () => {
+    if (publishing || busy) return;
+    setPublishing(true);
+    setError('');
+    try {
+      const res = await api.createShare(source, currentOptions(), days);
+      setPublished(res.share);
+      setCopied(false);
+    } catch (err) {
+      setError(`リンクを作れませんでした: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const copyLink = async () => {
+    if (!published?.link) return;
+    if (await copyToClipboard(published.link)) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } else {
+      setError('コピーできませんでした。リンクを選んで手動でコピーしてください。');
+    }
+  };
+
   const render = async (mode: 'preview' | 'download') => {
     if (busy) return;
     setBusy(mode);
     setError('');
     try {
-      const res = await api.renderShare(source, {
-        includeIdeaBody,
-        includeImportedBody,
-        includeMemo,
-        title: title.trim() || undefined,
-        note: note.trim() || undefined,
-      });
+      const res = await api.renderShare(source, currentOptions());
       if (mode === 'preview') {
         setPreview({ html: res.html, itemCount: res.itemCount });
       } else {
@@ -142,6 +189,66 @@ export function ShareDialog({ source, label, onClose }: ShareDialogProps) {
           >
             {busy === 'download' ? <Loader2 size={14} className="spin" /> : <Download size={14} />} HTML ファイルを保存
           </button>
+        </div>
+
+        <div className="share-link-box">
+          <div className="row" style={{ gap: 6, fontWeight: 600, fontSize: 14 }}>
+            <Link2 size={14} /> 期限付きのリンクで共有（GitHub Pages）
+          </div>
+          {linksEnabled === null ? null : linksEnabled ? (
+            <>
+              <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)', lineHeight: 1.6 }}>
+                ページは暗号化して置かれ、読むための鍵はリンクの <code>#</code> から後ろにだけ入ります。期限が来ると自動で消えます。リンクを受け取った人は誰でも読めるので、渡す相手に気をつけてください。
+              </div>
+              <div className="row-wrap">
+                <select
+                  className="input"
+                  style={{ width: 'auto' }}
+                  value={days}
+                  onChange={(e) => setDays(Number(e.target.value) as (typeof LINK_DAYS)[number])}
+                  aria-label="公開する期間"
+                >
+                  {LINK_DAYS.map((d) => (
+                    <option key={d} value={d}>
+                      {d} 日間
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={publishing || busy !== null}
+                  onClick={() => void publish()}
+                >
+                  {publishing ? <Loader2 size={14} className="spin" /> : <Link2 size={14} />} リンクを作る
+                </button>
+              </div>
+              {published?.link && (
+                <div className="alert alert-ok" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div>
+                    リンクを作りました（{published.itemCount} 件、{formatDateTime(published.expiresAt)} まで）。GitHub Pages
+                    に反映されて開けるようになるまで、1〜2分かかります。
+                  </div>
+                  <div className="row" style={{ gap: 6 }}>
+                    <input
+                      className="input mono"
+                      readOnly
+                      value={published.link}
+                      onFocus={(e) => e.currentTarget.select()}
+                      aria-label="共有リンク"
+                    />
+                    <button type="button" className="btn btn-sm" onClick={() => void copyLink()}>
+                      {copied ? <Check size={13} /> : <Copy size={13} />} コピー
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)' }}>
+              使うには GitHub Pages の設定が必要です。「MCP・設定」の「5. 共有リンク」に手順があります。
+            </div>
+          )}
         </div>
 
         {preview && (

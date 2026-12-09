@@ -19,6 +19,10 @@ npm run cli -- share project keyboard                     # プロジェクト�
 npm run cli -- share tag QMK キーマップ --out ./share.html  # タグから（複数なら全部付いたもの）
 #   --imported-body 取り込んだ記事・ポストの本文も載せる / --memo 自分のメモも載せる
 #   --no-idea-body アイデアの本文を外す / --title / --note ページの最初に載せるひとこと
+#   --publish --days 7  ファイルの代わりに期限付きリンクを作る（SHARE_* を設定したとき）
+npm run cli -- share list            # 作ったリンクの一覧
+npm run cli -- share revoke <id>     # リンクを取り消す（GitHub から消す）
+npm run cli -- share cleanup         # 期限切れのページを今すぐ消す
 
 # AI 要約と提案（.env で ENRICH_* を設定したとき）
 npm run cli -- enrich            # 待ち・完了・失敗の件数

@@ -10,11 +10,22 @@ import { loadPresets } from '../presets/load.js';
 import { buildBrief } from '../services/brief.js';
 import { buildShareBundle, type ShareOptions } from '../share/bundle.js';
 import { renderShareHtml, shareFilename } from '../share/render.js';
+import { createGitHubPublisher } from '../share/github.js';
+import {
+  SHARE_LINK_DAYS,
+  publishShareLink,
+  removeExpiredShareLinks,
+  revokeShareLink,
+  type ShareLinkDays,
+} from '../share/links.js';
 import { fetchForCapture } from '../services/capture.js';
 
 const SHARE_USAGE =
   'Usage: cli share project <slug> | cli share tag <tag> [tag...]\n' +
-  '       [--imported-body] [--memo] [--no-idea-body] [--title <text>] [--note <text>] [--out <path>]';
+  '       [--imported-body] [--memo] [--no-idea-body] [--title <text>] [--note <text>]\n' +
+  '       [--out <path>]                 write an HTML file (default)\n' +
+  '       [--publish [--days 1|3|7|30]]  publish an encrypted link on GitHub Pages instead\n' +
+  '       cli share list | cli share revoke <id> | cli share cleanup';
 
 /** `share project <slug>` / `share tag <tag...>` with the page options as flags. */
 function parseShareArgs(args: string[]): {
@@ -22,9 +33,13 @@ function parseShareArgs(args: string[]): {
   targets: string[];
   options: ShareOptions;
   outPath?: string;
+  publish: boolean;
+  days: number;
 } {
   const options: ShareOptions = {};
   let outPath: string | undefined;
+  let publish = false;
+  let days = 7;
   const positional: string[] = [];
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
@@ -34,9 +49,11 @@ function parseShareArgs(args: string[]): {
     else if (arg === '--title') options.title = args[++i];
     else if (arg === '--note') options.note = args[++i];
     else if (arg === '--out' || arg === '-o') outPath = args[++i];
+    else if (arg === '--publish') publish = true;
+    else if (arg === '--days') days = Number(args[++i]);
     else positional.push(arg);
   }
-  return { type: positional[0], targets: positional.slice(1), options, outPath };
+  return { type: positional[0], targets: positional.slice(1), options, outPath, publish, days };
 }
 
 function parseExportBriefArgs(args: string[]): {
@@ -198,13 +215,73 @@ async function main() {
       }
 
       case 'share': {
-        const { type, targets, options, outPath } = parseShareArgs(rest);
+        const { type, targets, options, outPath, publish, days } = parseShareArgs(rest);
+        if (type === 'list') {
+          for (const s of repo.shares.list()) {
+            const when = `${s.createdAt.slice(0, 10)} -> ${s.expiresAt.slice(0, 10)}`;
+            console.log(`${s.id}  ${s.status.padEnd(7)}  ${when}  ${s.title} (${s.itemCount})${s.link ? `\n    ${s.link}` : ''}`);
+          }
+          break;
+        }
+        if (type === 'revoke' || type === 'cleanup') {
+          if (!config.share.enabled) {
+            console.error(`Share links are not enabled${config.share.disabledReason ? ` (${config.share.disabledReason})` : ''}.`);
+            process.exit(2);
+          }
+          const publisher = createGitHubPublisher(config.share);
+          if (type === 'cleanup') {
+            const { removed, failed } = await removeExpiredShareLinks(repo, publisher);
+            console.log(`Expired links removed: ${removed}${failed > 0 ? `, failed: ${failed}` : ''}`);
+            if (failed > 0) process.exitCode = 1;
+            break;
+          }
+          const result = await revokeShareLink(repo, publisher, targets[0] ?? '');
+          if (result.status === 'not_found') {
+            console.error('No active share with that id.');
+            process.exit(1);
+          }
+          if (result.status === 'publish_failed') {
+            console.error(result.message);
+            process.exit(1);
+          }
+          console.log(`Revoked ${result.share.id}: ${result.share.title}`);
+          break;
+        }
         if ((type !== 'project' && type !== 'tag') || targets.length === 0) {
           console.error(SHARE_USAGE);
           process.exit(2);
         }
         const source =
           type === 'project' ? { type: 'project' as const, slug: targets[0] } : { type: 'tags' as const, tags: targets };
+        if (publish) {
+          if (!config.share.enabled) {
+            console.error(
+              `Share links are not enabled${config.share.disabledReason ? ` (${config.share.disabledReason})` : ''}. ` +
+                'Set SHARE_ENABLED=true, SHARE_GITHUB_REPO and SHARE_GITHUB_TOKEN in .env.'
+            );
+            process.exit(2);
+          }
+          if (!(SHARE_LINK_DAYS as readonly number[]).includes(days)) {
+            console.error(`--days must be one of ${SHARE_LINK_DAYS.join(', ')}`);
+            process.exit(2);
+          }
+          const published = await publishShareLink(
+            repo,
+            createGitHubPublisher(config.share),
+            config.share,
+            source,
+            options,
+            days as ShareLinkDays
+          );
+          if (published.status !== 'ok') {
+            console.error(published.message);
+            process.exit(1);
+          }
+          console.log(`Published ${published.share.itemCount} item(s) until ${published.share.expiresAt}`);
+          console.log(published.share.link);
+          console.log('GitHub Pages usually takes a minute or two before the link opens.');
+          break;
+        }
         const result = buildShareBundle(repo, source, options);
         if (result.status !== 'ok') {
           console.error(result.message);
@@ -280,7 +357,8 @@ Usage:
   npm run cli -- stats
   npm run cli -- export [--legacy]
   npm run cli -- enrich [status | <item-id> | all]
-  npm run cli -- share project <slug> | share tag <tag> [tag...] [--imported-body] [--memo] [--out <path>]`);
+  npm run cli -- share project <slug> | share tag <tag> [tag...] [--imported-body] [--memo] [--out <path>] [--publish --days 7]
+  npm run cli -- share list | share revoke <id> | share cleanup`);
       }
     }
   } finally {

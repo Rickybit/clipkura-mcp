@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export interface SchemaInitResult {
   previousVersion: number;
@@ -190,6 +190,26 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
     );
 
     CREATE INDEX IF NOT EXISTS idx_enrichment_suggestions_item ON enrichment_suggestions(item_id, status);
+
+    -- Share links: encrypted pages published to GitHub Pages until they expire.
+    -- The key lives only here and in the link; the published page holds ciphertext.
+    CREATE TABLE IF NOT EXISTS shares (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      source_type TEXT NOT NULL CHECK (source_type IN ('project', 'tags')),
+      source_label TEXT NOT NULL,
+      item_count INTEGER NOT NULL,
+      path TEXT NOT NULL,
+      url TEXT NOT NULL,
+      key TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('active', 'expired', 'revoked')),
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      removed_at TEXT,
+      last_error TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_shares_status_expires ON shares(status, expires_at);
   `);
 
   let ftsRebuilt = false;

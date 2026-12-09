@@ -23,7 +23,36 @@ export interface RenderShareOptions {
   expiresAt?: string | null;
 }
 
+/** The page's title and the inside of its <main>, shared by the file and the encrypted link page. */
+export interface RenderedShare {
+  title: string;
+  main: string;
+}
+
 export function renderShareHtml(bundle: ShareBundle, options: RenderShareOptions = {}): string {
+  const { title, main } = renderShareParts(bundle, options);
+  return `<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="generator" content="clipkura">
+<title>${text(title)}</title>
+<style>${SHARE_STYLES}</style>
+</head>
+<body>
+<main class="page">
+${main}
+</main>
+</body>
+</html>
+`;
+}
+
+export function renderShareParts(bundle: ShareBundle, options: RenderShareOptions = {}): RenderedShare {
   const sections = bundle.sections.filter((s) => s.items.length > 0);
   const showToc = sections.length > 1;
   const eyebrow = bundle.source.type === 'project' ? 'プロジェクト' : 'タグ';
@@ -59,21 +88,7 @@ export function renderShareHtml(bundle: ShareBundle, options: RenderShareOptions
     })
     .join('');
 
-  return `<!DOCTYPE html>
-<html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="referrer" content="no-referrer">
-<meta name="generator" content="clipkura">
-<title>${text(bundle.title)}</title>
-<style>${STYLES}</style>
-</head>
-<body>
-<main class="page">
-<header class="hero">
+  const main = `<header class="hero">
 <div class="eyebrow">${eyebrow}</div>
 <h1>${text(bundle.title)}</h1>
 ${heroExtras.join('\n')}
@@ -81,11 +96,8 @@ ${heroExtras.join('\n')}
 </header>
 ${toc}
 ${body}
-<footer class="footer">ClipKura で作成 · <a href="${CLIPKURA_REPO_URL}" target="_blank" rel="noopener noreferrer">clipkura-mcp</a></footer>
-</main>
-</body>
-</html>
-`;
+<footer class="footer">ClipKura で作成 · <a href="${CLIPKURA_REPO_URL}" target="_blank" rel="noopener noreferrer">clipkura-mcp</a></footer>`;
+  return { title: bundle.title, main };
 }
 
 function renderItem(item: ShareItem): string {
@@ -134,7 +146,7 @@ export function shareFilename(bundle: ShareBundle): string {
   return `clipkura-share-${name || (bundle.source.type === 'project' ? 'project' : 'tags')}-${date}.html`;
 }
 
-function text(value: string): string {
+export function text(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -163,7 +175,7 @@ function formatDate(value: string): string {
   return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
 }
 
-const STYLES = `
+export const SHARE_STYLES = `
 :root{color-scheme:light dark;--bg:#f7f7f5;--card:#fff;--ink:#1d1d1f;--muted:#55565c;--subtle:#86878d;--line:#e4e4e2;--accent:#5e6ad2;--accent-soft:rgba(94,106,210,.09);--warn-soft:rgba(229,160,13,.10);--chip:#efeff0}
 @media (prefers-color-scheme:dark){:root{--bg:#101012;--card:#18181b;--ink:#ececef;--muted:#b4b5bb;--subtle:#85868c;--line:#2a2a2f;--accent:#8b94f0;--accent-soft:rgba(139,148,240,.12);--warn-soft:rgba(229,160,13,.12);--chip:#24242a}}
 *{box-sizing:border-box}

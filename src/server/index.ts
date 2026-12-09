@@ -6,6 +6,8 @@ import { VaultRepository } from '../db/vault.js';
 import { createChatClient } from '../enrichment/client.js';
 import { EnrichmentWorker } from '../enrichment/worker.js';
 import { loadPresets } from '../presets/load.js';
+import { createGitHubPublisher } from '../share/github.js';
+import { ShareCleaner } from '../share/links.js';
 import { createApp, isLoopbackHost } from './app.js';
 
 export function assertSafeBindConfig(config: AppConfig): void {
@@ -71,6 +73,10 @@ function main() {
         pollIntervalMs: config.enrichment.pollIntervalMs,
       })
     : null;
+  // Deletes share pages from GitHub once their end date passes.
+  const shareCleaner = config.share.enabled
+    ? new ShareCleaner(repo, createGitHubPublisher(config.share), config.share.cleanupIntervalMs)
+    : null;
 
   const server = serve(
     {
@@ -117,15 +123,25 @@ function main() {
               : 'Disabled'
         }`
       );
+      console.log(
+        `  Share links: ${
+          config.share.enabled
+            ? `Enabled (${config.share.owner}/${config.share.repo} -> ${config.share.pagesUrl})`
+            : config.share.disabledReason
+              ? `Disabled (${config.share.disabledReason})`
+              : 'Disabled'
+        }`
+      );
       console.log('===============================================');
       console.log('');
       worker?.start();
+      shareCleaner?.start();
     }
   );
 
   const shutdown = () => {
     server.close();
-    void (worker?.stop() ?? Promise.resolve()).finally(() => {
+    void Promise.all([worker?.stop(), shareCleaner?.stop()]).finally(() => {
       try {
         db.close();
       } catch {
