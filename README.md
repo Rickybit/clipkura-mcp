@@ -6,7 +6,7 @@
 
 > *kura*（蔵）は日本語で「蔵・倉庫」のこと。気になった投稿や記事をクリップして、蔵にしまっておく道具です。 / *kura* means a storehouse in Japanese.
 
-ツイート・技術記事・GitHubリポジトリ・Hugging Faceモデル・アイデアをローカルSQLiteに蓄積し、**AIエージェント（Claude Code / Antigravity / Cursor / Codex 等）とMCP連携してプロジェクト成果物の精度を高める**ためのパーソナルナレッジ保管庫です。
+ツイート・技術記事・GitHubリポジトリ・Hugging Faceモデル・アイデアをローカルのSQLiteに蓄積し、AIエージェント（Claude Code / Antigravity / Cursor / Codex 等）とMCPで連携して、プロジェクトの成果物の精度を高めるための個人用のナレッジ保管庫です。
 
 ![ClipKura の保管庫の画面（架空のサンプルデータ）](docs/images/vault.webp)
 
@@ -24,20 +24,20 @@ The web UI and most of this README are in Japanese. To try it: `npm install`, `n
 
 ## 主な特徴
 
-- **ローカル完結・ポータブル構成**: Node 22.16+（22 系）または 24+ 組み込みの `node:sqlite`（ネイティブビルド不要）＋日本語対応の **FTS5 trigram全文検索**。MacでもLinux自宅サーバーでもDockerでもそのまま動きます。
-- **セキュアなデフォルト & Tailscale HTTPS 運用**:
-  - デフォルトは `HOST=127.0.0.1`（ループバック限定）。認証なしで `0.0.0.0` に公開しようとすると起動をブロックします。
-  - `tailscale serve --bg 3847` で Tailnet 内限定 HTTPS 公開することで、**通信の暗号化**と**ブラウザのクリップボードAPI動作**を両立できます。
-  - `VAULT_API_TOKEN` 設定時は `/api/*`・`/mcp`・`/media/*` をすべて定数時間比較（`Authorization: Bearer` / `X-Vault-Token`）で保護し、`/api/health` も未認証時は統計情報を漏らしません。
-  - `ALLOWED_ORIGINS` ベースの厳格な CORS / Origin 検証（DNSリバインディング・CSRF対策）と、SSRF対策済みフェッチャーを標準搭載しています。
-- **Xツイート／スレッド取得エンジン（`nyanshiba/muse-tan` 移植＋改良）**:
-  - ブラウザ・ログイン・公式APIキー不要で公開ポスト・自己スレッド・引用連鎖・返信・長文（Note Tweet）・X Article全文を取得
-  - 他者ツイートへの返信時に会話ツリーを正しく分離、`api.fxtwitter.com` フォールバックはプライバシー保護のため明示オプトイン（デフォルトOFF）
-  - GitHubリポジトリ（メタ情報・README・`/tree`/`/releases`/`/issues`）やHugging Faceモデルカード、一般Web記事（Shift_JIS/EUC-JP対応）の自動取得に対応
-- **プロジェクト＆高精度 AI コンテキスト生成**:
-  - 日本語自然文 `focus` の `Intl.Segmenter` 分かち書き＋FTS5 BM25スコアリング、決定事項（ADR）のピン留め、`[SUPERSEDED]` 除外、プロンプトインジェクション対策の `<<<UNTRUSTED_VAULT_ITEM ...>>>` フェンス、文字数バジェット制御、未割当候補の自動提案を備えています。
-- **完全バックアップ（v2）＆オンラインスナップショット**:
-  - アイテム・タグ・プロジェクト・割当・リンク・自動リンク抑止ルールまで丸ごと保存／原子復元できる **v2 フルバックアップ** と、`VACUUM INTO` によるオンライン SQLite スナップショットに対応。
+- ローカル完結・ポータブル構成: Node 22.16+（22 系）または 24+ に組み込みの `node:sqlite`（ネイティブビルド不要）と、日本語に対応した FTS5 trigram の全文検索を使います。MacでもLinuxの自宅サーバーでもDockerでもそのまま動きます。
+- セキュアなデフォルトと Tailscale での HTTPS 運用
+  - デフォルトは `HOST=127.0.0.1`（ループバック限定）です。認証なしで `0.0.0.0` に公開しようとすると、起動を拒否します。
+  - `tailscale serve --bg 3847` で Tailnet の中だけに HTTPS で公開すると、通信の暗号化とブラウザのクリップボードAPIの動作を両立できます。
+  - `VAULT_API_TOKEN` を設定すると、`/api/*`・`/mcp`・`/media/*` をすべてトークン（`Authorization: Bearer` / `X-Vault-Token`）で保護し、トークンは定数時間で比較します。`/api/health` も認証のないリクエストには統計情報を返しません。
+  - `ALLOWED_ORIGINS` に基づく厳格な CORS / Origin の検証（DNSリバインディング・CSRF対策）と、SSRF対策をした URL の取得処理を備えています。
+- Xツイート／スレッド取得エンジン（`nyanshiba/muse-tan` を移植して改良）
+  - ブラウザ・ログイン・公式APIキーなしで、公開ポスト・自己スレッド・引用連鎖・返信・長文（Note Tweet）・X Article の全文を取得します。
+  - 他者のツイートへの返信では、会話ツリーを正しく分離します。`api.fxtwitter.com` へのフォールバックはプライバシー保護のため明示的にオプトインしたときだけ使います（デフォルトOFF）。
+  - GitHubリポジトリ（メタ情報・README・`/tree`/`/releases`/`/issues`）、Hugging Faceのモデルカード、一般のWeb記事（Shift_JIS/EUC-JP対応）も自動で取得できます。
+- プロジェクトと高精度な AI コンテキストの生成
+  - 日本語の自然文で書いた `focus` を `Intl.Segmenter` で分かち書きして FTS5 の BM25 でスコアを付けるほか、決定事項（ADR）のピン留め、`[SUPERSEDED]` の除外、プロンプトインジェクション対策の `<<<UNTRUSTED_VAULT_ITEM ...>>>` フェンス、文字数のバジェット制御、未割当の候補の自動提案を備えています。
+- 完全バックアップ（v2）とオンラインスナップショット
+  - アイテム・タグ・プロジェクト・割当・リンク・自動リンク抑止ルールまで丸ごと保存して原子的に復元できる v2 フルバックアップと、`VACUUM INTO` によるオンライン SQLite スナップショットに対応しています。
 
 ![プロジェクトの一覧。アイテムを役割ごとに束ね、AI エージェント向けのブリーフにまとめる（架空のサンプルデータ）](docs/images/projects.webp)
 
@@ -45,7 +45,7 @@ The web UI and most of this README are in Japanese. To try it: `npm install`, `n
 
 ## クイックスタート
 
-必要環境: **Node.js 22.16 以上の 22 系、または 24 以上**（全文検索に使う FTS5 が `node:sqlite` に入ったのがこのバージョンからのため。23 系は使えません）
+必要環境: **Node.js 22.16 以上の 22 系、または 24 以上**（全文検索に使う FTS5 が `node:sqlite` に入ったのがこれらのバージョンからのため。23 系は使えません）
 
 ```bash
 # 1. 依存関係インストール
@@ -66,7 +66,7 @@ npm start
 
 サンプルデータは動作確認用の架空のデータです（タイトル・本文・メモ・投稿者・URL はすべて作りもの）。テストと golden ファイルもこのデータを使います。
 
-サンプルのアイテムは、自分のアイテムを1件追加するか（Web UI・MCP・API のどれからでも）、自分のデータを取り込むと、自動で削除されます。タグ・リンク・プロジェクトへの割り当てもあわせて消えますが、プロジェクト自体はプリセットから作られたものなので残ります。サンプルは、自分のアイテムがまだない保管庫にだけ取り込めます。
+サンプルのアイテムは、自分のアイテムを1件追加するか（Web UI・MCP・API のどれからでも）、自分のデータを取り込むと、自動で削除されます。タグ・リンク・プロジェクトへの割り当てもあわせて消えますが、プロジェクト自体はプリセットから作られたものなので残ります。サンプルは自分のアイテムがまだない保管庫にだけ取り込めます。
 
 自分のエクスポートやバックアップ（`npm run cli -- export` の出力、旧形式も可）から取り込むときは、ファイルを指定します。`data/seed/initial-export.json` は git に含めない設定にしてあるので、個人のデータはここに置けます。
 ```bash
@@ -75,7 +75,7 @@ npm run seed -- data/seed/initial-export.json
 
 ### プロジェクトのプリセット（`data/presets.json`、任意）
 
-取り込み時（`npm run seed`、または `bootstrapProjects` を付けたインポート）に作る初期プロジェクト、アイテムをプロジェクトへ割り当てるときのロール推定ルール、X の投稿を取得したときに提案するタグは、`data/presets.json` に書きます。このファイルは個人の設定なので git には含めません。書式は `data/presets.example.json` を見てください。
+取り込むとき（`npm run seed`、または `bootstrapProjects` を付けたインポート）に作る初期プロジェクト、アイテムをプロジェクトへ割り当てるときのロール推定ルール、X の投稿を取得したときに提案するタグは、`data/presets.json` に書きます。このファイルは個人の設定なので git には含めません。書式は `data/presets.example.json` を見てください。
 
 - `projects`: 作成するプロジェクト。`matchTags`（大文字小文字は区別しない）か `matchMemo`（メモに対する正規表現）に合うアイテムを割り当てます。既にあるプロジェクトは上書きしません。
 - `roleRules`: 上から順に試し、最初に合ったルールのロールにします。条件は `kinds`・`tags`・`memo` のどれか一つに合えば成立です。どれにも合わなければ `defaultRole` になります。
@@ -85,18 +85,18 @@ npm run seed -- data/seed/initial-export.json
 - ファイルの書式が正しくないと、起動時にエラーになります（設定の誤りに気づかないまま既定値で動くことを防ぐため）。
 - 置き場所は `VAULT_PRESETS_PATH` で変えられます。
 
-開発モード（ホットリロード）で動かす場合:
+開発モード（ホットリロード）で動かすときは、次を実行します。
 ```bash
 npm run dev      # API & MCPサーバー (.env の PORT。未設定なら 127.0.0.1:3847)
 npm run dev:web  # Vite開発サーバー (127.0.0.1:5173 -> .env の PORT へプロキシ。VAULT_API_TARGET で上書き可)
 ```
 
-変更の検証:
+変更を検証するときは、次を実行します。
 ```bash
 npm run verify             # 型チェック（テスト・Web・vite.config 含む）→ ビルド → テスト
 npm run test:update-golden # golden ファイルを再生成（意図した変更のときだけ。git diff で確認）
 ```
-`src/**/__golden__/` には、プロジェクトブリーフ（`buildProjectContext`）の Markdown と選定結果、検索の順位・スコア・スニペット、MCP の公開仕様（ツール・リソース・プロンプト）の現在の出力が入っています。時刻は固定して生成しています。日本語の分かち書きや bm25 は Node の実行環境に依存するので、ブリーフと検索の golden は `src/testing/golden.ts` の `GOLDEN_NODE_MAJOR`（今は Node 26）でだけ比べ、ほかのメジャーバージョンでは飛ばします。Node のメジャーを上げたら、再生成して差分を確認し、`GOLDEN_NODE_MAJOR` と CI の対象バージョンを更新してください。
+`src/**/__golden__/` にはプロジェクトブリーフ（`buildProjectContext`）の Markdown と選定結果、検索の順位・スコア・スニペット、MCP の公開仕様（ツール・リソース・プロンプト）の現在の出力が入っています。時刻は固定して生成しています。日本語の分かち書きや bm25 は Node の実行環境に依存するので、ブリーフと検索の golden は `src/testing/golden.ts` の `GOLDEN_NODE_MAJOR`（今は Node 26）でだけ比べ、ほかのメジャーバージョンでは飛ばします。Node のメジャーバージョンを上げたら、golden を再生成して差分を確認し、`GOLDEN_NODE_MAJOR` と CI の対象バージョンを更新してください。
 
 GitHub Actions（`.github/workflows/ci.yml`）は、main への push と pull request のたびに Node 22.16.0・24・26 で `npm run verify` を実行し、Docker イメージをビルドして起動できるかも確かめます。
 
@@ -104,11 +104,11 @@ GitHub Actions（`.github/workflows/ci.yml`）は、main への push と pull re
 
 ## AIエージェントとのMCP連携
 
-### 1. ローカル MCP（stdio）— 同じPCのClaude Code / Antigravity / Cursor用
+### 1. 同じPCのClaude Code / Antigravity / Cursorから使うローカル MCP（stdio）
 
 > **重要**: stdio MCP には **`npm run mcp` を使わず**、以下のように `node` を直接起動してください（`npm run` は標準出力にバナーを出力し、MCP JSON-RPCストリームを破損させます）。
 
-ビルド済み（推奨）:
+ビルド済みのファイルを起動する場合（推奨）は、次のように書きます。
 ```json
 {
   "mcpServers": {
@@ -120,7 +120,7 @@ GitHub Actions（`.github/workflows/ci.yml`）は、main への push と pull re
 }
 ```
 
-TypeScript のまま直接起動する場合:
+TypeScript のまま直接起動する場合は、次のように書きます。
 ```json
 {
   "mcpServers": {
@@ -131,10 +131,10 @@ TypeScript のまま直接起動する場合:
   }
 }
 ```
-※ `/path/to/clipkura-mcp` は、このリポジトリを置いた場所の絶対パスに置き換えてください。
-※ `VAULT_DB_PATH` や `.env` は起動時のカレントディレクトリに依存せず、パッケージルート基準で自動解決されます。
+※ `/path/to/clipkura-mcp` はこのリポジトリを置いた場所の絶対パスに置き換えてください。
+※ `VAULT_DB_PATH` や `.env` は起動時のカレントディレクトリに依存せず、パッケージルートを基準に自動で解決されます。
 
-### 2. Tailscale / 自宅サーバー経由 リモート MCP（Streamable HTTP）
+### 2. Tailscale や自宅サーバーを経由するリモート MCP（Streamable HTTP）
 
 `tailscale serve --bg 3847` を有効化すると、Tailnet 内の HTTPS URL から `/mcp`（ステートレス POST JSON-RPC）へ安全に接続できます。
 
@@ -152,7 +152,9 @@ TypeScript のまま直接起動する場合:
 }
 ```
 
-### 提供している主な MCP ツール（全ツールに MCP Tool Annotations 付き）
+### 主な MCP ツール
+
+すべてのツールに MCP Tool Annotations を付けています。
 
 | ツール名 | 用途 |
 |---|---|
@@ -161,16 +163,16 @@ TypeScript のまま直接起動する場合:
 | `vault_update_item` / `vault_delete_item` | 既存アイテムの更新・削除 |
 | `vault_search` | 日本語対応FTS5 trigram全文検索（マッチ箇所中心スニペット、`updatedSince` 対応） |
 | `vault_get_item` | IDまたはURLから全文・所属プロジェクト・紐づくアイテム一覧を取得 |
-| `vault_link_items` / `vault_unlink_items` | アイテム間の型付きリンク作成・解除（解除時は自動リンク再復活を永続抑止） |
+| `vault_link_items` / `vault_unlink_items` | アイテム間の型付きリンク作成・解除（解除したリンクが自動リンクで復活しないよう永続的に抑止） |
 | `vault_list_projects` / `vault_upsert_project` | プロジェクト一覧・作成・ゴール/制約設定 |
 | `vault_assign_to_project` / `vault_remove_from_project` | プロジェクトへのアイテム紐付け・解除 |
-| `vault_record_decision` | **ADR（決定事項）記録**: 根拠アイテムや置き換え対象（`supersedesIds`）を紐付けてプロジェクト最上位に固定 |
-| `vault_get_project_context` | **成果物精度向上の核**: 決定事項ピン留め・日本語 `focus` ランキング・文字数バジェット・インジェクション防御フェンス・未割当候補付きMarkdownブリーフを生成 |
+| `vault_record_decision` | ADR（決定事項）の記録。根拠アイテムや置き換え対象（`supersedesIds`）を紐付けてプロジェクトの最上位に固定 |
+| `vault_get_project_context` | 成果物の精度を高める中心のツール。決定事項のピン留め・日本語 `focus` のランキング・文字数バジェット・インジェクション防御フェンス・未割当候補付きの Markdown ブリーフを生成 |
 | `vault_list_tags` | 保管庫統計・タグ一覧 |
 
 ---
 
-## 自宅サーバーへの移植 & Tailscale HTTPS 運用
+## 自宅サーバーへの移植と Tailscale での HTTPS 運用
 
 ```bash
 # 1. 環境変数ファイルを作成し、VAULT_API_TOKEN を設定（必須または明示オプトイン）
@@ -189,7 +191,7 @@ docker compose up -d --build
 tailscale serve --bg 3847
 ```
 
-主な環境変数:
+主な環境変数は次のとおりです。
 
 | 変数名 | デフォルト | 説明 |
 |---|---|---|
@@ -202,14 +204,14 @@ tailscale serve --bg 3847
 
 ---
 
-## バックアップ & スナップショット
+## バックアップとスナップショット
 
-- **REST API**:
-  - `GET /api/export`（または `?format=v2`）: プロジェクト・リンク・抑止ルール込みの **v2 完全JSONバックアップ**
+- REST API
+  - `GET /api/export`（または `?format=v2`）: プロジェクト・リンク・抑止ルール込みの v2 完全JSONバックアップ
   - `GET /api/export?format=legacy`: レガシー互換（v1）JSONエクスポート
   - `POST /api/import`: v1 / v2 両対応の原子的リストア（最大15MB）
   - `POST /api/backup/snapshot`: `data/backups/vault-<timestamp>.db` へオンラインSQLiteスナップショット作成
-- **引っ越し**: `data/vault.db`（と必要なら `data/media/`）をコピーするだけで別マシンへ移行できます。
+- 別のマシンへ引っ越すときは、`data/vault.db`（と必要なら `data/media/`）をコピーするだけで移行できます。
 
 ---
 
@@ -241,11 +243,11 @@ npm run cli -- export --legacy > backup-v1.json
 
 ## X の投稿の取得について
 
-X の投稿は、ログインや公式 API を使わず、公開されているページと埋め込み用のデータから取得します。X の仕様が変わると取得できなくなることがあります。取得した投稿や記事の著作権はそれぞれの投稿者にあります。個人の調べもの・メモのための道具として、X をはじめ取得先の利用規約に従い、自己責任で使ってください。取得したデータを再配布しないでください。
+X の投稿はログインや公式 API を使わず、公開されているページと埋め込み用のデータから取得します。X の仕様が変わると取得できなくなることがあります。取得した投稿や記事の著作権はそれぞれの投稿者にあります。個人の調べもの・メモのための道具として、X をはじめ取得先の利用規約に従い、自己責任で使ってください。取得したデータを再配布しないでください。
 
 ## セキュリティ
 
-脆弱性を見つけたら、公開の Issue ではなく、GitHub の非公開の報告から知らせてください。手順と、どこまでを守る設計かは [SECURITY.md](SECURITY.md) に書いてあります。
+脆弱性を見つけたら、公開の Issue ではなく GitHub の非公開の報告から知らせてください。手順と、どこまでを守る設計かは [SECURITY.md](SECURITY.md) に書いてあります。
 
 ## ライセンス
 
@@ -253,4 +255,4 @@ X の投稿は、ログインや公式 API を使わず、公開されている�
 
 ## クレジット
 
-- Xスレッド取得ロジックの原典: [nyanshiba/muse-tan](https://github.com/nyanshiba/muse-tan) (`x_thread.py`, MIT License — 原典 `x-thread` by nyanshiba、移植・拡張 by Museたん、記事フォールバック by swizardlv)。ライセンス全文は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にあります。
+- Xスレッド取得ロジックの原典: [nyanshiba/muse-tan](https://github.com/nyanshiba/muse-tan)（`x_thread.py`、MIT License。原典は nyanshiba の `x-thread`、移植・拡張は Museたん、記事フォールバックは swizardlv）。ライセンス全文は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にあります。
