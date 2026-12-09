@@ -8,13 +8,13 @@
 
 > *kura*（蔵）は日本語で「蔵・倉庫」のこと。気になった投稿や記事をクリップして、蔵にしまっておく道具です。 / *kura* means a storehouse in Japanese.
 
-ツイート・技術記事・GitHubリポジトリ・Hugging Faceモデル・アイデアをローカルのSQLiteに蓄積し、AIエージェント（Claude Code / Antigravity / Cursor / Codex 等）とMCPで連携して、プロジェクトの成果物の精度を高めるための個人用のナレッジ保管庫です。
+集めた資料を根拠に、プロジェクトの文脈と決定事項をAIエージェントに渡すためのツールです。ツイート・技術記事・GitHubリポジトリ・Hugging Faceモデル・アイデアをローカルのSQLiteに蓄積し、MCPでClaude Code / Antigravity / Cursor / Codex などのAIエージェントに、プロジェクト単位のブリーフとして渡します。
 
 ![ClipKura の保管庫の画面（架空のサンプルデータ）](docs/images/vault.webp)
 
 ## About (English)
 
-ClipKura is a local-first knowledge vault for the posts, articles, GitHub repositories, Hugging Face models and ideas you want to keep. It stores them in a local SQLite database and hands them to AI agents such as Claude Code, Cursor or Codex over MCP: as searchable items, and as compact briefs for a project.
+ClipKura hands the context and decisions of a project to AI agents, backed by the material you collected. It keeps the posts, articles, GitHub repositories, Hugging Face models and ideas you want to keep in a local SQLite database, and gives them to agents such as Claude Code, Cursor or Codex over MCP: as searchable items, and as compact briefs for a project.
 
 - **Runs on your machine.** Node.js **22.16 or later on the 22 line, or 24 or later** (built-in `node:sqlite` with FTS5, no native build) or Docker. Full-text search uses FTS5 trigram, so it works for Japanese.
 - **Safe by default.** It listens on `127.0.0.1`; any other address needs an API token. It works well behind `tailscale serve`.
@@ -25,6 +25,28 @@ ClipKura is a local-first knowledge vault for the posts, articles, GitHub reposi
 - **Backups.** Full JSON backups and online SQLite snapshots.
 
 The web UI and most of this README are in Japanese. To try it: `npm install`, `npm run seed` (optional fictional sample data, removed automatically once you add an item of your own), `npm run build`, `npm start`, then open http://127.0.0.1:3847. MCP setup is under [AIエージェントとのMCP連携](#aiエージェントとのmcp連携). To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## ほかのツールとの違い
+
+資料を貯める道具、AIに記憶を持たせる道具、決定を記録する道具は、それぞれ別の用途に向いています。
+
+| 用途 | 向いているツール |
+| --- | --- |
+| ブックマークや「後で読む」を網羅的に管理したい（ブラウザ拡張・スマホアプリ・ページ保存） | [Karakeep](https://github.com/karakeep-app/karakeep)、[Linkwarden](https://github.com/linkwarden/linkwarden) |
+| AIとの会話から好みや事実を自動で覚えさせたい | [mem0](https://github.com/mem0ai/mem0)、[basic-memory](https://github.com/basicmachines-co/basic-memory) |
+| ADR（設計判断の記録）だけをリポジトリで管理したい | [AdrMcp](https://github.com/Atypical-Consulting/AdrMcp) |
+| 集めた資料と決定事項を結びつけ、プロジェクト単位のブリーフとしてAIに渡したい | ClipKura |
+
+ClipKura はブックマーク管理の道具でも、エージェントの記憶でもありません。この2つの間にあり、集めた資料と決定事項を結びつけて、プロジェクトの文脈としてAIに渡すための道具です。ブラウザ拡張、PDF の取り込み、ベクトル検索は、意図して範囲外にしているため持ちません。
+
+## 使い方の流れ（例）
+
+1. 気になった記事を `vault_fetch_url` で取得し、`vault_save_item` で保存します。
+2. `vault_upsert_project` でプロジェクトを作り、`vault_assign_to_project` でアイテムを役割（reference / architecture など）付きで割り当てます。
+3. 方針を決めたら、`vault_record_decision` で根拠のアイテムと一緒に決定事項として記録します。
+4. 新しいセッションでエージェントに `vault_get_project_context` を呼ばせると、決定事項が先頭に固定されたブリーフが渡ります。
+
+MCP に対応していないエージェントには、CLI の `export-brief` で CLAUDE.md / AGENTS.md に書き出せます。
 
 ## 主な特徴
 
