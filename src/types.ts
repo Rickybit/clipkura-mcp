@@ -147,6 +147,35 @@ export interface EnrichmentQueueStats {
   pendingSuggestions: number;
 }
 
+export type ShareLinkStatus = 'active' | 'expired' | 'revoked';
+
+/** A share published as a link (an encrypted page on GitHub Pages). */
+export interface ShareLink {
+  id: string;
+  title: string;
+  sourceType: 'project' | 'tags';
+  /** Project name or the tags, as chosen when sharing. */
+  sourceLabel: string;
+  itemCount: number;
+  /** Full link including the key; null once the page is gone. */
+  link: string | null;
+  status: ShareLinkStatus;
+  createdAt: string;
+  expiresAt: string;
+  removedAt: string | null;
+  /** Last failure removing it from GitHub (retried); null when fine. */
+  lastError: string | null;
+}
+
+export interface ShareLinksState {
+  enabled: boolean;
+  disabledReason: string | null;
+  /** owner/repository when configured. */
+  repo: string | null;
+  pagesUrl: string | null;
+  shares: ShareLink[];
+}
+
 export interface Project {
   id: number;
   slug: string;

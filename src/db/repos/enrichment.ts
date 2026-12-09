@@ -225,6 +225,22 @@ export class EnrichmentRepository extends BaseRepository {
     return 'pending';
   }
 
+  /** The AI summaries the given items have, by item id (used when sharing). */
+  getSummaries(itemIds: readonly number[]): Map<number, string> {
+    const out = new Map<number, string>();
+    for (let i = 0; i < itemIds.length; i += 500) {
+      const chunk = itemIds.slice(i, i + 500);
+      const rows = this.db
+        .prepare(
+          `SELECT item_id, summary FROM item_enrichments
+           WHERE summary IS NOT NULL AND item_id IN (${chunk.map(() => '?').join(',')})`
+        )
+        .all(...chunk) as Array<{ item_id: number; summary: string }>;
+      for (const r of rows) out.set(Number(r.item_id), r.summary);
+    }
+    return out;
+  }
+
   getEnrichment(itemId: number, enabled: boolean): ItemEnrichment {
     const row = this.db
       .prepare(

@@ -7,6 +7,8 @@ import { createChatClient } from '../enrichment/client.js';
 import { EnrichmentWorker } from '../enrichment/worker.js';
 import { MediaWorker } from '../media/worker.js';
 import { loadPresets } from '../presets/load.js';
+import { createGitHubPublisher } from '../share/github.js';
+import { ShareCleaner } from '../share/links.js';
 import { createApp, isLoopbackHost } from './app.js';
 
 export function assertSafeBindConfig(config: AppConfig): void {
@@ -81,6 +83,10 @@ function main() {
         allowFxTwitterFallback: config.allowFxTwitterFallback,
       })
     : null;
+  // Deletes share pages from GitHub once their end date passes.
+  const shareCleaner = config.share.enabled
+    ? new ShareCleaner(repo, createGitHubPublisher(config.share), config.share.cleanupIntervalMs)
+    : null;
 
   const server = serve(
     {
@@ -128,16 +134,26 @@ function main() {
         }`
       );
       console.log(`  Images: ${config.fetchImages ? `Enabled (saved under ${config.mediaDir})` : 'Disabled (FETCH_IMAGES=false)'}`);
+      console.log(
+        `  Share links: ${
+          config.share.enabled
+            ? `Enabled (${config.share.owner}/${config.share.repo} -> ${config.share.pagesUrl})`
+            : config.share.disabledReason
+              ? `Disabled (${config.share.disabledReason})`
+              : 'Disabled'
+        }`
+      );
       console.log('===============================================');
       console.log('');
       worker?.start();
       mediaWorker?.start();
+      shareCleaner?.start();
     }
   );
 
   const shutdown = () => {
     server.close();
-    void Promise.all([worker?.stop(), mediaWorker?.stop()]).finally(() => {
+    void Promise.all([worker?.stop(), mediaWorker?.stop(), shareCleaner?.stop()]).finally(() => {
       try {
         db.close();
       } catch {

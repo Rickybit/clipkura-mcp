@@ -175,6 +175,66 @@ export function getEnrichmentConfig(env: NodeJS.ProcessEnv = process.env): Enric
   };
 }
 
+export interface ShareConfig {
+  enabled: boolean;
+  /** Why sharing is off although SHARE_ENABLED=true; null otherwise. */
+  disabledReason: string | null;
+  owner: string;
+  repo: string;
+  branch: string;
+  token: string;
+  /** Where the repository is served, ending in "/". */
+  pagesUrl: string;
+  /** Folder in the repository that holds the pages. */
+  dir: string;
+  /** GitHub REST API root; only tests point it elsewhere. */
+  apiBaseUrl: string;
+  cleanupIntervalMs: number;
+}
+
+const GITHUB_REPO_RE = /^([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\/([A-Za-z0-9._-]{1,100})$/;
+
+export function getShareConfig(env: NodeJS.ProcessEnv = process.env): ShareConfig {
+  const requested = parseBoolEnv(env.SHARE_ENABLED, false);
+  const repoRaw = env.SHARE_GITHUB_REPO?.trim() || '';
+  const token = env.SHARE_GITHUB_TOKEN?.trim() || '';
+  const branch = env.SHARE_GITHUB_BRANCH?.trim() || 'main';
+  const pagesRaw = env.SHARE_PAGES_URL?.trim() || '';
+
+  const match = GITHUB_REPO_RE.exec(repoRaw);
+  const owner = match?.[1] ?? '';
+  const repo = match?.[2] ?? '';
+  // A repository named <owner>.github.io is served at the root of that host.
+  const defaultPages = !match
+    ? ''
+    : repo.toLowerCase() === `${owner.toLowerCase()}.github.io`
+      ? `https://${owner.toLowerCase()}.github.io/`
+      : `https://${owner.toLowerCase()}.github.io/${repo}/`;
+  const pagesUrl = (pagesRaw || defaultPages).replace(/\/*$/, '/');
+
+  let disabledReason: string | null = null;
+  if (requested) {
+    const missing = [!repoRaw && 'SHARE_GITHUB_REPO', !token && 'SHARE_GITHUB_TOKEN'].filter(Boolean);
+    if (missing.length > 0) disabledReason = `missing ${missing.join(', ')}`;
+    else if (!match) disabledReason = 'SHARE_GITHUB_REPO must look like owner/repository';
+    else if (!/^[A-Za-z0-9._/-]{1,100}$/.test(branch)) disabledReason = 'SHARE_GITHUB_BRANCH is not a valid branch name';
+    else if (!/^https:\/\/[^/\s]+\//.test(pagesUrl)) disabledReason = 'SHARE_PAGES_URL must be an https URL';
+  }
+
+  return {
+    enabled: requested && disabledReason === null,
+    disabledReason,
+    owner,
+    repo,
+    branch,
+    token,
+    pagesUrl: match || pagesRaw ? pagesUrl : '',
+    dir: 's',
+    apiBaseUrl: 'https://api.github.com',
+    cleanupIntervalMs: 10 * 60 * 1000,
+  };
+}
+
 export interface AppConfig {
   packageRoot: string;
   host: string;
@@ -190,6 +250,7 @@ export interface AppConfig {
   /** Download the images of saved posts and pages (FETCH_IMAGES, default on). */
   fetchImages: boolean;
   enrichment: EnrichmentConfig;
+  share: ShareConfig;
 }
 
 export function getConfig(): AppConfig {
@@ -217,5 +278,6 @@ export function getConfig(): AppConfig {
     presetsPath,
     fetchImages,
     enrichment: getEnrichmentConfig(),
+    share: getShareConfig(),
   };
 }

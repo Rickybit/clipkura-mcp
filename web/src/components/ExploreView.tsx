@@ -8,9 +8,11 @@ import {
   List,
   Loader2,
   MessageSquareText,
+  Share2,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
+import { useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { ItemKind, ItemStatus, Project, TagCount, VaultStats } from '../../../src/types';
 import type { DisplayMode } from '../hooks/useDisplayMode';
@@ -18,6 +20,7 @@ import type { ItemSearch } from '../hooks/useItemSearch';
 import { ITEM_STATUS_ORDER, KIND_LABELS, KIND_ORDER, SORT_OPTIONS, type ListSort } from '../labels';
 import { ItemCard } from './ItemCard';
 import { ItemListRow } from './ItemListRow';
+import { ShareDialog } from './ShareDialog';
 import { TagChips } from './TagChips';
 
 const KIND_ICONS: Record<ItemKind, LucideIcon> = {
@@ -53,6 +56,7 @@ export function ExploreView({
   onOpenItem,
 }: ExploreViewProps) {
   const { items, total, loading, loadingMore, selectedTags, selectedProject, kind } = search;
+  const [sharingTags, setSharingTags] = useState(false);
 
   return (
     <>
@@ -222,7 +226,24 @@ export function ExploreView({
               #{t} <X size={11} />
             </button>
           ))}
+          {selectedTags.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setSharingTags(true)}
+              title="このタグのアイテムを読むだけのページにまとめる"
+            >
+              <Share2 size={13} /> このタグで共有
+            </button>
+          )}
         </div>
+      )}
+      {sharingTags && selectedTags.length > 0 && (
+        <ShareDialog
+          source={{ type: 'tags', tags: selectedTags }}
+          label={selectedTags.map((t) => `#${t}`).join(' ')}
+          onClose={() => setSharingTags(false)}
+        />
       )}
 
       {loading ? (

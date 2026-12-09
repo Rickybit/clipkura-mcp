@@ -5,6 +5,8 @@ import type {
   ItemImage,
   ItemMediaQueueStats,
   ItemMediaStatus,
+  ShareLink,
+  ShareLinksState,
   ItemKind,
   ItemLinkView,
   ItemStatus,
@@ -86,6 +88,16 @@ export function mediaSrc(path: string): Promise<string> {
     mediaBlobCache.set(key, pending);
   }
   return pending;
+}
+
+export type ShareSourceInput = { type: 'project'; slug: string } | { type: 'tags'; tags: string[] };
+
+export interface ShareOptionsInput {
+  includeIdeaBody?: boolean;
+  includeImportedBody?: boolean;
+  includeMemo?: boolean;
+  title?: string;
+  note?: string;
 }
 
 export const api = {
@@ -205,6 +217,20 @@ export const api = {
     }),
   removeItemFromProject: (slug: string, itemId: number) =>
     apiFetch<{ ok: boolean }>(`/api/projects/${slug}/items/${itemId}`, { method: 'DELETE' }),
+
+  renderShare: (source: ShareSourceInput, options: ShareOptionsInput) =>
+    apiFetch<{ filename: string; itemCount: number; html: string }>('/api/share/render', {
+      method: 'POST',
+      body: JSON.stringify({ source, options }),
+    }),
+
+  listShares: (signal?: AbortSignal) => apiFetch<ShareLinksState>('/api/shares', { signal }),
+  createShare: (source: ShareSourceInput, options: ShareOptionsInput, days: number) =>
+    apiFetch<{ share: ShareLink }>('/api/shares', {
+      method: 'POST',
+      body: JSON.stringify({ source, options, days }),
+    }),
+  revokeShare: (id: string) => apiFetch<{ share: ShareLink }>(`/api/shares/${id}`, { method: 'DELETE' }),
 
   getEnrichmentStatus: (signal?: AbortSignal) =>
     apiFetch<EnrichmentQueueStats>('/api/enrichment/status', { signal }),

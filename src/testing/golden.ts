@@ -23,7 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { getEnrichmentConfig, PACKAGE_ROOT, type AppConfig } from '../config.js';
+import { getEnrichmentConfig, getShareConfig, PACKAGE_ROOT, type AppConfig } from '../config.js';
 import { openDatabase } from '../db/schema.js';
 import { VaultRepository } from '../db/vault.js';
 import type { LegacyExportJson } from '../types.js';
@@ -140,6 +140,7 @@ export function createTestConfig(overrides: Partial<AppConfig> = {}): AppConfig 
     presetsPath: EXAMPLE_PRESETS_PATH,
     fetchImages: false,
     enrichment: getEnrichmentConfig({}),
+    share: getShareConfig({}),
     ...overrides,
   };
 }

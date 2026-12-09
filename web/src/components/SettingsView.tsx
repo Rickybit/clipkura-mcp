@@ -4,6 +4,7 @@ import { api, getSavedToken, setSavedToken } from '../api';
 import { copyToClipboard } from '../utils';
 import { EnrichmentSettings } from './EnrichmentSettings';
 import { ImageSettings } from './ImageSettings';
+import { ShareLinksSettings } from './ShareLinksSettings';
 
 interface SettingsViewProps {
   onImported: () => void;
@@ -184,6 +185,8 @@ export function SettingsView({ onImported }: SettingsViewProps) {
       </div>
 
       <EnrichmentSettings copiedId={copiedId} onCopy={(id, text) => void copyText(id, text)} />
+
+      <ShareLinksSettings copiedId={copiedId} onCopy={(id, text) => void copyText(id, text)} />
 
       <ImageSettings />
 

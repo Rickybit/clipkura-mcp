@@ -26,5 +26,9 @@ services:
       ENRICH_API_KEY: "${ENRICH_API_KEY:-}"
       ENRICH_MODEL: "${ENRICH_MODEL:-}"
       ENRICH_API_BASE_URL: "${ENRICH_API_BASE_URL:-}"
+      # Optional share links on GitHub Pages (see docs/features.md); off unless SHARE_ENABLED=true.
+      SHARE_ENABLED: "${SHARE_ENABLED:-false}"
+      SHARE_GITHUB_REPO: "${SHARE_GITHUB_REPO:-}"
+      SHARE_GITHUB_TOKEN: "${SHARE_GITHUB_TOKEN:-}"
     volumes:
       - ./data:/app/data

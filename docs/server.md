@@ -38,6 +38,11 @@ tailscale serve --bg 3847
 | `ENRICH_API_KEY` | (空) | API キー（さくらは [sakura-subagent-mcp](https://github.com/Rickybit/sakura-subagent-mcp) の `SAKURA_AI_TOKEN` と同じトークン） |
 | `ENRICH_MODEL` | (空) | モデルを変えるときだけ（初期値: sakura は `preview/DeepSeek-V4.1-Flash-1017`、openai は `gpt-6-luna`）。`custom` では必須 |
 | `ENRICH_API_BASE_URL` | (空) | `custom` のときの API の URL（例: `http://127.0.0.1:11434/v1`）。https のみ（`127.0.0.1` / `localhost` は http も可） |
+| `SHARE_ENABLED` | `false` | 共有ページを期限付きリンクとして GitHub Pages に置く（[機能の詳細](features.md#期限付きリンクgithub-pages)） |
+| `SHARE_GITHUB_REPO` | (空) | 置き場所の公開リポジトリ（`owner/repository`） |
+| `SHARE_GITHUB_TOKEN` | (空) | そのリポジトリだけに Contents: Read and write を許した fine-grained トークン |
+| `SHARE_GITHUB_BRANCH` | `main` | Pages が配信しているブランチ |
+| `SHARE_PAGES_URL` | (自動) | サイトの URL。`https://<owner>.github.io/<repository>/` 以外（独自ドメインなど）のときだけ |
 | `ENRICH_POLL_INTERVAL_SECONDS` | `10` | 処理待ちのアイテムを確認する間隔 |
 | `ENRICH_MAX_INPUT_CHARS` | `12000` | AI に渡す本文の最大文字数 |
 | `ENRICH_MAX_TOKENS` | `8192` | 1回の応答の最大トークン数（推論モデルは考える分も含む） |

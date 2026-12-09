@@ -28,6 +28,7 @@ import { ProjectBootstrapper } from './repos/bootstrap.js';
 import { DecisionRepository } from './repos/decisions.js';
 import { EnrichmentRepository } from './repos/enrichment.js';
 import { MediaRepository } from './repos/media.js';
+import { ShareRepository } from './repos/shares.js';
 import { ItemRepository } from './repos/items.js';
 import { LinkRepository } from './repos/links.js';
 import { ProjectContextRepository } from './repos/project-context.js';
@@ -59,6 +60,7 @@ export class VaultRepository {
   readonly backup: BackupRepository;
   readonly enrichment: EnrichmentRepository;
   readonly media: MediaRepository;
+  readonly shares: ShareRepository;
   /** The presets this vault runs with (starter projects, role and tag rules). */
   readonly presets: VaultPresets;
   /** Queue saved items for AI enrichment (see requestEnrichment). */
@@ -86,6 +88,7 @@ export class VaultRepository {
     this.backup = new BackupRepository(vdb, this.items, this.links, this.bootstrapper, this.stats);
     this.enrichment = new EnrichmentRepository(vdb, this.items, this.projects);
     this.media = new MediaRepository(vdb);
+    this.shares = new ShareRepository(vdb);
   }
 
   /**

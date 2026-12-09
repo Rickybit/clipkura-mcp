@@ -54,7 +54,7 @@ export function ImageSettings() {
     <div className="info-panel">
       <h3 style={{ margin: 0, fontSize: 16 }}>
         <ImageIcon size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-        5. 画像
+        6. 画像
       </h3>
       <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
         X の投稿の写真と、Web ページの代表画像（og:image）を保存して、一覧のカードと詳細画面に表示します。画像は手元の

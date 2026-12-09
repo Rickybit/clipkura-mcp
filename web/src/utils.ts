@@ -68,6 +68,13 @@ export async function copyToClipboard(text: string): Promise<boolean> {
 /**
  * Unified Japanese display label for item kinds across all views.
  */
+/** Local date and time as YYYY/MM/DD HH:MM. */
+export function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function kindLabel(kind: ItemKind): string {
   return KIND_LABELS[kind];
 }
