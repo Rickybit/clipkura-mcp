@@ -24,10 +24,15 @@ function redact(text: string, secret: string): string {
 }
 
 export function createChatClient(
-  config: Pick<EnrichmentConfig, 'baseUrl' | 'apiKey' | 'model' | 'maxTokens' | 'timeoutMs'>,
+  config: Pick<EnrichmentConfig, 'baseUrl' | 'apiKey' | 'model' | 'maxTokens' | 'timeoutMs'> &
+    Partial<Pick<EnrichmentConfig, 'tokenParam' | 'temperature'>>,
   fetchImpl: typeof fetch = fetch
 ): ChatFn {
   const endpoint = `${config.baseUrl}/chat/completions`;
+  // Providers differ here: OpenAI wants max_completion_tokens, and some models
+  // reject any temperature but their default, so it is only sent when set.
+  const limits: Record<string, number> = { [config.tokenParam ?? 'max_tokens']: config.maxTokens };
+  if (config.temperature !== undefined && config.temperature !== null) limits.temperature = config.temperature;
 
   return async (messages) => {
     let res: Response;
@@ -42,8 +47,7 @@ export function createChatClient(
         body: JSON.stringify({
           model: config.model,
           messages,
-          temperature: 0.2,
-          max_tokens: config.maxTokens,
+          ...limits,
           stream: false,
         }),
         // A redirect could carry the key to another host; the endpoint is fixed, so refuse.

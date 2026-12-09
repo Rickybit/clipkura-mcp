@@ -1006,6 +1006,24 @@ button.mini-tag {
   color: var(--ink-tertiary);
 }
 
+/* AI setup choices (EnrichmentSettings) */
+.enrich-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.enrich-option {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
 /* AI summary and suggestions (EnrichmentPanel) */
 .ai-model {
   margin-left: 8px;

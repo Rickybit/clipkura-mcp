@@ -171,18 +171,19 @@ async function main() {
       case 'enrich': {
         const target = rest[0];
         if (!target || target === 'status' || target === '--status') {
-          const stats = repo.enrichment.getQueueStats(
-            config.enrichment.enabled,
-            config.enrichment.model || null,
-            config.enrichment.disabledReason
-          );
+          const stats = repo.enrichment.getQueueStats({
+            enabled: config.enrichment.enabled,
+            provider: config.enrichment.provider,
+            model: config.enrichment.model || null,
+            disabledReason: config.enrichment.disabledReason,
+          });
           console.log(JSON.stringify(stats, null, 2));
           break;
         }
         if (!config.enrichment.enabled) {
           console.error(
             `AI enrichment is not enabled${config.enrichment.disabledReason ? ` (${config.enrichment.disabledReason})` : ''}. ` +
-              'Set ENRICH_ENABLED=true, ENRICH_API_BASE_URL, ENRICH_API_KEY and ENRICH_MODEL in .env.'
+              'Set ENRICH_ENABLED=true, ENRICH_PROVIDER (sakura or openai) and ENRICH_API_KEY in .env.'
           );
           process.exit(2);
         }

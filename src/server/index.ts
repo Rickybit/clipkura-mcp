@@ -111,7 +111,7 @@ function main() {
       console.log(
         `  AI enrich: ${
           config.enrichment.enabled
-            ? `Enabled (${config.enrichment.model} via ${new URL(config.enrichment.baseUrl).host})`
+            ? `Enabled (${config.enrichment.provider}: ${config.enrichment.model} via ${new URL(config.enrichment.baseUrl).host})`
             : config.enrichment.disabledReason
               ? `Disabled (${config.enrichment.disabledReason})`
               : 'Disabled'

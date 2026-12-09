@@ -21,8 +21,9 @@ services:
       ALLOW_FXTWITTER_FALLBACK: "${ALLOW_FXTWITTER_FALLBACK:-false}"
       # Optional AI enrichment (see docs/features.md); off unless ENRICH_ENABLED=true.
       ENRICH_ENABLED: "${ENRICH_ENABLED:-false}"
-      ENRICH_API_BASE_URL: "${ENRICH_API_BASE_URL:-}"
+      ENRICH_PROVIDER: "${ENRICH_PROVIDER:-}"
       ENRICH_API_KEY: "${ENRICH_API_KEY:-}"
       ENRICH_MODEL: "${ENRICH_MODEL:-}"
+      ENRICH_API_BASE_URL: "${ENRICH_API_BASE_URL:-}"
     volumes:
       - ./data:/app/data

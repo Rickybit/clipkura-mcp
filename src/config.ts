@@ -51,13 +51,51 @@ function parseCsvEnv(raw: string | undefined): string[] {
  * suggestions. Off unless ENRICH_ENABLED=true and the endpoint, key and model
  * are all set, because it sends vault content to a third party.
  */
+export type EnrichmentProvider = 'sakura' | 'openai' | 'custom';
+
+interface ProviderPreset {
+  label: string;
+  baseUrl: string;
+  model: string;
+  tokenParam: 'max_tokens' | 'max_completion_tokens';
+  /** null: leave the provider's default. */
+  temperature: number | null;
+}
+
+/**
+ * The two providers the docs and settings screen offer: only a key is needed.
+ * Anything else OpenAI-compatible goes through `custom` (URL and model required).
+ */
+export const ENRICHMENT_PROVIDERS: Record<Exclude<EnrichmentProvider, 'custom'>, ProviderPreset> = {
+  // Sakura AI Engine, the API behind sakura-subagent-mcp (same token).
+  sakura: {
+    label: 'さくらの AI Engine',
+    baseUrl: 'https://api.ai.sakura.ad.jp/v1',
+    model: 'preview/DeepSeek-V4.1-Flash-1017',
+    tokenParam: 'max_tokens',
+    temperature: 0.2,
+  },
+  // OpenAI documents max_tokens as deprecated and not usable with reasoning models.
+  openai: {
+    label: 'OpenAI',
+    baseUrl: 'https://api.openai.com/v1',
+    model: 'gpt-6-luna',
+    tokenParam: 'max_completion_tokens',
+    temperature: null,
+  },
+};
+
 export interface EnrichmentConfig {
   enabled: boolean;
   /** Why enrichment is off although ENRICH_ENABLED=true (missing settings); null otherwise. */
   disabledReason: string | null;
+  provider: EnrichmentProvider | null;
   baseUrl: string;
   apiKey: string;
   model: string;
+  /** Name of the output-limit field in the request body. */
+  tokenParam: 'max_tokens' | 'max_completion_tokens';
+  temperature: number | null;
   pollIntervalMs: number;
   maxInputChars: number;
   maxTokens: number;
@@ -90,30 +128,46 @@ export function validateEnrichmentBaseUrl(raw: string): string | null {
 
 export function getEnrichmentConfig(env: NodeJS.ProcessEnv = process.env): EnrichmentConfig {
   const requested = parseBoolEnv(env.ENRICH_ENABLED, false);
-  const baseUrl = (env.ENRICH_API_BASE_URL?.trim() || '').replace(/\/+$/, '');
+  const providerRaw = env.ENRICH_PROVIDER?.trim().toLowerCase() || '';
+  const baseUrlRaw = (env.ENRICH_API_BASE_URL?.trim() || '').replace(/\/+$/, '');
   const apiKey = env.ENRICH_API_KEY?.trim() || '';
-  const model = env.ENRICH_MODEL?.trim() || '';
+  const modelRaw = env.ENRICH_MODEL?.trim() || '';
+
+  // No provider but a URL: the generic form written before providers existed.
+  const provider: EnrichmentProvider | null =
+    providerRaw === 'sakura' || providerRaw === 'openai' || providerRaw === 'custom'
+      ? providerRaw
+      : !providerRaw && baseUrlRaw
+        ? 'custom'
+        : null;
+  const preset = provider && provider !== 'custom' ? ENRICHMENT_PROVIDERS[provider] : null;
+  const baseUrl = baseUrlRaw || preset?.baseUrl || '';
+  const model = modelRaw || preset?.model || '';
 
   let disabledReason: string | null = null;
   if (requested) {
-    const missing = [
-      !baseUrl && 'ENRICH_API_BASE_URL',
-      !apiKey && 'ENRICH_API_KEY',
-      !model && 'ENRICH_MODEL',
-    ].filter(Boolean);
-    if (missing.length > 0) {
-      disabledReason = `missing ${missing.join(', ')}`;
+    if (providerRaw && !provider) {
+      disabledReason = 'ENRICH_PROVIDER must be sakura, openai or custom';
     } else {
-      disabledReason = validateEnrichmentBaseUrl(baseUrl);
+      const missing = [
+        !provider && 'ENRICH_PROVIDER',
+        !apiKey && 'ENRICH_API_KEY',
+        provider === 'custom' && !baseUrl && 'ENRICH_API_BASE_URL',
+        provider === 'custom' && !model && 'ENRICH_MODEL',
+      ].filter(Boolean);
+      disabledReason = missing.length > 0 ? `missing ${missing.join(', ')}` : validateEnrichmentBaseUrl(baseUrl);
     }
   }
 
   return {
     enabled: requested && disabledReason === null,
     disabledReason,
+    provider,
     baseUrl,
     apiKey,
     model,
+    tokenParam: preset?.tokenParam ?? 'max_tokens',
+    temperature: preset ? preset.temperature : null,
     pollIntervalMs: parseIntEnv(env.ENRICH_POLL_INTERVAL_SECONDS, 10, 2, 3600) * 1000,
     maxInputChars: parseIntEnv(env.ENRICH_MAX_INPUT_CHARS, 12000, 500, 200000),
     maxTokens: parseIntEnv(env.ENRICH_MAX_TOKENS, 8192, 256, 32000),

@@ -3,10 +3,30 @@ import { Check, Copy, Loader2, Sparkles } from 'lucide-react';
 import type { EnrichmentQueueStats } from '../../../src/types';
 import { api } from '../api';
 
-const ENV_EXAMPLE = `ENRICH_ENABLED=true
-ENRICH_API_BASE_URL=https://api.ai.sakura.ad.jp/v1
-ENRICH_API_KEY=<YOUR_API_KEY>
-ENRICH_MODEL=preview/DeepSeek-V4.1-Flash-1017`;
+const SAKURA_SUBAGENT_URL = 'https://github.com/Rickybit/sakura-subagent-mcp';
+
+const PROVIDER_LABELS: Record<string, string> = {
+  sakura: 'さくらの AI Engine',
+  openai: 'OpenAI',
+  custom: 'OpenAI 互換 API',
+};
+
+const SETUP_OPTIONS = [
+  {
+    id: 'sakura',
+    title: 'さくらの AI Engine',
+    env: `ENRICH_ENABLED=true
+ENRICH_PROVIDER=sakura
+ENRICH_API_KEY=<さくらの AI Engine のトークン>`,
+  },
+  {
+    id: 'openai',
+    title: 'OpenAI',
+    env: `ENRICH_ENABLED=true
+ENRICH_PROVIDER=openai
+ENRICH_API_KEY=<OpenAI の API キー>`,
+  },
+] as const;
 
 interface EnrichmentSettingsProps {
   copiedId: string;
@@ -49,7 +69,7 @@ export function EnrichmentSettings({ copiedId, onCopy }: EnrichmentSettingsProps
       {stats?.enabled && (
         <>
           <div className="alert alert-ok">
-            有効です（モデル: <code>{stats.model}</code>）
+            有効です（{PROVIDER_LABELS[stats.provider ?? ''] ?? stats.provider} · <code>{stats.model}</code>）
           </div>
           <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
             処理待ち {stats.pending + stats.running} 件 · 完了 {stats.done} 件 · 失敗 {stats.failed} 件 · 承認待ちの提案{' '}
@@ -70,23 +90,43 @@ export function EnrichmentSettings({ copiedId, onCopy }: EnrichmentSettingsProps
             </div>
           ) : (
             <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
-              今は無効です（初期設定）。使うには、サーバーの <code>.env</code> に次の4行を書いて、サーバーを再起動します。
+              今は無効です（初期設定）。使うには、次のどちらかの3行をサーバーの <code>.env</code> に書いて、サーバーを再起動します。
             </div>
           )}
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <button type="button" className="btn btn-sm" onClick={() => onCopy('enrich', ENV_EXAMPLE)}>
-              {copiedId === 'enrich' ? <Check size={13} /> : <Copy size={13} />} コピー
-            </button>
+          <div className="enrich-options">
+            {SETUP_OPTIONS.map((opt) => (
+              <div key={opt.id} className="enrich-option">
+                <div className="row" style={{ justifyContent: 'space-between' }}>
+                  <strong style={{ fontSize: 14 }}>{opt.title}</strong>
+                  <button type="button" className="btn btn-sm" onClick={() => onCopy(`enrich-${opt.id}`, opt.env)}>
+                    {copiedId === `enrich-${opt.id}` ? <Check size={13} /> : <Copy size={13} />} コピー
+                  </button>
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)', lineHeight: 1.6 }}>
+                  {opt.id === 'sakura' ? (
+                    <>
+                      <a href={SAKURA_SUBAGENT_URL} target="_blank" rel="noopener noreferrer">
+                        sakura-subagent-mcp
+                      </a>{' '}
+                      を使っているなら、同じトークン（<code>SAKURA_AI_TOKEN</code>）をそのまま使えます。
+                    </>
+                  ) : (
+                    <>
+                      モデルは <code>gpt-6-luna</code> です。API キーは ChatGPT の有料プランとは別で、使った分だけ支払います。
+                    </>
+                  )}
+                </div>
+                <div className="brief-box">{opt.env}</div>
+              </div>
+            ))}
           </div>
-          <div className="brief-box">{ENV_EXAMPLE}</div>
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--ink-subtle)', lineHeight: 1.7 }}>
             <li>
-              OpenAI 互換の API ならどれでも使えます。例はさくらの AI Engine です。OpenAI なら{' '}
-              <code>https://api.openai.com/v1</code>、手元の Ollama なら <code>http://127.0.0.1:11434/v1</code> を指定し、
-              モデル名もそれに合わせます。
+              モデルを変えるときは <code>ENRICH_MODEL</code> を足します。ほかの OpenAI 互換 API（手元の Ollama など）も使えます（
+              <code>docs/features.md</code> を参照）。
             </li>
             <li>
-              有効にすると、アイテムの内容（タイトル・本文・メモ・URL）と、プロジェクトの名前・目的が、指定した API に送られます。
+              有効にすると、アイテムの内容（タイトル・本文・メモ・URL）と、プロジェクトの名前・目的が、選んだサービスに送られます。
             </li>
           </ul>
         </>

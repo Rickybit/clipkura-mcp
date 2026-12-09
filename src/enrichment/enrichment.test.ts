@@ -369,11 +369,11 @@ test('the worker start/stop loop drains the queue', async () => {
     log: () => {},
   });
   w.start();
-  for (let i = 0; i < 50 && repo.enrichment.getQueueStats(true, MODEL).done < 3; i += 1) {
+  for (let i = 0; i < 50 && repo.enrichment.getQueueStats({ enabled: true, model: MODEL }).done < 3; i += 1) {
     await new Promise((r) => setTimeout(r, 10));
   }
   await w.stop();
-  assert.equal(repo.enrichment.getQueueStats(true, MODEL).done, 3);
+  assert.equal(repo.enrichment.getQueueStats({ enabled: true, model: MODEL }).done, 3);
 });
 
 // --- Client ------------------------------------------------------------------
@@ -428,6 +428,34 @@ test('the chat client posts an OpenAI-compatible request and returns the content
   assert.deepEqual(received.body?.messages, [{ role: 'user', content: 'hi' }]);
 });
 
+test('each provider gets the output limit and temperature fields it accepts', async () => {
+  const bodies: Array<Record<string, unknown>> = [];
+  await withServer(
+    async (req, res) => {
+      bodies.push(JSON.parse(await readBody(req)));
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }));
+    },
+    async (baseUrl) => {
+      for (const provider of ['sakura', 'openai'] as const) {
+        const config = getEnrichmentConfig({ ENRICH_ENABLED: 'true', ENRICH_PROVIDER: provider, ENRICH_API_KEY: 'k' });
+        // Same settings, but sent to the local mock instead of the real API.
+        await createChatClient({ ...config, baseUrl })([{ role: 'user', content: 'hi' }]);
+      }
+    }
+  );
+  const [sakura, openai] = bodies;
+  assert.equal(sakura.model, 'preview/DeepSeek-V4.1-Flash-1017');
+  assert.equal(sakura.max_tokens, 8192);
+  assert.equal(sakura.temperature, 0.2);
+  assert.equal('max_completion_tokens' in sakura, false);
+
+  assert.equal(openai.model, 'gpt-6-luna');
+  assert.equal(openai.max_completion_tokens, 8192);
+  assert.equal('max_tokens' in openai, false, 'OpenAI documents max_tokens as deprecated');
+  assert.equal('temperature' in openai, false, 'left to the provider default');
+});
+
 test('the chat client reports HTTP errors without the key, and refuses redirects', async () => {
   await withServer(
     (req, res) => {
@@ -467,6 +495,46 @@ test('the chat client explains an answer cut off by the token limit', async () =
 
 // --- Config ------------------------------------------------------------------
 
+test('sakura and openai need only a key; the model can be overridden', () => {
+  const sakura = getEnrichmentConfig({ ENRICH_ENABLED: 'true', ENRICH_PROVIDER: 'sakura', ENRICH_API_KEY: 'k' });
+  assert.equal(sakura.enabled, true);
+  assert.equal(sakura.provider, 'sakura');
+  assert.equal(sakura.baseUrl, 'https://api.ai.sakura.ad.jp/v1');
+  assert.equal(sakura.model, 'preview/DeepSeek-V4.1-Flash-1017');
+
+  const openai = getEnrichmentConfig({
+    ENRICH_ENABLED: 'true',
+    ENRICH_PROVIDER: ' OpenAI ',
+    ENRICH_API_KEY: 'k',
+    ENRICH_MODEL: 'gpt-6.1-terra',
+  });
+  assert.equal(openai.enabled, true);
+  assert.equal(openai.provider, 'openai');
+  assert.equal(openai.baseUrl, 'https://api.openai.com/v1');
+  assert.equal(openai.model, 'gpt-6.1-terra');
+  assert.equal(openai.tokenParam, 'max_completion_tokens');
+  assert.equal(openai.temperature, null);
+
+  assert.equal(
+    getEnrichmentConfig({ ENRICH_ENABLED: 'true', ENRICH_PROVIDER: 'sakura' }).disabledReason,
+    'missing ENRICH_API_KEY'
+  );
+  assert.equal(
+    getEnrichmentConfig({ ENRICH_ENABLED: 'true', ENRICH_API_KEY: 'k' }).disabledReason,
+    'missing ENRICH_PROVIDER'
+  );
+  assert.equal(
+    getEnrichmentConfig({ ENRICH_ENABLED: 'true', ENRICH_PROVIDER: 'gemini', ENRICH_API_KEY: 'k' }).disabledReason,
+    'ENRICH_PROVIDER must be sakura, openai or custom'
+  );
+  assert.equal(
+    getEnrichmentConfig({ ENRICH_ENABLED: 'true', ENRICH_PROVIDER: 'custom', ENRICH_API_KEY: 'k' }).disabledReason,
+    'missing ENRICH_API_BASE_URL, ENRICH_MODEL'
+  );
+  // Without ENRICH_ENABLED nothing is sent, whatever else is set.
+  assert.equal(getEnrichmentConfig({ ENRICH_PROVIDER: 'openai', ENRICH_API_KEY: 'k' }).enabled, false);
+});
+
 test('enrichment is off unless explicitly enabled with a safe, complete configuration', () => {
   const full = {
     ENRICH_ENABLED: 'true',
@@ -480,7 +548,10 @@ test('enrichment is off unless explicitly enabled with a safe, complete configur
 
   const on = getEnrichmentConfig(full);
   assert.equal(on.enabled, true);
+  assert.equal(on.provider, 'custom', 'a URL without a provider is the generic form');
   assert.equal(on.baseUrl, 'https://api.example.com/v1');
+  assert.equal(on.tokenParam, 'max_tokens');
+  assert.equal(on.temperature, null);
 
   const missing = getEnrichmentConfig({ ...full, ENRICH_API_KEY: '', ENRICH_MODEL: ' ' });
   assert.equal(missing.enabled, false);
@@ -522,7 +593,7 @@ test('REST: read enrichment, re-run only when enabled, and decide suggestions', 
     })
   );
   const status = (await (await onApp.request('/api/enrichment/status')).json()) as Record<string, unknown>;
-  assert.deepEqual(status, { enabled: true, disabledReason: null, model: MODEL, pending: 0, running: 0, done: 1, failed: 0, pendingSuggestions: 2 });
+  assert.deepEqual(status, { enabled: true, disabledReason: null, provider: 'custom', model: MODEL, pending: 0, running: 0, done: 1, failed: 0, pendingSuggestions: 2 });
 
   const [projectSuggestion, tagSuggestion] = off.suggestions;
   const accepted = await onApp.request(`/api/items/${item.id}/suggestions/${projectSuggestion.id}/accept`, { method: 'POST' });
