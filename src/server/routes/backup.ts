@@ -2,20 +2,26 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Hono } from 'hono';
-import type { FullBackupV2Json, LegacyExportJson } from '../../types.js';
+import { findInvalidImportItem, normalizeImportPayload } from '../../services/import-payload.js';
 import { MAX_IMPORT_BODY_BYTES, parseJsonWithLimit } from '../http.js';
 import type { RouteContext } from './context.js';
 
 export function registerBackupRoutes(app: Hono, { repo, config }: RouteContext): void {
   // --- Backup, Snapshot, Import & Export -------------------------------------
   app.post('/api/import', async (c) => {
-    const raw = (await parseJsonWithLimit(c, MAX_IMPORT_BODY_BYTES)) as Record<string, unknown>;
-    if (!raw || typeof raw !== 'object') {
+    const body = await parseJsonWithLimit(c, MAX_IMPORT_BODY_BYTES);
+    if (!body || typeof body !== 'object') {
       return c.json({ error: 'Invalid backup payload' }, 400);
     }
-    const payload = (raw.data ?? raw) as LegacyExportJson | FullBackupV2Json;
-    if (!payload || typeof payload !== 'object' || !Array.isArray(payload.items)) {
-      return c.json({ error: 'Invalid export JSON: missing items array' }, 400);
+    // Options only exist on the { data, autoLink, ... } envelope the web UI sends.
+    const raw = (Array.isArray(body) ? {} : body) as Record<string, unknown>;
+    const payload = normalizeImportPayload(Array.isArray(body) ? body : (raw.data ?? raw));
+    if (!payload) {
+      return c.json({ error: 'Invalid export JSON: expected an items array (or a bare array of items)' }, 400);
+    }
+    const invalid = findInvalidImportItem(payload.items);
+    if (invalid) {
+      return c.json({ error: `Invalid export JSON: item ${invalid.index + 1} ${invalid.reason}` }, 400);
     }
     const result = repo.importBackup(payload, {
       autoLink: typeof raw.autoLink === 'boolean' ? raw.autoLink : undefined,

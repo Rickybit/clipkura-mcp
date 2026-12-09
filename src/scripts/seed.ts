@@ -4,7 +4,7 @@ import { PACKAGE_ROOT, getConfig } from '../config.js';
 import { openDatabase } from '../db/schema.js';
 import { VaultRepository } from '../db/vault.js';
 import { loadPresets } from '../presets/load.js';
-import type { FullBackupV2Json, LegacyExportJson } from '../types.js';
+import { findInvalidImportItem, normalizeImportPayload } from '../services/import-payload.js';
 
 const config = getConfig();
 const seedPath = process.argv[2]
@@ -16,7 +16,16 @@ if (!fs.existsSync(seedPath)) {
   process.exit(1);
 }
 
-const raw = JSON.parse(fs.readFileSync(seedPath, 'utf8')) as LegacyExportJson | FullBackupV2Json;
+const raw = normalizeImportPayload(JSON.parse(fs.readFileSync(seedPath, 'utf8')));
+if (!raw) {
+  console.error(`Not an export file (expected an items array, or a bare array of items): ${seedPath}`);
+  process.exit(1);
+}
+const invalid = findInvalidImportItem(raw.items);
+if (invalid) {
+  console.error(`Item ${invalid.index + 1} ${invalid.reason}: ${seedPath}`);
+  process.exit(1);
+}
 const db = openDatabase(config.dbPath);
 const repo = new VaultRepository(db, { presets: loadPresets(config.presetsPath) });
 

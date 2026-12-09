@@ -27,7 +27,7 @@ npm start
 
 ## 自分のデータの取り込み
 
-自分のエクスポートやバックアップ（`npm run cli -- export` の出力、旧形式も可）から取り込むときは、ファイルを指定します。`data/seed/initial-export.json` は git に含めない設定にしてあるので、個人のデータはここに置けます。
+自分のエクスポートやバックアップ（`npm run cli -- export` の出力、旧形式も可）から取り込むときは、ファイルを指定します。`{ "items": [...] }` で包まずにアイテムを配列だけで並べた JSON（`kind`・`title`・`body` などを持つもの）も取り込めます。Web 画面の「MCP・設定」の JSON インポートも同じです。`data/seed/initial-export.json` は git に含めない設定にしてあるので、個人のデータはここに置けます。
 ```bash
 npm run seed -- data/seed/initial-export.json
 ```

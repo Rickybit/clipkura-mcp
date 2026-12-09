@@ -747,3 +747,62 @@ test('Web capture keeps rawMetadata: /api/fetch returns it, POST /api/items stor
     cleanup();
   }
 });
+
+test('import accepts a bare array of items, with or without the web UI envelope', async () => {
+  const ctx = createTestContext({}, false);
+  try {
+    const items = [
+      {
+        id: 137,
+        kind: 'tweet',
+        title: 'A post kept as a bare array',
+        body: 'body text',
+        url: 'https://x.com/someone/status/1000000000000000001',
+        author: '@someone',
+        memo: null,
+        sourceDate: '2026-12-07',
+        createdAt: '2026-12-07T09:06:43.184Z',
+        tags: ['a', 'b'],
+      },
+      { id: 152, kind: 'article', title: 'A page', body: 'page body', url: 'https://example.com/page', tags: [] },
+    ];
+
+    // The web UI wraps the parsed file in { data, ... }.
+    const wrapped = await ctx.app.request('/api/import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ data: items, autoLink: true, bootstrapProjects: false }),
+    });
+    assert.equal(wrapped.status, 200);
+    const wrappedJson = (await wrapped.json()) as any;
+    assert.equal(wrappedJson.imported, 2);
+    assert.equal(wrappedJson.stats.totalItems, 2);
+    // An empty vault keeps the file's ids.
+    const kept = await ctx.app.request('/api/items/137');
+    assert.equal(kept.status, 200);
+    assert.deepEqual(((await kept.json()) as any).tags.sort(), ['a', 'b']);
+
+    // A bare array posted directly (curl) also works; the same items are skipped as duplicates.
+    const bare = await ctx.app.request('/api/import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(items),
+    });
+    assert.equal(bare.status, 200);
+    const bareJson = (await bare.json()) as any;
+    assert.equal(bareJson.imported, 0);
+    assert.equal(bareJson.skipped, 2);
+
+    // A broken item is named instead of failing halfway through.
+    const broken = await ctx.app.request('/api/import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ data: [items[0], { kind: 'photo', title: 'x', body: '' }] }),
+    });
+    assert.equal(broken.status, 400);
+    assert.match(((await broken.json()) as any).error, /item 2 has no valid kind/);
+    assert.equal(ctx.repo.getStats().totalItems, 2);
+  } finally {
+    ctx.cleanup();
+  }
+});
