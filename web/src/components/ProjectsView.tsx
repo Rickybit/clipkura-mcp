@@ -6,6 +6,7 @@ import {
   Copy,
   Pin,
   Plus,
+  Share2,
   Sparkles,
   Target,
   Trash2,
@@ -14,6 +15,7 @@ import type { Project, ProjectContextPack, ProjectDetail, ProjectItemRole } from
 import { api } from '../api';
 import { ROLE_SECTION_LABELS, ROLE_SECTION_ORDER } from '../labels';
 import { copyToClipboard, kindLabel, onActivateKeyDown } from '../utils';
+import { ShareDialog } from './ShareDialog';
 
 interface ProjectsViewProps {
   projects: Project[];
@@ -27,6 +29,7 @@ export function ProjectsView({
   onSelectItem,
 }: ProjectsViewProps) {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
   const [detail, setDetail] = useState<ProjectDetail | null>(null);
   const [brief, setBrief] = useState<ProjectContextPack | null>(null);
   const [focusQuery, setFocusQuery] = useState('');
@@ -223,6 +226,13 @@ export function ProjectsView({
 
         {error && <div className="alert alert-err">{error}</div>}
 
+        {sharing && (
+          <ShareDialog
+            source={{ type: 'project', slug: detail.slug }}
+            label={detail.name}
+            onClose={() => setSharing(false)}
+          />
+        )}
         <div className="info-panel">
           <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
             <div>
@@ -232,6 +242,15 @@ export function ProjectsView({
               </div>
             </div>
             <div className="row" style={{ gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={busy || detail.items.length === 0}
+                onClick={() => setSharing(true)}
+                title="このプロジェクトを読むだけのページにまとめる"
+              >
+                <Share2 size={13} /> 共有
+              </button>
               <button
                 type="button"
                 className="btn btn-sm"

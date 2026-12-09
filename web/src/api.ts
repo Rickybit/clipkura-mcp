@@ -55,6 +55,16 @@ async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+export type ShareSourceInput = { type: 'project'; slug: string } | { type: 'tags'; tags: string[] };
+
+export interface ShareOptionsInput {
+  includeIdeaBody?: boolean;
+  includeImportedBody?: boolean;
+  includeMemo?: boolean;
+  title?: string;
+  note?: string;
+}
+
 export const api = {
   getStats: () => apiFetch<VaultStats>('/api/stats'),
   getTags: () => apiFetch<{ tags: TagCount[] }>('/api/tags'),
@@ -172,6 +182,12 @@ export const api = {
     }),
   removeItemFromProject: (slug: string, itemId: number) =>
     apiFetch<{ ok: boolean }>(`/api/projects/${slug}/items/${itemId}`, { method: 'DELETE' }),
+
+  renderShare: (source: ShareSourceInput, options: ShareOptionsInput) =>
+    apiFetch<{ filename: string; itemCount: number; html: string }>('/api/share/render', {
+      method: 'POST',
+      body: JSON.stringify({ source, options }),
+    }),
 
   getEnrichmentStatus: (signal?: AbortSignal) =>
     apiFetch<EnrichmentQueueStats>('/api/enrichment/status', { signal }),

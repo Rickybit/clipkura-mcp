@@ -1006,6 +1006,38 @@ button.mini-tag {
   color: var(--ink-tertiary);
 }
 
+/* Share page builder (ShareDialog) */
+.share-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.share-options label {
+  cursor: pointer;
+  align-items: flex-start;
+}
+
+.share-options input {
+  margin-top: 3px;
+}
+
+.share-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.share-preview iframe {
+  width: 100%;
+  height: 60vh;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+
 /* AI setup choices (EnrichmentSettings) */
 .enrich-options {
   display: grid;

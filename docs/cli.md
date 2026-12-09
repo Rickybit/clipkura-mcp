@@ -14,6 +14,12 @@ npm run cli -- brief keyboard キーマップ レイヤー
 # Codex / 非MCPエージェント向けに AGENTS.md / CLAUDE.md へ直接書き出し
 npm run cli -- export-brief keyboard "キーマップとレイヤーの実装" --out ./AGENTS.md
 
+# 共有ページ（読むだけの HTML ファイル）を作る
+npm run cli -- share project keyboard                     # プロジェクトから
+npm run cli -- share tag QMK キーマップ --out ./share.html  # タグから（複数なら全部付いたもの）
+#   --imported-body 取り込んだ記事・ポストの本文も載せる / --memo 自分のメモも載せる
+#   --no-idea-body アイデアの本文を外す / --title / --note ページの最初に載せるひとこと
+
 # AI 要約と提案（.env で ENRICH_* を設定したとき）
 npm run cli -- enrich            # 待ち・完了・失敗の件数
 npm run cli -- enrich 42         # #42 をいま処理する

@@ -8,7 +8,36 @@ import { createChatClient } from '../enrichment/client.js';
 import { EnrichmentWorker } from '../enrichment/worker.js';
 import { loadPresets } from '../presets/load.js';
 import { buildBrief } from '../services/brief.js';
+import { buildShareBundle, type ShareOptions } from '../share/bundle.js';
+import { renderShareHtml, shareFilename } from '../share/render.js';
 import { fetchForCapture } from '../services/capture.js';
+
+const SHARE_USAGE =
+  'Usage: cli share project <slug> | cli share tag <tag> [tag...]\n' +
+  '       [--imported-body] [--memo] [--no-idea-body] [--title <text>] [--note <text>] [--out <path>]';
+
+/** `share project <slug>` / `share tag <tag...>` with the page options as flags. */
+function parseShareArgs(args: string[]): {
+  type?: string;
+  targets: string[];
+  options: ShareOptions;
+  outPath?: string;
+} {
+  const options: ShareOptions = {};
+  let outPath: string | undefined;
+  const positional: string[] = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--imported-body') options.includeImportedBody = true;
+    else if (arg === '--memo') options.includeMemo = true;
+    else if (arg === '--no-idea-body') options.includeIdeaBody = false;
+    else if (arg === '--title') options.title = args[++i];
+    else if (arg === '--note') options.note = args[++i];
+    else if (arg === '--out' || arg === '-o') outPath = args[++i];
+    else positional.push(arg);
+  }
+  return { type: positional[0], targets: positional.slice(1), options, outPath };
+}
 
 function parseExportBriefArgs(args: string[]): {
   slug?: string;
@@ -168,6 +197,26 @@ async function main() {
         break;
       }
 
+      case 'share': {
+        const { type, targets, options, outPath } = parseShareArgs(rest);
+        if ((type !== 'project' && type !== 'tag') || targets.length === 0) {
+          console.error(SHARE_USAGE);
+          process.exit(2);
+        }
+        const source =
+          type === 'project' ? { type: 'project' as const, slug: targets[0] } : { type: 'tags' as const, tags: targets };
+        const result = buildShareBundle(repo, source, options);
+        if (result.status !== 'ok') {
+          console.error(result.message);
+          process.exit(1);
+        }
+        const resolved = path.resolve(outPath ?? shareFilename(result.bundle));
+        fs.mkdirSync(path.dirname(resolved), { recursive: true });
+        fs.writeFileSync(resolved, renderShareHtml(result.bundle), 'utf8');
+        console.log(`Wrote a share page with ${result.bundle.itemCount} item(s) -> ${resolved}`);
+        break;
+      }
+
       case 'enrich': {
         const target = rest[0];
         if (!target || target === 'status' || target === '--status') {
@@ -230,7 +279,8 @@ Usage:
   npm run cli -- snapshot [destPath]
   npm run cli -- stats
   npm run cli -- export [--legacy]
-  npm run cli -- enrich [status | <item-id> | all]`);
+  npm run cli -- enrich [status | <item-id> | all]
+  npm run cli -- share project <slug> | share tag <tag> [tag...] [--imported-body] [--memo] [--out <path>]`);
       }
     }
   } finally {
