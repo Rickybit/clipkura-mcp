@@ -120,10 +120,10 @@ spacing:
 
 - **Dark-first craft**: Depth is expressed through a four-step charcoal surface ladder (`canvas` → `surface-1` → `surface-2` → `surface-3`) and crisp `1px` hairline borders rather than heavy drop shadows or noisy gradients.
 - **Subtle pixel-rendered edge**: Elevated cards and drawers on dark surfaces carry a faint `inset 0 1px 0 rgba(255, 255, 255, 0.04)` top edge highlight.
-- **Restrained chromatic accent**: Lavender-blue (`#5e6ad2`) is reserved for the brand mark, active navigation, focus rings (`2px` at 45% opacity), and primary CTAs — never used decoratively across large backgrounds.
+- **Restrained chromatic accent**: Lavender-blue (`#5e6ad2`) is reserved for active navigation, focus rings (`2px` at 45% opacity), and primary CTAs — never used decoratively across large backgrounds.
 - **High information density without clutter**: Knowledge items (tweets, articles, ideas) support both a comfortable **Card Grid** and a **Linear-style Compact List** so 100+ saved items can be scanned and filtered rapidly.
 - **Seamless Dark / Light / System parity**: Every color token maps cleanly across `[data-theme="dark"]` (default) and `[data-theme="light"]`, with pre-paint initialization to eliminate flash of wrong theme.
-- **App icon (brand mark)**: A white Japanese storehouse (*kura*) on a lavender-blue gradient tile (`#6e7ae6` → `#4b56c0`): ridge with upturned ends, curved eaves, plaster wall, a *namako-kabe* lattice band, and a paperclip crest in a deep indigo (`#3c46a6`) circle. The source is `web/public/favicon.svg` (64-unit grid, `rx 14`); the PNGs next to it are rendered from it (`apple-touch-icon.png` and `icon-maskable-512.png` are full-bleed with the mark scaled to 88% and 72%).
+- **App icon (brand mark)**: A white Japanese storehouse (*kura*) on a near-black tile with a faint top-lit gradient (`#1c1d21` → `#08090a`) and a `9%` white hairline so it stays visible on the dark canvas: ridge with upturned ends, curved eaves, plaster wall, a *namako-kabe* band drawn as white lattice joints over the dark tile, and a white paperclip crest in a black (`#0b0c0e`) circle. The source is `web/public/favicon.svg` (64-unit grid, `rx 14`); the PNGs next to it are rendered from it (`apple-touch-icon.png` and `icon-maskable-512.png` are full-bleed, without the hairline, with the mark scaled to 88% and 72%).
 
 ## 2. Surface & Elevation Rules
 
