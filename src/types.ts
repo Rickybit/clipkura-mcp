@@ -113,6 +113,8 @@ export interface ItemEnrichment {
 
 export interface EnrichmentQueueStats {
   enabled: boolean;
+  /** Why it is off although ENRICH_ENABLED asks for it (a missing or unsafe setting); null otherwise. */
+  disabledReason: string | null;
   model: string | null;
   pending: number;
   running: number;

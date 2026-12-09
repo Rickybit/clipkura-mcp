@@ -313,7 +313,7 @@ export class EnrichmentRepository extends BaseRepository {
     });
   }
 
-  getQueueStats(enabled: boolean, model: string | null): EnrichmentQueueStats {
+  getQueueStats(enabled: boolean, model: string | null, disabledReason: string | null = null): EnrichmentQueueStats {
     const counts = this.db
       .prepare(`SELECT status, COUNT(*) AS cnt FROM item_enrichments GROUP BY status`)
       .all() as Array<{ status: EnrichmentStatus; cnt: number }>;
@@ -323,6 +323,7 @@ export class EnrichmentRepository extends BaseRepository {
       .get() as { cnt: number };
     return {
       enabled,
+      disabledReason: enabled ? null : disabledReason,
       model: enabled ? model : null,
       pending: byStatus.get('pending') ?? 0,
       running: byStatus.get('running') ?? 0,

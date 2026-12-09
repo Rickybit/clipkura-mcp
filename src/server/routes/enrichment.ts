@@ -7,7 +7,9 @@ export function registerEnrichmentRoutes(app: Hono, { repo, config }: RouteConte
   const enabled = config.enrichment.enabled;
 
   app.get('/api/enrichment/status', (c) => {
-    return c.json(repo.enrichment.getQueueStats(enabled, config.enrichment.model || null));
+    return c.json(
+      repo.enrichment.getQueueStats(enabled, config.enrichment.model || null, config.enrichment.disabledReason)
+    );
   });
 
   app.get('/api/items/:id/enrichment', (c) => {

@@ -522,7 +522,7 @@ test('REST: read enrichment, re-run only when enabled, and decide suggestions', 
     })
   );
   const status = (await (await onApp.request('/api/enrichment/status')).json()) as Record<string, unknown>;
-  assert.deepEqual(status, { enabled: true, model: MODEL, pending: 0, running: 0, done: 1, failed: 0, pendingSuggestions: 2 });
+  assert.deepEqual(status, { enabled: true, disabledReason: null, model: MODEL, pending: 0, running: 0, done: 1, failed: 0, pendingSuggestions: 2 });
 
   const [projectSuggestion, tagSuggestion] = off.suggestions;
   const accepted = await onApp.request(`/api/items/${item.id}/suggestions/${projectSuggestion.id}/accept`, { method: 'POST' });

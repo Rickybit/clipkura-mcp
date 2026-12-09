@@ -171,7 +171,12 @@ async function main() {
       case 'enrich': {
         const target = rest[0];
         if (!target || target === 'status' || target === '--status') {
-          console.log(JSON.stringify(repo.enrichment.getQueueStats(config.enrichment.enabled, config.enrichment.model || null), null, 2));
+          const stats = repo.enrichment.getQueueStats(
+            config.enrichment.enabled,
+            config.enrichment.model || null,
+            config.enrichment.disabledReason
+          );
+          console.log(JSON.stringify(stats, null, 2));
           break;
         }
         if (!config.enrichment.enabled) {

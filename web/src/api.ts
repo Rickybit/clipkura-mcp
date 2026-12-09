@@ -1,5 +1,6 @@
 import type {
   CaptureFetchResult,
+  EnrichmentQueueStats,
   ItemEnrichment,
   ItemKind,
   ItemLinkView,
@@ -172,6 +173,8 @@ export const api = {
   removeItemFromProject: (slug: string, itemId: number) =>
     apiFetch<{ ok: boolean }>(`/api/projects/${slug}/items/${itemId}`, { method: 'DELETE' }),
 
+  getEnrichmentStatus: (signal?: AbortSignal) =>
+    apiFetch<EnrichmentQueueStats>('/api/enrichment/status', { signal }),
   getEnrichment: (itemId: number, signal?: AbortSignal) =>
     apiFetch<ItemEnrichment>(`/api/items/${itemId}/enrichment`, { signal }),
   requestEnrichment: (itemId: number) =>
