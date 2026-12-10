@@ -32,6 +32,7 @@ tailscale serve --bg 3847
 | `ALLOW_UNAUTHENTICATED_LAN` | `false` | 非ループバック＋未認証起動の明示的オプトイン（Docker の `127.0.0.1:3847` + `tailscale serve` 運用時のみ検討） |
 | `ALLOW_FXTWITTER_FALLBACK` | `false` | X公式エンドポイント失敗時の `api.fxtwitter.com` フォールバック許可 |
 | `FETCH_IMAGES` | `true` | 保存した投稿の写真とページの代表画像を `MEDIA_DIR` に保存して表示する（[機能の詳細](features.md#画像の保存と表示)） |
+| `BRIEF_DECISION_STALE_DAYS` | `90` | ブリーフで、この日数以上更新していない決定事項と、決定後に根拠が更新された決定事項に注意を付ける。0 で日数の注意だけを無効にする |
 | `MEDIA_DIR` | `./data/media` | 画像の保存先 |
 | `ENRICH_ENABLED` | `false` | AI による要約と提案（[機能の詳細](features.md#ai-による要約と提案任意初期設定はオフ)）。有効にするとアイテムの内容が接続先に送られます |
 | `ENRICH_PROVIDER` | (空) | `sakura`（さくらの AI Engine）または `openai`。この2つは接続先とモデルが自動で決まります。ほかの OpenAI 互換 API は `custom` |

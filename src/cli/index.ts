@@ -155,7 +155,7 @@ async function main() {
           }
           break;
         }
-        const pack = buildBrief(repo, slug, { focus })?.pack;
+        const pack = buildBrief(repo, slug, { focus, decisionStaleDays: config.briefDecisionStaleDays })?.pack;
         if (!pack) {
           console.error(`Project "${slug}" not found.`);
           process.exit(1);
@@ -170,7 +170,7 @@ async function main() {
           console.error('Usage: cli export-brief <slug> [focus...] [--out <path>]');
           process.exit(2);
         }
-        const pack = buildBrief(repo, slug, { focus })?.pack;
+        const pack = buildBrief(repo, slug, { focus, decisionStaleDays: config.briefDecisionStaleDays })?.pack;
         if (!pack) {
           console.error(`Project "${slug}" not found.`);
           process.exit(1);

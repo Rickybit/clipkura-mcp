@@ -2,6 +2,7 @@
  * Markdown rendering of a project context brief, plus the size estimates the
  * selection step uses to stay within maxTotalChars. Pure: no DB access.
  */
+import { formatDecisionStaleNotes } from './staleness.js';
 import type { Project, ProjectContextPack, ProjectItemRole } from '../types.js';
 import { sanitizeSingleLine, wrapUntrustedItemBody } from './fence.js';
 
@@ -136,6 +137,7 @@ export function renderBriefMarkdown(input: BriefRenderInput): string {
       if (item.linkedIds.length > 0) {
         mdLines.push(`- Related Vault IDs: ${item.linkedIds.map((id) => `#${id}`).join(', ')}`);
       }
+      if (item.stale) mdLines.push(...formatDecisionStaleNotes(item.stale));
       if (item.body) {
         mdLines.push('', wrapUntrustedItemBody(item, item.body));
       }

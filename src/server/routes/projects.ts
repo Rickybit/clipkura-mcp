@@ -15,7 +15,7 @@ import {
 } from '../http.js';
 import type { RouteContext } from './context.js';
 
-export function registerProjectsRoutes(app: Hono, { repo }: RouteContext): void {
+export function registerProjectsRoutes(app: Hono, { repo, config }: RouteContext): void {
   // --- Projects --------------------------------------------------------------
   app.get('/api/projects', (c) => {
     return c.json({ projects: repo.listProjects() });
@@ -92,6 +92,7 @@ export function registerProjectsRoutes(app: Hono, { repo }: RouteContext): void 
 
     const format = (c.req.query('format') || 'json').toLowerCase();
     const brief = buildBrief(repo, slug, {
+      decisionStaleDays: config.briefDecisionStaleDays,
       focus,
       roles,
       maxItems,

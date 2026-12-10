@@ -133,6 +133,7 @@ test('REST: saving an item clears the sample, and importing the sample into an o
     allowFxTwitterFallback: false,
     presetsPath: EXAMPLE_PRESETS_PATH,
     fetchImages: false,
+    briefDecisionStaleDays: 90,
     enrichment: getEnrichmentConfig({}),
     share: getShareConfig({}),
   };

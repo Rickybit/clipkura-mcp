@@ -139,6 +139,7 @@ export function createTestConfig(overrides: Partial<AppConfig> = {}): AppConfig 
     allowFxTwitterFallback: false,
     presetsPath: EXAMPLE_PRESETS_PATH,
     fetchImages: false,
+    briefDecisionStaleDays: 90,
     enrichment: getEnrichmentConfig({}),
     share: getShareConfig({}),
     ...overrides,

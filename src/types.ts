@@ -359,6 +359,20 @@ export interface ProjectContextOptions {
   includeArchived?: boolean;
   includeDone?: boolean;
   includeUnassignedCandidates?: boolean;
+  /** Days without a review before a pinned decision is flagged (BRIEF_DECISION_STALE_DAYS; 0 = off). */
+  decisionStaleDays?: number;
+  /** The instant staleness is measured against; defaults to now (tests inject it). */
+  now?: Date;
+}
+
+/** Why a pinned decision is worth a second look, per decision in a brief. */
+export interface DecisionStaleInfo {
+  /** Whole days since the decision was last updated. */
+  ageDays: number;
+  /** ageDays reached the threshold (always false when the check is off). */
+  staleByAge: boolean;
+  /** Evidence items updated after the decision itself, newest first. */
+  updatedEvidence: Array<{ id: number; title: string; updatedAt: string }>;
 }
 
 export interface ProjectContextPack {
@@ -382,6 +396,8 @@ export interface ProjectContextPack {
     body: string;
     linkedIds: number[];
     truncated?: boolean;
+    /** Set on pinned decisions only: age and evidence changes (see brief/staleness.ts). */
+    stale?: DecisionStaleInfo;
   }>;
   omittedItemIds: number[];
   unassignedCandidates: Array<{

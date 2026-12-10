@@ -249,6 +249,8 @@ export interface AppConfig {
   presetsPath: string;
   /** Download the images of saved posts and pages (FETCH_IMAGES, default on). */
   fetchImages: boolean;
+  /** Flag brief decisions not reviewed for this many days (BRIEF_DECISION_STALE_DAYS, default 90, 0 = off). */
+  briefDecisionStaleDays: number;
   enrichment: EnrichmentConfig;
   share: ShareConfig;
 }
@@ -265,6 +267,7 @@ export function getConfig(): AppConfig {
   const allowFxTwitterFallback = parseBoolEnv(process.env.ALLOW_FXTWITTER_FALLBACK, false);
   const presetsPath = path.resolve(PACKAGE_ROOT, process.env.VAULT_PRESETS_PATH?.trim() || './data/presets.json');
   const fetchImages = parseBoolEnv(process.env.FETCH_IMAGES, true);
+  const briefDecisionStaleDays = parseIntEnv(process.env.BRIEF_DECISION_STALE_DAYS, 90, 0, 3650);
   return {
     packageRoot: PACKAGE_ROOT,
     host,
@@ -277,6 +280,7 @@ export function getConfig(): AppConfig {
     allowFxTwitterFallback,
     presetsPath,
     fetchImages,
+    briefDecisionStaleDays,
     enrichment: getEnrichmentConfig(),
     share: getShareConfig(),
   };
