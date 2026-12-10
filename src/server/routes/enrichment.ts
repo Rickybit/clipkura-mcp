@@ -1,4 +1,4 @@
-/** AI enrichment of an item: read the summary and suggestions, re-run, accept or dismiss. */
+/** AI enrichment of an item: read the summary and suggestions, re-run, accept or dismiss, undo an added tag. */
 import type { Context, Hono } from 'hono';
 import { parsePositiveIntParam } from '../http.js';
 import type { RouteContext } from './context.js';
@@ -13,6 +13,7 @@ export function registerEnrichmentRoutes(app: Hono, { repo, config }: RouteConte
         provider: config.enrichment.provider,
         model: config.enrichment.model || null,
         disabledReason: config.enrichment.disabledReason,
+        autoApplyTags: config.enrichment.autoApplyTags,
       })
     );
   });
@@ -48,4 +49,15 @@ export function registerEnrichmentRoutes(app: Hono, { repo, config }: RouteConte
 
   app.post('/api/items/:id/suggestions/:suggestionId/accept', decide('accept'));
   app.post('/api/items/:id/suggestions/:suggestionId/dismiss', decide('dismiss'));
+
+  /** Take back a tag the AI added; it is not added to this item again. */
+  app.post('/api/items/:id/suggestions/:suggestionId/revert', (c) => {
+    const id = parsePositiveIntParam(c.req.param('id'));
+    const suggestionId = parsePositiveIntParam(c.req.param('suggestionId'));
+    if (id === null || suggestionId === null) return c.json({ error: 'Invalid ID' }, 400);
+    const outcome = repo.enrichment.revertTag(id, suggestionId);
+    if (outcome.status === 'not_found') return c.json({ error: 'Applied tag not found' }, 404);
+    if (outcome.status === 'already_decided') return c.json({ error: 'The tag is not applied' }, 409);
+    return c.json({ item: outcome.item, enrichment: repo.enrichment.getEnrichment(id, enabled) });
+  });
 }

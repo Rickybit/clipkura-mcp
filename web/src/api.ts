@@ -243,6 +243,11 @@ export const api = {
       `/api/items/${itemId}/suggestions/${suggestionId}/${decision}`,
       { method: 'POST' }
     ),
+  revertAppliedTag: (itemId: number, suggestionId: number) =>
+    apiFetch<{ item: VaultItemDetail | null; enrichment: ItemEnrichment }>(
+      `/api/items/${itemId}/suggestions/${suggestionId}/revert`,
+      { method: 'POST' }
+    ),
 
   getItemImages: (itemId: number, signal?: AbortSignal) =>
     apiFetch<ItemImagesState>(`/api/items/${itemId}/images`, { signal }),

@@ -96,6 +96,8 @@ export interface EnrichmentConfig {
   /** Name of the output-limit field in the request body. */
   tokenParam: 'max_tokens' | 'max_completion_tokens';
   temperature: number | null;
+  /** Add the tags the model proposes right away instead of waiting for approval (ENRICH_AUTO_APPLY_TAGS, default on). */
+  autoApplyTags: boolean;
   pollIntervalMs: number;
   maxInputChars: number;
   maxTokens: number;
@@ -168,6 +170,7 @@ export function getEnrichmentConfig(env: NodeJS.ProcessEnv = process.env): Enric
     model,
     tokenParam: preset?.tokenParam ?? 'max_tokens',
     temperature: preset ? preset.temperature : null,
+    autoApplyTags: parseBoolEnv(env.ENRICH_AUTO_APPLY_TAGS, true),
     pollIntervalMs: parseIntEnv(env.ENRICH_POLL_INTERVAL_SECONDS, 10, 2, 3600) * 1000,
     maxInputChars: parseIntEnv(env.ENRICH_MAX_INPUT_CHARS, 12000, 500, 200000),
     maxTokens: parseIntEnv(env.ENRICH_MAX_TOKENS, 8192, 256, 32000),

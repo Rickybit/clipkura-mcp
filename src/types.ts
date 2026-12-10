@@ -131,6 +131,15 @@ export interface ItemEnrichment {
   completedAt: string | null;
   /** Pending suggestions only. */
   suggestions: EnrichmentSuggestion[];
+  /** Tags the AI proposed that are on the item now (added automatically or approved), oldest first. */
+  appliedTags: EnrichmentAppliedTag[];
+}
+
+export interface EnrichmentAppliedTag {
+  /** The suggestion row, for undoing it (POST .../suggestions/:id/revert). */
+  suggestionId: number;
+  tag: string;
+  reason: string | null;
 }
 
 export interface EnrichmentQueueStats {
@@ -140,6 +149,8 @@ export interface EnrichmentQueueStats {
   /** sakura / openai / custom while enabled; null when off. */
   provider: string | null;
   model: string | null;
+  /** Proposed tags are added without approval (ENRICH_AUTO_APPLY_TAGS); project suggestions always wait. */
+  autoApplyTags: boolean;
   pending: number;
   running: number;
   done: number;

@@ -303,6 +303,7 @@ async function main() {
             provider: config.enrichment.provider,
             model: config.enrichment.model || null,
             disabledReason: config.enrichment.disabledReason,
+            autoApplyTags: config.enrichment.autoApplyTags,
           });
           console.log(JSON.stringify(stats, null, 2));
           break;
@@ -332,6 +333,7 @@ async function main() {
           model: config.enrichment.model,
           maxInputChars: config.enrichment.maxInputChars,
           pollIntervalMs: config.enrichment.pollIntervalMs,
+          autoApplyTags: config.enrichment.autoApplyTags,
           log: (m) => console.log(m),
         });
         let done = 0;

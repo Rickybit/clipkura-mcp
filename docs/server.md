@@ -39,6 +39,7 @@ tailscale serve --bg 3847
 | `ENRICH_API_KEY` | (空) | API キー（さくらは [sakura-subagent-mcp](https://github.com/Rickybit/sakura-subagent-mcp) の `SAKURA_AI_TOKEN` と同じトークン） |
 | `ENRICH_MODEL` | (空) | モデルを変えるときだけ（初期値: sakura は `preview/DeepSeek-V4.1-Flash-1017`、openai は `gpt-6-luna`）。`custom` では必須 |
 | `ENRICH_API_BASE_URL` | (空) | `custom` のときの API の URL（例: `http://127.0.0.1:11434/v1`）。https のみ（`127.0.0.1` / `localhost` は http も可） |
+| `ENRICH_AUTO_APPLY_TAGS` | `true` | AI が選んだタグを承認なしで付ける。`false` にするとタグもプロジェクトと同じく承認制 |
 | `SHARE_ENABLED` | `false` | 共有ページを期限付きリンクとして GitHub Pages に置く（[機能の詳細](features.md#期限付きリンクgithub-pages)） |
 | `SHARE_GITHUB_REPO` | (空) | 置き場所の公開リポジトリ（`owner/repository`） |
 | `SHARE_GITHUB_TOKEN` | (空) | そのリポジトリだけに Contents: Read and write を許した fine-grained トークン |

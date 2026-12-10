@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, FolderPlus, Loader2, RefreshCw, Sparkles, Tag, X } from 'lucide-react';
-import type { EnrichmentSuggestion, ItemEnrichment, VaultItemDetail } from '../../../src/types';
+import type { EnrichmentAppliedTag, EnrichmentSuggestion, ItemEnrichment, VaultItemDetail } from '../../../src/types';
 import { api } from '../api';
 import { ROLE_LABELS } from '../labels';
 
@@ -10,7 +10,7 @@ interface EnrichmentPanelProps {
   itemId: number;
   /** Changes when the item was saved, so a re-queued summary is picked up. */
   itemUpdatedAt: string;
-  /** Suggestions cannot be applied while the item is being edited (the edit would overwrite them). */
+  /** Suggestions cannot be applied or undone while the item is being edited (the edit would overwrite them). */
   disabled: boolean;
   onItemUpdated: (item: VaultItemDetail) => void;
 }
@@ -24,13 +24,25 @@ export function EnrichmentPanel({ itemId, itemUpdatedAt, disabled, onItemUpdated
   const [busyId, setBusyId] = useState<number | 'rerun' | null>(null);
   const [error, setError] = useState('');
   const seqRef = useRef(0);
+  const lastStatusRef = useRef<{ itemId: number; status: ItemEnrichment['status'] } | null>(null);
+  const onItemUpdatedRef = useRef(onItemUpdated);
+  onItemUpdatedRef.current = onItemUpdated;
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
       const seq = ++seqRef.current;
       try {
         const next = await api.getEnrichment(itemId, signal);
-        if (seq === seqRef.current) setData(next);
+        if (seq !== seqRef.current) return;
+        setData(next);
+        // A run that just finished may have added tags to the item: show them.
+        const prev = lastStatusRef.current;
+        lastStatusRef.current = { itemId, status: next.status };
+        const wasRunning = prev?.itemId === itemId && (prev.status === 'pending' || prev.status === 'running');
+        if (wasRunning && next.status === 'done' && next.appliedTags.length > 0) {
+          const item = await api.getItem(itemId, signal);
+          if (seq === seqRef.current) onItemUpdatedRef.current(item);
+        }
       } catch (err) {
         if (signal?.aborted || seq !== seqRef.current) return;
         setError(err instanceof Error ? err.message : String(err));
@@ -70,12 +82,30 @@ export function EnrichmentPanel({ itemId, itemUpdatedAt, disabled, onItemUpdated
     }
   };
 
+  const revert = async (t: EnrichmentAppliedTag) => {
+    if (busyId !== null) return;
+    setBusyId(t.suggestionId);
+    setError('');
+    try {
+      const res = await api.revertAppliedTag(itemId, t.suggestionId);
+      setData(res.enrichment);
+      if (res.item) onItemUpdated(res.item);
+    } catch (err) {
+      setError(`タグを外せませんでした: ${err instanceof Error ? err.message : String(err)}`);
+      void load();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const rerun = async () => {
     if (busyId !== null) return;
     setBusyId('rerun');
     setError('');
     try {
-      setData(await api.requestEnrichment(itemId));
+      const next = await api.requestEnrichment(itemId);
+      lastStatusRef.current = { itemId, status: next.status };
+      setData(next);
     } catch (err) {
       setError(`再実行に失敗しました: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -132,6 +162,30 @@ export function EnrichmentPanel({ itemId, itemUpdatedAt, disabled, onItemUpdated
       )}
       {inProgress && !data.enabled && (
         <div className="ai-note">このサーバーでは AI 要約が無効のため、処理されません。</div>
+      )}
+
+      {data.appliedTags.length > 0 && (
+        <div className="ai-suggestions">
+          <div className="ai-note">AI が付けたタグ（× で外すと、このアイテムには二度と付けません）</div>
+          <div className="mini-tags">
+            {data.appliedTags.map((t) => (
+              <span key={t.suggestionId} className="mini-tag" title={t.reason ?? undefined}>
+                <Tag size={11} style={{ verticalAlign: '-1px', marginRight: 3 }} />
+                {t.tag}
+                <button
+                  type="button"
+                  className="ai-tag-remove"
+                  disabled={disabled || busyId !== null}
+                  onClick={() => void revert(t)}
+                  title={disabled ? '編集中は外せません' : 'このタグを外す'}
+                  aria-label={`タグ ${t.tag} を外す`}
+                >
+                  {busyId === t.suggestionId ? <Loader2 size={11} className="spin" /> : <X size={11} />}
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
       )}
 
       {data.suggestions.length > 0 && (

@@ -76,6 +76,18 @@ export function EnrichmentSettings({ copiedId, onCopy }: EnrichmentSettingsProps
             {stats.pendingSuggestions} 件
           </div>
           <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+            {stats.autoApplyTags ? (
+              <>
+                タグは承認なしで付けます。付いたタグは詳細画面の × で外せて、外したタグは同じアイテムに二度と付きません。承認制に戻すには{' '}
+                <code>ENRICH_AUTO_APPLY_TAGS=false</code> を書いて再起動します。
+              </>
+            ) : (
+              <>
+                タグも承認制です（<code>ENRICH_AUTO_APPLY_TAGS=false</code>）。承認なしで付けるには、この行を消して再起動します。
+              </>
+            )}
+          </div>
+          <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
             有効にする前からあるアイテムは、サーバーで <code>npm run cli -- enrich all</code> を実行するとまとめて処理できます。
           </div>
         </>
