@@ -223,19 +223,15 @@ function RecommendationCard({ rec: r, projects, onOpenItem, onState, onSaved }: 
           @{r.author}
           <span className="rec-dim"> ・ {ago(r.postedAt)}</span>
         </span>
-        <span className="row" style={{ gap: 6, flexShrink: 0 }}>
-          {r.slot === 'explore' && (
-            <span className="rec-badge rec-badge-explore" title="保管庫の中心から少し外れた、関心を広げるための1件">
-              <Compass size={11} /> 意外枠
-            </span>
-          )}
+        {r.slot === 'explore' && (
           <span
-            className="rec-badge"
-            title={r.sourceKind === 'account' ? '保管庫に投稿が多いアカウントから' : `検索語「${r.sourceValue}」から`}
+            className="rec-badge rec-badge-explore"
+            style={{ flexShrink: 0 }}
+            title="保管庫の中心から少し外れた、関心を広げるための1件"
           >
-            {source}
+            <Compass size={11} /> 意外枠
           </span>
-        </span>
+        )}
       </div>
 
       <p
@@ -260,6 +256,13 @@ function RecommendationCard({ rec: r, projects, onOpenItem, onState, onSaved }: 
             <ImageIcon size={11} /> {r.mediaCount}
           </span>
         )}
+        {/* Here rather than next to the author, which narrow cards would cut short. */}
+        <span
+          className="rec-badge rec-badge-source"
+          title={r.sourceKind === 'account' ? '保管庫に投稿が多いアカウントから' : `検索語「${r.sourceValue}」から`}
+        >
+          {source}
+        </span>
       </div>
 
       {r.reason && <div className="rec-reason">{r.reason}</div>}

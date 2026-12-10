@@ -1428,6 +1428,12 @@ button.mini-tag {
   gap: 3px;
 }
 
+.rec-stats .rec-badge-source {
+  display: block;
+  min-width: 0;
+  margin-left: auto;
+}
+
 .rec-reason {
   padding: 5px 8px;
   border-radius: var(--radius-sm);
