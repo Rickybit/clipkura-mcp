@@ -20,6 +20,7 @@ import type { ItemSearch } from '../hooks/useItemSearch';
 import { ITEM_STATUS_ORDER, KIND_LABELS, KIND_ORDER, SORT_OPTIONS, type ListSort } from '../labels';
 import { ItemCard } from './ItemCard';
 import { ItemListRow } from './ItemListRow';
+import { RecommendationsStrip } from './RecommendationsStrip';
 import { ShareDialog } from './ShareDialog';
 import { TagChips } from './TagChips';
 
@@ -40,6 +41,8 @@ interface ExploreViewProps {
   onToggleMobileTags: () => void;
   onToggleTag: (tag: string) => void;
   onOpenItem: (id: number) => void;
+  /** A recommended post was saved into the vault. */
+  onRecommendationSaved: () => void;
 }
 
 /** The vault tab: filters, active filter chips, and the item results as cards or a list. */
@@ -54,8 +57,11 @@ export function ExploreView({
   onToggleMobileTags,
   onToggleTag,
   onOpenItem,
+  onRecommendationSaved,
 }: ExploreViewProps) {
   const { items, total, loading, loadingMore, selectedTags, selectedProject, kind } = search;
+  // Recommendations belong to the unfiltered vault view; any search or filter hides them.
+  const unfiltered = !search.query.trim() && !search.hasActiveFilters;
   const [sharingTags, setSharingTags] = useState(false);
 
   return (
@@ -102,6 +108,10 @@ export function ExploreView({
             サンプルデータ（{stats.sampleItems}件）を表示しています。自分のアイテムを追加するか、データを取り込むと、サンプルは自動で削除されます。
           </span>
         </div>
+      )}
+
+      {unfiltered && (
+        <RecommendationsStrip projects={projects} onOpenItem={onOpenItem} onSaved={onRecommendationSaved} />
       )}
 
       <div className="filter-bar">

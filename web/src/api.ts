@@ -18,6 +18,9 @@ import type {
   ProjectProposalsState,
   ProjectStatus,
   ProposalScope,
+  RecommendationsState,
+  RecommendSourceKind,
+  RecommendSourcesState,
   SearchItemsParams,
   SearchItemsResult,
   TagCount,
@@ -229,6 +232,37 @@ export const api = {
     ),
   dismissProjectProposal: (id: number) =>
     apiFetch<{ state: ProjectProposalsState }>(`/api/project-proposals/${id}/dismiss`, { method: 'POST' }),
+
+  getRecommendations: (signal?: AbortSignal) => apiFetch<RecommendationsState>('/api/recommendations', { signal }),
+  runRecommendations: (regenerateKeywords = false) =>
+    apiFetch<RecommendationsState>('/api/recommendations/run', {
+      method: 'POST',
+      body: JSON.stringify({ regenerateKeywords }),
+    }),
+  saveRecommendation: (id: number, projectSlug: string | null) =>
+    apiFetch<{ itemId: number; created: boolean; fetchError: string | null; state: RecommendationsState }>(
+      `/api/recommendations/${id}/save`,
+      { method: 'POST', body: JSON.stringify({ projectSlug }) }
+    ),
+  dismissRecommendation: (id: number) =>
+    apiFetch<{ state: RecommendationsState }>(`/api/recommendations/${id}/dismiss`, { method: 'POST' }),
+  getRecommendSources: (signal?: AbortSignal) =>
+    apiFetch<RecommendSourcesState>('/api/recommendations/sources', { signal }),
+  addRecommendSource: (kind: RecommendSourceKind, value: string) =>
+    apiFetch<RecommendSourcesState>('/api/recommendations/sources', {
+      method: 'POST',
+      body: JSON.stringify({ kind, value }),
+    }),
+  setRecommendSourceEnabled: (kind: RecommendSourceKind, value: string, enabled: boolean) =>
+    apiFetch<RecommendSourcesState>('/api/recommendations/sources', {
+      method: 'PATCH',
+      body: JSON.stringify({ kind, value, enabled }),
+    }),
+  deleteRecommendSource: (kind: RecommendSourceKind, value: string) =>
+    apiFetch<RecommendSourcesState>(
+      `/api/recommendations/sources?kind=${encodeURIComponent(kind)}&value=${encodeURIComponent(value)}`,
+      { method: 'DELETE' }
+    ),
 
   assignItemToProject: (slug: string, itemId: number, role: ProjectItemRole, note?: string) =>
     apiFetch<{ ok: boolean; project: ProjectDetail | null }>(`/api/projects/${slug}/items`, {

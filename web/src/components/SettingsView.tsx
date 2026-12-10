@@ -4,6 +4,7 @@ import { api, getSavedToken, setSavedToken } from '../api';
 import { copyToClipboard } from '../utils';
 import { EnrichmentSettings } from './EnrichmentSettings';
 import { ImageSettings } from './ImageSettings';
+import { RecommendSettings } from './RecommendSettings';
 import { ShareLinksSettings } from './ShareLinksSettings';
 
 interface SettingsViewProps {
@@ -189,6 +190,8 @@ export function SettingsView({ onImported }: SettingsViewProps) {
       <ShareLinksSettings copiedId={copiedId} onCopy={(id, text) => void copyText(id, text)} />
 
       <ImageSettings />
+
+      <RecommendSettings copiedId={copiedId} onCopy={(id, text) => void copyText(id, text)} />
 
       <div className="info-panel">
         <h3 style={{ margin: 0, fontSize: 16 }}>

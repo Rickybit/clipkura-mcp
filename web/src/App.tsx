@@ -111,6 +111,7 @@ export function App() {
               onToggleMobileTags={() => setMobileTagsOpen((v) => !v)}
               onToggleTag={toggleTag}
               onOpenItem={setActiveItemId}
+              onRecommendationSaved={refreshAll}
             />
           )}
 
