@@ -10,7 +10,7 @@
 
 集めた資料をベースに、プロジェクトの文脈と決定事項をAIエージェントに渡すためのツールです。ツイート・技術記事・GitHubリポジトリ・Hugging Faceモデル・アイデアをローカルのSQLiteに蓄積し、MCPでClaude Code / Antigravity / OpenCode / Codex などのAIエージェントに、プロジェクト単位のブリーフとして渡します。
 
-![ClipKura の保管庫の画面（架空のサンプルデータ）](docs/images/vault.webp)
+![ClipKura の保管庫の画面。上部は X の今日のおすすめ（架空のサンプルデータ）](docs/images/vault.webp)
 
 ## About (English)
 
