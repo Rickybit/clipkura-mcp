@@ -151,6 +151,8 @@ export interface EnrichmentQueueStats {
   model: string | null;
   /** Proposed tags are added without approval (ENRICH_AUTO_APPLY_TAGS); project suggestions always wait. */
   autoApplyTags: boolean;
+  /** With autoApplyTags: tags the user removed so often that they now wait for approval. */
+  tagsNeedingApproval: string[];
   pending: number;
   running: number;
   done: number;

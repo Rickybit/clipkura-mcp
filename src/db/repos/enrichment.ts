@@ -75,6 +75,19 @@ export const MAX_ENRICHMENT_ATTEMPTS = RETRY_DELAYS_MS.length + 1;
 const MAX_ERROR_CHARS = 500;
 
 /**
+ * A tag the user removed on this many items, more often than they kept it,
+ * is no longer added automatically: it becomes a suggestion to approve.
+ */
+export const TAG_APPROVAL_AFTER_DISMISSALS = 2;
+const MAX_AVOIDED_TAGS = 40;
+
+interface TagDecisionCount {
+  tag: string;
+  dismissed: number;
+  accepted: number;
+}
+
+/**
  * Queue and results of the optional AI enrichment.
  *
  * The queue lives in the database so that items saved by any process (the
@@ -165,7 +178,8 @@ export class EnrichmentRepository extends BaseRepository {
   /**
    * Stores a finished run and replaces the item's pending suggestions. With
    * autoApplyTags, new tags go straight onto the item and are recorded as
-   * accepted, so removing one later does not bring it back. Project
+   * accepted, so removing one later does not bring it back; tags the user
+   * keeps removing (tagsNeedingApproval) are proposed instead. Project
    * suggestions always wait for approval. Returns null (and stores nothing)
    * when the item was re-queued or deleted while the model was working, so a
    * stale result never overwrites a newer request.
@@ -195,6 +209,7 @@ export class EnrichmentRepository extends BaseRepository {
         .all(itemId) as Array<{ kind: EnrichmentSuggestionKind; project_id: number | null; tag: string | null }>;
       const decidedProjects = new Set(decided.filter((d) => d.kind === 'project').map((d) => Number(d.project_id)));
       const decidedTags = new Set(decided.filter((d) => d.kind === 'tag').map((d) => (d.tag ?? '').toLowerCase()));
+      const askFirst = options.autoApplyTags ? new Set(this.tagsNeedingApproval().map((t) => t.toLowerCase())) : null;
 
       const insert = this.db.prepare(
         `INSERT INTO enrichment_suggestions (item_id, kind, project_id, tag, role, reason, status, created_at, decided_at)
@@ -208,7 +223,7 @@ export class EnrichmentRepository extends BaseRepository {
       for (const t of result.tags) {
         const key = t.tag.toLowerCase();
         if (currentTags.has(key) || decidedTags.has(key)) continue;
-        if (options.autoApplyTags) {
+        if (askFirst && !askFirst.has(key)) {
           insert.run(itemId, 'tag', null, t.tag, null, t.reason, 'accepted', now, now);
           outcome.appliedTags.push(t.tag);
         } else {
@@ -289,6 +304,41 @@ export class EnrichmentRepository extends BaseRepository {
       suggestions: this.listPendingSuggestions(itemId),
       appliedTags: this.listAppliedTags(itemId),
     };
+  }
+
+  /** How often each AI-proposed tag was kept and removed, across the vault. */
+  private tagDecisionCounts(): TagDecisionCount[] {
+    const rows = this.db
+      .prepare(
+        `SELECT tag,
+                SUM(CASE WHEN status = 'dismissed' THEN 1 ELSE 0 END) AS dismissed,
+                SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END) AS accepted,
+                MAX(id) AS last_id
+         FROM enrichment_suggestions
+         WHERE kind = 'tag' AND status != 'pending' AND tag IS NOT NULL
+         GROUP BY lower(tag)
+         ORDER BY dismissed DESC, last_id DESC`
+      )
+      .all() as Array<{ tag: string; dismissed: number; accepted: number }>;
+    return rows.map((r) => ({ tag: r.tag, dismissed: Number(r.dismissed), accepted: Number(r.accepted) }));
+  }
+
+  /**
+   * Tags the user removed at least as often as they kept them. The prompt
+   * tells the model not to use them unless they are what the item is about.
+   */
+  listAvoidedTags(): string[] {
+    return this.tagDecisionCounts()
+      .filter((c) => c.dismissed >= 1 && c.dismissed >= c.accepted)
+      .slice(0, MAX_AVOIDED_TAGS)
+      .map((c) => c.tag);
+  }
+
+  /** Tags removed so often (see TAG_APPROVAL_AFTER_DISMISSALS) that they wait for approval even with auto-apply on. */
+  tagsNeedingApproval(): string[] {
+    return this.tagDecisionCounts()
+      .filter((c) => c.dismissed >= TAG_APPROVAL_AFTER_DISMISSALS && c.dismissed > c.accepted)
+      .map((c) => c.tag);
   }
 
   /** Accepted tag suggestions whose tag the item still has. */
@@ -425,6 +475,7 @@ export class EnrichmentRepository extends BaseRepository {
       provider: enabled ? (info.provider ?? null) : null,
       model: enabled ? (info.model ?? null) : null,
       autoApplyTags: info.autoApplyTags ?? false,
+      tagsNeedingApproval: info.autoApplyTags ? this.tagsNeedingApproval() : [],
       pending: byStatus.get('pending') ?? 0,
       running: byStatus.get('running') ?? 0,
       done: byStatus.get('done') ?? 0,

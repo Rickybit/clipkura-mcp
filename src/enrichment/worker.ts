@@ -89,6 +89,7 @@ export class EnrichmentWorker {
         item,
         projects,
         tags: this.repo.listTags(),
+        avoidTags: this.repo.enrichment.listAvoidedTags(),
         maxInputChars: this.options.maxInputChars,
       });
       const answer = await this.chat(messages);

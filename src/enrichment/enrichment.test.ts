@@ -380,6 +380,57 @@ test('reverting an added tag removes it and keeps it from coming back', () => {
   assert.deepEqual((repo.getItemById(item.id) as VaultItemDetail).tags, ['QMK']);
 });
 
+test('a tag removed on two items, more often than kept, waits for approval instead', () => {
+  const { repo } = setup(true);
+  const mk = (title: string) => repo.createItem({ kind: 'article', title, body: title });
+  const result = (tags: string[]) => ({ summary: 's', model: MODEL, projects: [], tags: tags.map((tag) => ({ tag, reason: null })) });
+  const auto = { autoApplyTags: true };
+
+  // 日本語: kept once, then removed twice. モデル: removed once, kept twice.
+  for (const title of ['a', 'b', 'c']) {
+    const item = mk(title);
+    const e = enrichWith(repo, item.id, result(['日本語', 'モデル']), auto);
+    assert.deepEqual(e.appliedTags.map((t) => t.tag), ['日本語', 'モデル']);
+    for (const t of e.appliedTags) {
+      const remove = (t.tag === '日本語' && title !== 'a') || (t.tag === 'モデル' && title === 'a');
+      if (remove) assert.equal(repo.enrichment.revertTag(item.id, t.suggestionId).status, 'decided');
+    }
+  }
+  assert.deepEqual(repo.enrichment.listAvoidedTags(), ['日本語']);
+  assert.deepEqual(repo.enrichment.tagsNeedingApproval(), ['日本語']);
+
+  const next = mk('d');
+  const e = enrichWith(repo, next.id, result(['日本語', 'モデル', 'QMK']), auto);
+  assert.deepEqual(e.appliedTags.map((t) => t.tag), ['モデル', 'QMK']);
+  assert.deepEqual(e.suggestions.map((s) => [s.kind, s.tag]), [['tag', '日本語']]);
+  assert.deepEqual(repo.enrichment.getQueueStats({ enabled: true, autoApplyTags: true }).tagsNeedingApproval, ['日本語']);
+  assert.deepEqual(repo.enrichment.getQueueStats({ enabled: true, autoApplyTags: false }).tagsNeedingApproval, []);
+
+  // Approving it counts as keeping it: once kept as often as removed, it is added automatically again.
+  assert.equal(repo.enrichment.decideSuggestion(next.id, e.suggestions[0].id, 'accept').status, 'decided');
+  assert.deepEqual(repo.enrichment.tagsNeedingApproval(), []);
+  assert.deepEqual(repo.enrichment.listAvoidedTags(), ['日本語']);
+});
+
+test('the prompt asks for at most 3 central tags and lists the tags to avoid', () => {
+  const { repo } = setup(false);
+  const item = repo.createItem({ kind: 'article', title: 'A', body: 'a', tags: ['日本語', 'QMK'] });
+  const [system, user] = buildEnrichmentMessages({
+    item: repo.getItemById(item.id)!,
+    projects: [],
+    tags: repo.listTags(),
+    avoidTags: ['日本語', '推論'],
+    maxInputChars: 1000,
+  });
+  assert.match(system.content, /tags: 0〜3個/);
+  assert.match(user.content, /## 付けないタグ[^\n]*\n日本語, 推論\n/);
+  // The avoided tag is not offered as an existing tag to reuse.
+  assert.match(user.content, /## 既存のタグ（よく使われている順）\nQMK\n/);
+
+  const capped = parseEnrichmentOutput(answer({ summary: 's', tags: ['a', 'b', 'c', 'd', 'e'] }), [], MODEL);
+  assert.deepEqual(capped.tags.map((t) => t.tag), ['a', 'b', 'c']);
+});
+
 test('accepting a tag does not re-queue the item', () => {
   const { repo } = setup(true);
   const item = repo.createItem({ kind: 'article', title: 'A', body: 'a' });
@@ -687,6 +738,7 @@ test('REST: read enrichment, re-run only when enabled, and decide suggestions', 
     provider: 'custom',
     model: MODEL,
     autoApplyTags: true,
+    tagsNeedingApproval: [],
     pending: 0,
     running: 0,
     done: 1,
