@@ -27,9 +27,9 @@ export function SettingsView({ onImported }: SettingsViewProps) {
       mcpServers: {
         'clipkura': {
           command: 'node',
-          args: ['/path/to/idea-post-save/dist/mcp/stdio.js'],
+          args: ['/path/to/clipkura-mcp/dist/mcp/stdio.js'],
           env: {
-            VAULT_DB_PATH: '/path/to/idea-post-save/data/vault.db',
+            VAULT_DB_PATH: '/path/to/clipkura-mcp/data/vault.db',
           },
         },
       },
