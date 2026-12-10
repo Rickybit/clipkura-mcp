@@ -10,12 +10,14 @@ export interface EnrichmentWorkerOptions {
   model: string;
   maxInputChars: number;
   pollIntervalMs: number;
+  /** Add proposed tags right away (ENRICH_AUTO_APPLY_TAGS); off means they wait for approval like projects. */
+  autoApplyTags?: boolean;
   log?: (message: string) => void;
 }
 
 export type ProcessOutcome =
   | { status: 'idle' }
-  | { status: 'done'; itemId: number; suggestions: number }
+  | { status: 'done'; itemId: number; suggestions: number; appliedTags: string[] }
   | { status: 'stale'; itemId: number }
   | { status: 'failed'; itemId: number; error: string; willRetry: boolean };
 
@@ -87,18 +89,23 @@ export class EnrichmentWorker {
         item,
         projects,
         tags: this.repo.listTags(),
+        avoidTags: this.repo.enrichment.listAvoidedTags(),
         maxInputChars: this.options.maxInputChars,
       });
       const answer = await this.chat(messages);
       const result = parseEnrichmentOutput(answer, projects, this.options.model);
-      const stored = this.repo.enrichment.complete(itemId, result);
+      const stored = this.repo.enrichment.complete(itemId, result, {
+        autoApplyTags: this.options.autoApplyTags ?? false,
+      });
       if (!stored) {
         this.log(`#${itemId}: changed while the model was working; queued again`);
         return { status: 'stale', itemId };
       }
-      const suggestions = result.projects.length + result.tags.length;
-      this.log(`#${itemId}: summary saved, ${suggestions} suggestion(s)`);
-      return { status: 'done', itemId, suggestions };
+      const { suggestions, appliedTags } = stored;
+      this.log(
+        `#${itemId}: summary saved, ${appliedTags.length} tag(s) added, ${suggestions} suggestion(s) to review`
+      );
+      return { status: 'done', itemId, suggestions, appliedTags };
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err);
       let next: string | null = null;

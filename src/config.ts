@@ -96,6 +96,8 @@ export interface EnrichmentConfig {
   /** Name of the output-limit field in the request body. */
   tokenParam: 'max_tokens' | 'max_completion_tokens';
   temperature: number | null;
+  /** Add the tags the model proposes right away instead of waiting for approval (ENRICH_AUTO_APPLY_TAGS, default on). */
+  autoApplyTags: boolean;
   pollIntervalMs: number;
   maxInputChars: number;
   maxTokens: number;
@@ -168,6 +170,7 @@ export function getEnrichmentConfig(env: NodeJS.ProcessEnv = process.env): Enric
     model,
     tokenParam: preset?.tokenParam ?? 'max_tokens',
     temperature: preset ? preset.temperature : null,
+    autoApplyTags: parseBoolEnv(env.ENRICH_AUTO_APPLY_TAGS, true),
     pollIntervalMs: parseIntEnv(env.ENRICH_POLL_INTERVAL_SECONDS, 10, 2, 3600) * 1000,
     maxInputChars: parseIntEnv(env.ENRICH_MAX_INPUT_CHARS, 12000, 500, 200000),
     maxTokens: parseIntEnv(env.ENRICH_MAX_TOKENS, 8192, 256, 32000),
@@ -249,6 +252,8 @@ export interface AppConfig {
   presetsPath: string;
   /** Download the images of saved posts and pages (FETCH_IMAGES, default on). */
   fetchImages: boolean;
+  /** Flag brief decisions not reviewed for this many days (BRIEF_DECISION_STALE_DAYS, default 90, 0 = off). */
+  briefDecisionStaleDays: number;
   enrichment: EnrichmentConfig;
   share: ShareConfig;
 }
@@ -265,6 +270,7 @@ export function getConfig(): AppConfig {
   const allowFxTwitterFallback = parseBoolEnv(process.env.ALLOW_FXTWITTER_FALLBACK, false);
   const presetsPath = path.resolve(PACKAGE_ROOT, process.env.VAULT_PRESETS_PATH?.trim() || './data/presets.json');
   const fetchImages = parseBoolEnv(process.env.FETCH_IMAGES, true);
+  const briefDecisionStaleDays = parseIntEnv(process.env.BRIEF_DECISION_STALE_DAYS, 90, 0, 3650);
   return {
     packageRoot: PACKAGE_ROOT,
     host,
@@ -277,6 +283,7 @@ export function getConfig(): AppConfig {
     allowFxTwitterFallback,
     presetsPath,
     fetchImages,
+    briefDecisionStaleDays,
     enrichment: getEnrichmentConfig(),
     share: getShareConfig(),
   };

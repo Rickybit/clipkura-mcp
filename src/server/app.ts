@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import type { AppConfig } from '../config.js';
 import type { VaultRepository } from '../db/vault.js';
-import type { CaptureDeps } from '../services/capture.js';
 import { handleError } from './http.js';
 import { installSecurity } from './middleware/security.js';
 import { registerBackupRoutes } from './routes/backup.js';
@@ -9,17 +8,18 @@ import { registerCaptureRoutes } from './routes/capture.js';
 import { registerEnrichmentRoutes } from './routes/enrichment.js';
 import { registerImageRoutes } from './routes/images.js';
 import { registerShareRoutes } from './routes/share.js';
-import type { RouteContext } from './routes/context.js';
+import type { AppDeps, RouteContext } from './routes/context.js';
 import { registerItemsRoutes } from './routes/items.js';
 import { registerMcpRoutes } from './routes/mcp.js';
 import { registerMediaRoutes } from './routes/media.js';
 import { registerMetaRoutes } from './routes/meta.js';
 import { registerProjectsRoutes } from './routes/projects.js';
+import { registerProposalRoutes } from './routes/proposals.js';
 import { registerWebRoutes } from './routes/web.js';
 
 export { isLoopbackHost, verifyApiToken } from './middleware/security.js';
 
-export function createApp(repo: VaultRepository, config: AppConfig, deps: CaptureDeps = {}): Hono {
+export function createApp(repo: VaultRepository, config: AppConfig, deps: AppDeps = {}): Hono {
   const app = new Hono();
   const ctx: RouteContext = { repo, config, deps };
 
@@ -32,6 +32,7 @@ export function createApp(repo: VaultRepository, config: AppConfig, deps: Captur
   registerEnrichmentRoutes(app, ctx);
   registerImageRoutes(app, ctx);
   registerProjectsRoutes(app, ctx);
+  registerProposalRoutes(app, ctx);
   registerShareRoutes(app, ctx);
   registerCaptureRoutes(app, ctx);
   registerBackupRoutes(app, ctx);

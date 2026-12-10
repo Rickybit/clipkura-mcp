@@ -6,7 +6,7 @@ import type { ProjectItemRole, ProjectStatus } from '../../types.js';
 import { ProjectRoleSchema, ProjectStatusSchema } from '../../validation/schemas.js';
 import type { McpContext } from '../context.js';
 
-export function registerProjectTools(server: McpServer, { repo }: McpContext): void {
+export function registerProjectTools(server: McpServer, { repo, config }: McpContext): void {
   // 9. List projects
   server.registerTool(
     'vault_list_projects',
@@ -268,6 +268,7 @@ export function registerProjectTools(server: McpServer, { repo }: McpContext): v
       includeUnassignedCandidates,
     }) => {
       const brief = buildBrief(repo, projectSlug, {
+        decisionStaleDays: config.briefDecisionStaleDays,
         focus,
         roles: roles as ProjectItemRole[] | undefined,
         includeLinkedSources: includeLinkedSources ?? true,

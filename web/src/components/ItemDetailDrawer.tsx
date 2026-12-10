@@ -190,8 +190,9 @@ export function ItemDetailDrawer({
     }
   };
 
-  /** An accepted AI suggestion changed the item (tags or projects). */
+  /** The AI changed the item (tags it added, or an accepted or undone suggestion). */
   const applyUpdatedItem = (updated: VaultItemDetail) => {
+    const before = item?.tags ?? [];
     setItem(updated);
     if (!editing) {
       setTitle(updated.title);
@@ -199,6 +200,18 @@ export function ItemDetailDrawer({
       setMemo(updated.memo || '');
       setStatus(updated.status);
       setTagsText(updated.tags.join(', '));
+    } else {
+      // Tags the AI added while the form is open go into the form too, so saving keeps them.
+      const known = new Set(before.map((t) => t.toLowerCase()));
+      const added = updated.tags.filter((t) => !known.has(t.toLowerCase()));
+      if (added.length > 0) {
+        setTagsText((text) => {
+          const inForm = new Set(text.split(/[,、\n]/).map((t) => t.trim().toLowerCase()).filter(Boolean));
+          const missing = added.filter((t) => !inForm.has(t.toLowerCase()));
+          if (missing.length === 0) return text;
+          return text.trim() ? `${text.trim().replace(/[,、]\s*$/, '')}, ${missing.join(', ')}` : missing.join(', ');
+        });
+      }
     }
     onChanged();
   };

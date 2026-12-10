@@ -1,4 +1,5 @@
 import type {
+  EnrichmentAppliedTag,
   EnrichmentQueueStats,
   EnrichmentStatus,
   EnrichmentSuggestion,
@@ -50,6 +51,18 @@ interface RawSuggestionRow {
 
 export type SuggestionDecision = 'accept' | 'dismiss';
 
+export interface CompleteOptions {
+  /** Add new tags to the item now (recorded as accepted) instead of proposing them. */
+  autoApplyTags?: boolean;
+  now?: string;
+}
+
+/** What a stored run changed: tags added right away, and suggestions left for the user. */
+export interface CompleteOutcome {
+  appliedTags: string[];
+  suggestions: number;
+}
+
 export type DecideSuggestionOutcome =
   | { status: 'not_found' }
   | { status: 'already_decided' }
@@ -60,6 +73,19 @@ const RETRY_DELAYS_MS = [60_000, 5 * 60_000];
 export const MAX_ENRICHMENT_ATTEMPTS = RETRY_DELAYS_MS.length + 1;
 
 const MAX_ERROR_CHARS = 500;
+
+/**
+ * A tag the user removed on this many items, more often than they kept it,
+ * is no longer added automatically: it becomes a suggestion to approve.
+ */
+export const TAG_APPROVAL_AFTER_DISMISSALS = 2;
+const MAX_AVOIDED_TAGS = 40;
+
+interface TagDecisionCount {
+  tag: string;
+  dismissed: number;
+  accepted: number;
+}
 
 /**
  * Queue and results of the optional AI enrichment.
@@ -150,11 +176,16 @@ export class EnrichmentRepository extends BaseRepository {
   }
 
   /**
-   * Stores a finished run and replaces the item's pending suggestions. Returns
-   * false (and stores nothing) when the item was re-queued or deleted while
-   * the model was working, so a stale result never overwrites a newer request.
+   * Stores a finished run and replaces the item's pending suggestions. With
+   * autoApplyTags, new tags go straight onto the item and are recorded as
+   * accepted, so removing one later does not bring it back; tags the user
+   * keeps removing (tagsNeedingApproval) are proposed instead. Project
+   * suggestions always wait for approval. Returns null (and stores nothing)
+   * when the item was re-queued or deleted while the model was working, so a
+   * stale result never overwrites a newer request.
    */
-  complete(itemId: number, result: EnrichmentResult, now: string = new Date().toISOString()): boolean {
+  complete(itemId: number, result: EnrichmentResult, options: CompleteOptions = {}): CompleteOutcome | null {
+    const now = options.now ?? new Date().toISOString();
     return this.withTransaction(() => {
       const updated = this.db
         .prepare(
@@ -163,12 +194,13 @@ export class EnrichmentRepository extends BaseRepository {
            WHERE item_id = ? AND status = 'running'`
         )
         .run(result.summary, result.model, now, itemId);
-      if (Number(updated.changes) === 0) return false;
+      if (Number(updated.changes) === 0) return null;
 
       this.db.prepare(`DELETE FROM enrichment_suggestions WHERE item_id = ? AND status = 'pending'`).run(itemId);
 
+      const outcome: CompleteOutcome = { appliedTags: [], suggestions: 0 };
       const item = this.items.getItemById(itemId);
-      if (!item) return true;
+      if (!item) return outcome;
       const assignedProjectIds = new Set(item.projects.map((p) => p.projectId));
       const currentTags = new Set(item.tags.map((t) => t.toLowerCase()));
 
@@ -177,21 +209,32 @@ export class EnrichmentRepository extends BaseRepository {
         .all(itemId) as Array<{ kind: EnrichmentSuggestionKind; project_id: number | null; tag: string | null }>;
       const decidedProjects = new Set(decided.filter((d) => d.kind === 'project').map((d) => Number(d.project_id)));
       const decidedTags = new Set(decided.filter((d) => d.kind === 'tag').map((d) => (d.tag ?? '').toLowerCase()));
+      const askFirst = options.autoApplyTags ? new Set(this.tagsNeedingApproval().map((t) => t.toLowerCase())) : null;
 
       const insert = this.db.prepare(
-        `INSERT INTO enrichment_suggestions (item_id, kind, project_id, tag, role, reason, status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`
+        `INSERT INTO enrichment_suggestions (item_id, kind, project_id, tag, role, reason, status, created_at, decided_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
       for (const p of result.projects) {
         if (assignedProjectIds.has(p.projectId) || decidedProjects.has(p.projectId)) continue;
-        insert.run(itemId, 'project', p.projectId, null, p.role, p.reason, now);
+        insert.run(itemId, 'project', p.projectId, null, p.role, p.reason, 'pending', now, null);
+        outcome.suggestions += 1;
       }
       for (const t of result.tags) {
         const key = t.tag.toLowerCase();
         if (currentTags.has(key) || decidedTags.has(key)) continue;
-        insert.run(itemId, 'tag', null, t.tag, null, t.reason, now);
+        if (askFirst && !askFirst.has(key)) {
+          insert.run(itemId, 'tag', null, t.tag, null, t.reason, 'accepted', now, now);
+          outcome.appliedTags.push(t.tag);
+        } else {
+          insert.run(itemId, 'tag', null, t.tag, null, t.reason, 'pending', now, null);
+          outcome.suggestions += 1;
+        }
       }
-      return true;
+      if (outcome.appliedTags.length > 0) {
+        this.items.updateItem(itemId, { tags: [...item.tags, ...outcome.appliedTags] });
+      }
+      return outcome;
     });
   }
 
@@ -259,7 +302,66 @@ export class EnrichmentRepository extends BaseRepository {
       requestedAt: row?.requested_at ?? null,
       completedAt: row?.completed_at ?? null,
       suggestions: this.listPendingSuggestions(itemId),
+      appliedTags: this.listAppliedTags(itemId),
     };
+  }
+
+  /** How often each AI-proposed tag was kept and removed, across the vault. */
+  private tagDecisionCounts(): TagDecisionCount[] {
+    const rows = this.db
+      .prepare(
+        `SELECT tag,
+                SUM(CASE WHEN status = 'dismissed' THEN 1 ELSE 0 END) AS dismissed,
+                SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END) AS accepted,
+                MAX(id) AS last_id
+         FROM enrichment_suggestions
+         WHERE kind = 'tag' AND status != 'pending' AND tag IS NOT NULL
+         GROUP BY lower(tag)
+         ORDER BY dismissed DESC, last_id DESC`
+      )
+      .all() as Array<{ tag: string; dismissed: number; accepted: number }>;
+    return rows.map((r) => ({ tag: r.tag, dismissed: Number(r.dismissed), accepted: Number(r.accepted) }));
+  }
+
+  /**
+   * Tags the user removed at least as often as they kept them. The prompt
+   * tells the model not to use them unless they are what the item is about.
+   */
+  listAvoidedTags(): string[] {
+    return this.tagDecisionCounts()
+      .filter((c) => c.dismissed >= 1 && c.dismissed >= c.accepted)
+      .slice(0, MAX_AVOIDED_TAGS)
+      .map((c) => c.tag);
+  }
+
+  /** Tags removed so often (see TAG_APPROVAL_AFTER_DISMISSALS) that they wait for approval even with auto-apply on. */
+  tagsNeedingApproval(): string[] {
+    return this.tagDecisionCounts()
+      .filter((c) => c.dismissed >= TAG_APPROVAL_AFTER_DISMISSALS && c.dismissed > c.accepted)
+      .map((c) => c.tag);
+  }
+
+  /** Accepted tag suggestions whose tag the item still has. */
+  private listAppliedTags(itemId: number): EnrichmentAppliedTag[] {
+    const item = this.items.getItemById(itemId);
+    if (!item || item.tags.length === 0) return [];
+    const onItem = new Set(item.tags.map((t) => t.toLowerCase()));
+    const rows = this.db
+      .prepare(
+        `SELECT id, tag, reason FROM enrichment_suggestions
+         WHERE item_id = ? AND kind = 'tag' AND status = 'accepted' AND tag IS NOT NULL
+         ORDER BY id ASC`
+      )
+      .all(itemId) as Array<{ id: number; tag: string; reason: string | null }>;
+    const seen = new Set<string>();
+    const out: EnrichmentAppliedTag[] = [];
+    for (const r of rows) {
+      const key = r.tag.toLowerCase();
+      if (!onItem.has(key) || seen.has(key)) continue;
+      seen.add(key);
+      out.push({ suggestionId: Number(r.id), tag: r.tag, reason: r.reason ?? null });
+    }
+    return out;
   }
 
   private listPendingSuggestions(itemId: number): EnrichmentSuggestion[] {
@@ -329,11 +431,35 @@ export class EnrichmentRepository extends BaseRepository {
     });
   }
 
+  /**
+   * Undoes a tag the AI added (automatically or by approval): takes it off the
+   * item and records the suggestion as dismissed, so it is not added again.
+   */
+  revertTag(itemId: number, suggestionId: number, now: string = new Date().toISOString()): DecideSuggestionOutcome {
+    return this.withTransaction(() => {
+      const row = this.db
+        .prepare(`SELECT kind, status, tag FROM enrichment_suggestions WHERE id = ? AND item_id = ?`)
+        .get(suggestionId, itemId) as { kind: EnrichmentSuggestionKind; status: string; tag: string | null } | undefined;
+      if (!row || row.kind !== 'tag' || !row.tag) return { status: 'not_found' };
+      if (row.status !== 'accepted') return { status: 'already_decided' };
+      const item = this.items.getItemById(itemId);
+      if (!item) return { status: 'not_found' };
+      const key = row.tag.toLowerCase();
+      const remaining = item.tags.filter((t) => t.toLowerCase() !== key);
+      if (remaining.length !== item.tags.length) this.items.updateItem(itemId, { tags: remaining });
+      this.db
+        .prepare(`UPDATE enrichment_suggestions SET status = 'dismissed', decided_at = ? WHERE id = ?`)
+        .run(now, suggestionId);
+      return { status: 'decided', item: this.items.getItemById(itemId) };
+    });
+  }
+
   getQueueStats(info: {
     enabled: boolean;
     provider?: string | null;
     model?: string | null;
     disabledReason?: string | null;
+    autoApplyTags?: boolean;
   }): EnrichmentQueueStats {
     const { enabled } = info;
     const counts = this.db
@@ -348,6 +474,8 @@ export class EnrichmentRepository extends BaseRepository {
       disabledReason: enabled ? null : (info.disabledReason ?? null),
       provider: enabled ? (info.provider ?? null) : null,
       model: enabled ? (info.model ?? null) : null,
+      autoApplyTags: info.autoApplyTags ?? false,
+      tagsNeedingApproval: info.autoApplyTags ? this.tagsNeedingApproval() : [],
       pending: byStatus.get('pending') ?? 0,
       running: byStatus.get('running') ?? 0,
       done: byStatus.get('done') ?? 0,

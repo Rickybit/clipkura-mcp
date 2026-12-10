@@ -15,7 +15,9 @@ import type {
   ProjectContextPack,
   ProjectDetail,
   ProjectItemRole,
+  ProjectProposalsState,
   ProjectStatus,
+  ProposalScope,
   SearchItemsParams,
   SearchItemsResult,
   TagCount,
@@ -210,6 +212,24 @@ export const api = {
   deleteProject: (slug: string) =>
     apiFetch<{ ok: boolean }>(`/api/projects/${slug}`, { method: 'DELETE' }),
 
+  getProjectProposals: (signal?: AbortSignal) =>
+    apiFetch<ProjectProposalsState>('/api/project-proposals', { signal }),
+  generateProjectProposals: (scope: ProposalScope) =>
+    apiFetch<ProjectProposalsState>('/api/project-proposals/generate', {
+      method: 'POST',
+      body: JSON.stringify({ scope }),
+    }),
+  acceptProjectProposal: (
+    id: number,
+    payload: { name?: string; slug?: string; description?: string; goal?: string; itemIds?: number[] }
+  ) =>
+    apiFetch<{ project: ProjectDetail; assigned: number; state: ProjectProposalsState }>(
+      `/api/project-proposals/${id}/accept`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+  dismissProjectProposal: (id: number) =>
+    apiFetch<{ state: ProjectProposalsState }>(`/api/project-proposals/${id}/dismiss`, { method: 'POST' }),
+
   assignItemToProject: (slug: string, itemId: number, role: ProjectItemRole, note?: string) =>
     apiFetch<{ ok: boolean; project: ProjectDetail | null }>(`/api/projects/${slug}/items`, {
       method: 'POST',
@@ -241,6 +261,11 @@ export const api = {
   decideSuggestion: (itemId: number, suggestionId: number, decision: 'accept' | 'dismiss') =>
     apiFetch<{ item: VaultItemDetail | null; enrichment: ItemEnrichment }>(
       `/api/items/${itemId}/suggestions/${suggestionId}/${decision}`,
+      { method: 'POST' }
+    ),
+  revertAppliedTag: (itemId: number, suggestionId: number) =>
+    apiFetch<{ item: VaultItemDetail | null; enrichment: ItemEnrichment }>(
+      `/api/items/${itemId}/suggestions/${suggestionId}/revert`,
       { method: 'POST' }
     ),
 

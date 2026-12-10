@@ -1,7 +1,20 @@
 import type { SQLInputValue } from 'node:sqlite';
-import type { ItemLinkView, ProjectContextOptions, ProjectContextPack, VaultItem } from '../../types.js';
+import type {
+  DecisionStaleInfo,
+  ItemLinkView,
+  ProjectContextOptions,
+  ProjectContextPack,
+  VaultItem,
+} from '../../types.js';
 import { estimateHeaderChars, renderBriefMarkdown } from '../../brief/render.js';
 import { rankProjectEntries, selectBriefItems } from '../../brief/select.js';
+import {
+  DECISION_EVIDENCE_NOTE,
+  DEFAULT_DECISION_STALE_DAYS,
+  evaluateDecisionStaleness,
+  hasStaleness,
+  type DecisionEvidenceItem,
+} from '../../brief/staleness.js';
 import { extractFocusTerms } from '../../core/text.js';
 import { escapeFtsPhrase, escapeLikePattern } from '../sql.js';
 import type { RawItemRow } from '../rows.js';
@@ -228,6 +241,26 @@ export class ProjectContextRepository extends BaseRepository {
       loadItems: (ids) => this.loadItems(ids),
     });
 
+    // 6b. Flag pinned decisions that have gone unreviewed or whose evidence changed since
+    const staleDays = options.decisionStaleDays ?? DEFAULT_DECISION_STALE_DAYS;
+    const now = options.now ?? new Date();
+    const decisions = included.filter((i) => i.role === 'decision');
+    if (decisions.length > 0) {
+      const evidenceBy = this.loadDecisionEvidence(decisions.map((d) => d.id));
+      for (const d of decisions) {
+        const decisionUpdatedAt =
+          d.updatedAt ?? detail.items.find((e) => e.item.id === d.id)?.item.updatedAt;
+        if (!decisionUpdatedAt) continue;
+        const stale: DecisionStaleInfo = evaluateDecisionStaleness({
+          decisionUpdatedAt,
+          evidence: evidenceBy.get(d.id) ?? [],
+          staleDays,
+          now,
+        });
+        if (hasStaleness(stale)) d.stale = stale;
+      }
+    }
+
     // 7. Discover unassigned vault candidates relevant to focus or project name/goal
     let unassignedCandidates: ProjectContextPack['unassignedCandidates'] = [];
     if (includeUnassigned) {
@@ -279,6 +312,33 @@ export class ProjectContextRepository extends BaseRepository {
       supersededIds,
       markdown,
     };
+  }
+
+
+  /** Evidence items tied to each decision by vault_record_decision, in one query. */
+  private loadDecisionEvidence(decisionIds: number[]): Map<number, DecisionEvidenceItem[]> {
+    const out = new Map<number, DecisionEvidenceItem[]>();
+    if (decisionIds.length === 0) return out;
+    const placeholders = decisionIds.map(() => '?').join(',');
+    const rows = this.db
+      .prepare(
+        `SELECT l.source_id, i.id, i.title, i.updated_at
+         FROM item_links l
+         JOIN items i ON i.id = l.target_id
+         WHERE l.relation = 'related' AND l.note = ? AND l.source_id IN (${placeholders})`
+      )
+      .all(DECISION_EVIDENCE_NOTE, ...decisionIds) as Array<{
+      source_id: number;
+      id: number;
+      title: string;
+      updated_at: string;
+    }>;
+    for (const r of rows) {
+      const list = out.get(Number(r.source_id)) ?? [];
+      list.push({ id: Number(r.id), title: String(r.title), updatedAt: String(r.updated_at) });
+      out.set(Number(r.source_id), list);
+    }
+    return out;
   }
 
   private loadLinks(itemIds: number[]): Map<number, ItemLinkView[]> {

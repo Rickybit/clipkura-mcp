@@ -1,5 +1,5 @@
 import type { VaultRepository } from '../db/vault.js';
-import type { ProjectContextOptions, ProjectContextPack } from '../types.js';
+import type { DecisionStaleInfo, ProjectContextOptions, ProjectContextPack } from '../types.js';
 
 /** Machine-readable digest of a brief, returned next to the Markdown by MCP. */
 export interface BriefSummary {
@@ -13,6 +13,8 @@ export interface BriefSummary {
   omittedItemIds: number[];
   supersededIds: number[];
   unassignedCandidates: ProjectContextPack['unassignedCandidates'];
+  /** Pinned decisions flagged as stale; present only when there is at least one. */
+  staleDecisions?: Array<{ id: number } & DecisionStaleInfo>;
 }
 
 export function summarizeBrief(pack: ProjectContextPack): BriefSummary {
@@ -27,7 +29,13 @@ export function summarizeBrief(pack: ProjectContextPack): BriefSummary {
     omittedItemIds: pack.omittedItemIds,
     supersededIds: pack.supersededIds,
     unassignedCandidates: pack.unassignedCandidates,
+    ...staleDecisionsOf(pack),
   };
+}
+
+function staleDecisionsOf(pack: ProjectContextPack): Pick<BriefSummary, 'staleDecisions'> {
+  const stale = pack.includedItems.flatMap((i) => (i.stale ? [{ id: i.id, ...i.stale }] : []));
+  return stale.length > 0 ? { staleDecisions: stale } : {};
 }
 
 /**

@@ -163,7 +163,7 @@ test('a result for an item that was re-queued while running is discarded', () =>
   repo.enrichment.enqueue(item.id);
   assert.equal(repo.enrichment.claimNext()?.itemId, item.id);
   repo.enrichment.enqueue(item.id); // edited meanwhile
-  assert.equal(repo.enrichment.complete(item.id, { summary: 'stale', model: MODEL, projects: [], tags: [] }), false);
+  assert.equal(repo.enrichment.complete(item.id, { summary: 'stale', model: MODEL, projects: [], tags: [] }), null);
   const e = repo.enrichment.getEnrichment(item.id, true);
   assert.equal(e.status, 'pending');
   assert.equal(e.summary, null);
@@ -232,10 +232,15 @@ test('deleting an item removes its enrichment and suggestions', () => {
 
 // --- Suggestions -------------------------------------------------------------
 
-function enrichWith(repo: VaultRepository, itemId: number, result: Parameters<VaultRepository['enrichment']['complete']>[1]) {
+function enrichWith(
+  repo: VaultRepository,
+  itemId: number,
+  result: Parameters<VaultRepository['enrichment']['complete']>[1],
+  options: { autoApplyTags?: boolean } = {}
+) {
   repo.enrichment.enqueue(itemId);
   assert.equal(repo.enrichment.claimNext()?.itemId, itemId);
-  assert.equal(repo.enrichment.complete(itemId, result), true);
+  assert.notEqual(repo.enrichment.complete(itemId, result, options), null);
   return repo.enrichment.getEnrichment(itemId, true);
 }
 
@@ -312,6 +317,120 @@ test('accepting applies a suggestion; dismissing it stops it from coming back', 
   assert.deepEqual(again.suggestions, []);
 });
 
+test('with autoApplyTags, new tags are added at once and only projects wait for approval', () => {
+  const { repo, kb } = setup(true);
+  const item = repo.createItem({ kind: 'article', title: 'A', body: 'a', tags: ['QMK'] });
+  repo.enrichment.enqueue(item.id);
+  repo.enrichment.claimNext();
+  const outcome = repo.enrichment.complete(
+    item.id,
+    {
+      summary: '要約',
+      model: MODEL,
+      projects: [{ projectId: kb.id, role: 'architecture', reason: '設計に使える' }],
+      tags: [
+        { tag: 'qmk', reason: null },
+        { tag: 'キーマップ', reason: '中心の話題' },
+        { tag: 'レイヤー', reason: null },
+      ],
+    },
+    { autoApplyTags: true }
+  );
+  assert.deepEqual(outcome, { appliedTags: ['キーマップ', 'レイヤー'], suggestions: 1 });
+
+  const after = repo.getItemById(item.id) as VaultItemDetail;
+  assert.deepEqual(after.tags.sort(), ['QMK', 'キーマップ', 'レイヤー'].sort());
+  assert.deepEqual(after.projects, []);
+  const e = repo.enrichment.getEnrichment(item.id, true);
+  assert.deepEqual(e.suggestions.map((s) => [s.kind, s.project?.slug]), [['project', 'keyboard']]);
+  assert.deepEqual(
+    e.appliedTags.map((t) => [t.tag, t.reason]),
+    [
+      ['キーマップ', '中心の話題'],
+      ['レイヤー', null],
+    ]
+  );
+  // Adding tags is not a content change: the item is not queued again.
+  assert.equal(e.status, 'done');
+});
+
+test('reverting an added tag removes it and keeps it from coming back', () => {
+  const { repo } = setup(true);
+  const item = repo.createItem({ kind: 'article', title: 'A', body: 'a', tags: ['QMK'] });
+  const result = { summary: 's', model: MODEL, projects: [], tags: [{ tag: 'モデル', reason: null }, { tag: 'キーマップ', reason: null }] };
+  const e = enrichWith(repo, item.id, result, { autoApplyTags: true });
+  const generic = e.appliedTags.find((t) => t.tag === 'モデル')!;
+
+  const reverted = repo.enrichment.revertTag(item.id, generic.suggestionId);
+  assert.equal(reverted.status, 'decided');
+  assert.deepEqual((repo.getItemById(item.id) as VaultItemDetail).tags.sort(), ['QMK', 'キーマップ'].sort());
+  assert.deepEqual(repo.enrichment.getEnrichment(item.id, true).appliedTags.map((t) => t.tag), ['キーマップ']);
+  assert.equal(repo.enrichment.revertTag(item.id, generic.suggestionId).status, 'already_decided');
+  assert.equal(repo.enrichment.revertTag(item.id + 1, generic.suggestionId).status, 'not_found');
+
+  // The same answer again adds nothing: the reverted tag is remembered as dismissed.
+  const again = enrichWith(repo, item.id, result, { autoApplyTags: true });
+  assert.deepEqual(again.suggestions, []);
+  assert.deepEqual((repo.getItemById(item.id) as VaultItemDetail).tags.sort(), ['QMK', 'キーマップ'].sort());
+
+  // A tag the user removed by editing is no longer listed as applied, and is not re-added either.
+  repo.updateItem(item.id, { tags: ['QMK'] });
+  assert.deepEqual(repo.enrichment.getEnrichment(item.id, true).appliedTags, []);
+  enrichWith(repo, item.id, result, { autoApplyTags: true });
+  assert.deepEqual((repo.getItemById(item.id) as VaultItemDetail).tags, ['QMK']);
+});
+
+test('a tag removed on two items, more often than kept, waits for approval instead', () => {
+  const { repo } = setup(true);
+  const mk = (title: string) => repo.createItem({ kind: 'article', title, body: title });
+  const result = (tags: string[]) => ({ summary: 's', model: MODEL, projects: [], tags: tags.map((tag) => ({ tag, reason: null })) });
+  const auto = { autoApplyTags: true };
+
+  // 日本語: kept once, then removed twice. モデル: removed once, kept twice.
+  for (const title of ['a', 'b', 'c']) {
+    const item = mk(title);
+    const e = enrichWith(repo, item.id, result(['日本語', 'モデル']), auto);
+    assert.deepEqual(e.appliedTags.map((t) => t.tag), ['日本語', 'モデル']);
+    for (const t of e.appliedTags) {
+      const remove = (t.tag === '日本語' && title !== 'a') || (t.tag === 'モデル' && title === 'a');
+      if (remove) assert.equal(repo.enrichment.revertTag(item.id, t.suggestionId).status, 'decided');
+    }
+  }
+  assert.deepEqual(repo.enrichment.listAvoidedTags(), ['日本語']);
+  assert.deepEqual(repo.enrichment.tagsNeedingApproval(), ['日本語']);
+
+  const next = mk('d');
+  const e = enrichWith(repo, next.id, result(['日本語', 'モデル', 'QMK']), auto);
+  assert.deepEqual(e.appliedTags.map((t) => t.tag), ['モデル', 'QMK']);
+  assert.deepEqual(e.suggestions.map((s) => [s.kind, s.tag]), [['tag', '日本語']]);
+  assert.deepEqual(repo.enrichment.getQueueStats({ enabled: true, autoApplyTags: true }).tagsNeedingApproval, ['日本語']);
+  assert.deepEqual(repo.enrichment.getQueueStats({ enabled: true, autoApplyTags: false }).tagsNeedingApproval, []);
+
+  // Approving it counts as keeping it: once kept as often as removed, it is added automatically again.
+  assert.equal(repo.enrichment.decideSuggestion(next.id, e.suggestions[0].id, 'accept').status, 'decided');
+  assert.deepEqual(repo.enrichment.tagsNeedingApproval(), []);
+  assert.deepEqual(repo.enrichment.listAvoidedTags(), ['日本語']);
+});
+
+test('the prompt asks for at most 3 central tags and lists the tags to avoid', () => {
+  const { repo } = setup(false);
+  const item = repo.createItem({ kind: 'article', title: 'A', body: 'a', tags: ['日本語', 'QMK'] });
+  const [system, user] = buildEnrichmentMessages({
+    item: repo.getItemById(item.id)!,
+    projects: [],
+    tags: repo.listTags(),
+    avoidTags: ['日本語', '推論'],
+    maxInputChars: 1000,
+  });
+  assert.match(system.content, /tags: 0〜3個/);
+  assert.match(user.content, /## 付けないタグ[^\n]*\n日本語, 推論\n/);
+  // The avoided tag is not offered as an existing tag to reuse.
+  assert.match(user.content, /## 既存のタグ（よく使われている順）\nQMK\n/);
+
+  const capped = parseEnrichmentOutput(answer({ summary: 's', tags: ['a', 'b', 'c', 'd', 'e'] }), [], MODEL);
+  assert.deepEqual(capped.tags.map((t) => t.tag), ['a', 'b', 'c']);
+});
+
 test('accepting a tag does not re-queue the item', () => {
   const { repo } = setup(true);
   const item = repo.createItem({ kind: 'article', title: 'A', body: 'a' });
@@ -333,7 +452,7 @@ test('the worker enriches queued items with the model answer', async () => {
   });
 
   const outcome = await w.processNext();
-  assert.deepEqual(outcome, { status: 'done', itemId: out.item.id, suggestions: 2 });
+  assert.deepEqual(outcome, { status: 'done', itemId: out.item.id, suggestions: 2, appliedTags: [] });
   assert.equal(seen.length, 1);
   assert.match(seen[0][1].content, /QMK のレイヤー/);
   const e = repo.enrichment.getEnrichment(out.item.id, true);
@@ -562,6 +681,26 @@ test('enrichment is off unless explicitly enabled with a safe, complete configur
   assert.equal(getEnrichmentConfig({ ...full, ENRICH_API_BASE_URL: 'https://u:p@api.example.com' }).enabled, false);
 });
 
+test('tags are added without approval unless ENRICH_AUTO_APPLY_TAGS=false', () => {
+  const base = { ENRICH_ENABLED: 'true', ENRICH_PROVIDER: 'sakura', ENRICH_API_KEY: 'k' };
+  assert.equal(getEnrichmentConfig(base).autoApplyTags, true);
+  assert.equal(getEnrichmentConfig({ ...base, ENRICH_AUTO_APPLY_TAGS: 'false' }).autoApplyTags, false);
+  assert.equal(getEnrichmentConfig({ ...base, ENRICH_AUTO_APPLY_TAGS: 'true' }).autoApplyTags, true);
+});
+
+test('the worker adds tags itself when autoApplyTags is set', async () => {
+  const { repo, kb } = setup(true);
+  const out = saveItem(repo, { kind: 'article', title: 'QMK のレイヤー', body: 'タップとホールド' });
+  assert.equal(out.status, 'created');
+  const w = new EnrichmentWorker(
+    repo,
+    async () => answer({ summary: 'レイヤーの解説', tags: ['QMK'], projects: [{ slug: kb.slug, role: 'reference' }] }),
+    { model: MODEL, maxInputChars: 5000, pollIntervalMs: 60_000, autoApplyTags: true, log: () => {} }
+  );
+  assert.deepEqual(await w.processNext(), { status: 'done', itemId: out.item.id, suggestions: 1, appliedTags: ['QMK'] });
+  assert.deepEqual((repo.getItemById(out.item.id) as VaultItemDetail).tags, ['QMK']);
+});
+
 // --- REST --------------------------------------------------------------------
 
 test('REST: read enrichment, re-run only when enabled, and decide suggestions', async () => {
@@ -593,7 +732,19 @@ test('REST: read enrichment, re-run only when enabled, and decide suggestions', 
     })
   );
   const status = (await (await onApp.request('/api/enrichment/status')).json()) as Record<string, unknown>;
-  assert.deepEqual(status, { enabled: true, disabledReason: null, provider: 'custom', model: MODEL, pending: 0, running: 0, done: 1, failed: 0, pendingSuggestions: 2 });
+  assert.deepEqual(status, {
+    enabled: true,
+    disabledReason: null,
+    provider: 'custom',
+    model: MODEL,
+    autoApplyTags: true,
+    tagsNeedingApproval: [],
+    pending: 0,
+    running: 0,
+    done: 1,
+    failed: 0,
+    pendingSuggestions: 2,
+  });
 
   const [projectSuggestion, tagSuggestion] = off.suggestions;
   const accepted = await onApp.request(`/api/items/${item.id}/suggestions/${projectSuggestion.id}/accept`, { method: 'POST' });
@@ -613,4 +764,21 @@ test('REST: read enrichment, re-run only when enabled, and decide suggestions', 
   const rerun = await onApp.request(`/api/items/${item.id}/enrichment`, { method: 'POST' });
   assert.equal(rerun.status, 202);
   assert.equal(((await rerun.json()) as ItemEnrichment).status, 'pending');
+});
+
+test('REST: revert a tag the AI added', async () => {
+  const { repo } = setup(true);
+  const item = repo.createItem({ kind: 'article', title: 'A', body: 'a' });
+  const e = enrichWith(repo, item.id, { summary: 's', model: MODEL, projects: [], tags: [{ tag: 'キーマップ', reason: null }] }, { autoApplyTags: true });
+  const app = createApp(repo, createTestConfig());
+  const [applied] = e.appliedTags;
+
+  const res = await app.request(`/api/items/${item.id}/suggestions/${applied.suggestionId}/revert`, { method: 'POST' });
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as { item: VaultItemDetail; enrichment: ItemEnrichment };
+  assert.deepEqual(body.item.tags, []);
+  assert.deepEqual(body.enrichment.appliedTags, []);
+  assert.equal((await app.request(`/api/items/${item.id}/suggestions/${applied.suggestionId}/revert`, { method: 'POST' })).status, 409);
+  assert.equal((await app.request(`/api/items/${item.id}/suggestions/99999/revert`, { method: 'POST' })).status, 404);
+  assert.equal((await app.request(`/api/items/x/suggestions/1/revert`, { method: 'POST' })).status, 400);
 });

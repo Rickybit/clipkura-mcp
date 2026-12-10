@@ -56,7 +56,7 @@ export function EnrichmentSettings({ copiedId, onCopy }: EnrichmentSettingsProps
         4. AI 要約・提案（任意）
       </h3>
       <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
-        保存したアイテムに AI が短い要約を付け、合いそうなプロジェクトとタグを提案します。提案は、アイテムの詳細画面で承認するまで反映されません。
+        保存したアイテムに AI が短い要約とタグを付け、合いそうなプロジェクトを提案します。プロジェクトへの追加は、アイテムの詳細画面で承認するまで反映されません。プロジェクト画面では、保管庫のアイテムから新しいプロジェクトの案も作れます。
       </div>
 
       {error && <div className="alert alert-err">状態を取得できませんでした: {error}</div>}
@@ -74,6 +74,24 @@ export function EnrichmentSettings({ copiedId, onCopy }: EnrichmentSettingsProps
           <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
             処理待ち {stats.pending + stats.running} 件 · 完了 {stats.done} 件 · 失敗 {stats.failed} 件 · 承認待ちの提案{' '}
             {stats.pendingSuggestions} 件
+          </div>
+          <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+            {stats.autoApplyTags ? (
+              <>
+                タグは承認なしで、1件につき3個までの中心の話題だけ付けます。付いたタグは詳細画面の × で外せて、外したタグは同じアイテムに二度と付きません。外したことのあるタグは
+                AI に「付けないタグ」として伝え、2件以上で外した（残したより多い）タグは、自動では付けずに承認を求めます。承認制に戻すには{' '}
+                <code>ENRICH_AUTO_APPLY_TAGS=false</code> を書いて再起動します。
+                {stats.tagsNeedingApproval.length > 0 && (
+                  <div style={{ marginTop: 6 }}>
+                    承認を求めるタグ: {stats.tagsNeedingApproval.map((t) => `#${t}`).join(' ')}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                タグも承認制です（<code>ENRICH_AUTO_APPLY_TAGS=false</code>）。承認なしで付けるには、この行を消して再起動します。
+              </>
+            )}
           </div>
           <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
             有効にする前からあるアイテムは、サーバーで <code>npm run cli -- enrich all</code> を実行するとまとめて処理できます。

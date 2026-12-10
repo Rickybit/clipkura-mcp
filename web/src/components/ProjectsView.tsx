@@ -10,11 +10,13 @@ import {
   Sparkles,
   Target,
   Trash2,
+  TriangleAlert,
 } from 'lucide-react';
 import type { Project, ProjectContextPack, ProjectDetail, ProjectItemRole } from '../../../src/types';
 import { api } from '../api';
 import { ROLE_SECTION_LABELS, ROLE_SECTION_ORDER } from '../labels';
 import { copyToClipboard, kindLabel, onActivateKeyDown } from '../utils';
+import { ProjectProposals } from './ProjectProposals';
 import { ShareDialog } from './ShareDialog';
 
 interface ProjectsViewProps {
@@ -411,6 +413,16 @@ export function ProjectsView({
                         </span>
                       </div>
                       <h4 className="card-title">{entry.item.title}</h4>
+                      {staleNotes(brief, entry.item.id).map((note) => (
+                        <div
+                          key={note}
+                          className="card-memo"
+                          style={{ color: 'var(--warn-fg)', background: 'var(--warn-bg)', borderColor: 'var(--warn-border)' }}
+                        >
+                          <TriangleAlert size={11} style={{ flexShrink: 0 }} />
+                          <span>{note}</span>
+                        </div>
+                      ))}
                       {(entry.note || entry.item.memo) && (
                         <div className="card-memo">
                           <Pin size={11} style={{ flexShrink: 0 }} />
@@ -498,6 +510,12 @@ export function ProjectsView({
         </form>
       )}
 
+      <ProjectProposals
+        onCreated={() => onRefreshProjects()}
+        onOpenProject={(slug) => setSelectedSlug(slug)}
+        onSelectItem={onSelectItem}
+      />
+
       <div className="project-grid">
         {projects.map((p) => (
           <div
@@ -530,4 +548,17 @@ export function ProjectsView({
       </div>
     </div>
   );
+}
+
+/** Warning lines for a pinned decision, mirroring the brief's wording (see src/brief/staleness.ts). */
+function staleNotes(brief: ProjectContextPack | null, itemId: number): string[] {
+  const stale = brief?.includedItems.find((i) => i.id === itemId)?.stale;
+  if (!stale) return [];
+  const notes: string[] = [];
+  if (stale.staleByAge) notes.push(`${stale.ageDays}日間見直されていません`);
+  if (stale.updatedEvidence.length > 0) {
+    const ids = stale.updatedEvidence.map((e) => `#${e.id}`).join(', ');
+    notes.push(`根拠が決定後に更新されています（${ids}）`);
+  }
+  return notes;
 }

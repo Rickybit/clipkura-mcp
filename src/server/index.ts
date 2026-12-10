@@ -73,6 +73,7 @@ function main() {
         model: config.enrichment.model,
         maxInputChars: config.enrichment.maxInputChars,
         pollIntervalMs: config.enrichment.pollIntervalMs,
+        autoApplyTags: config.enrichment.autoApplyTags,
       })
     : null;
   const mediaWorker = config.fetchImages

@@ -131,6 +131,15 @@ export interface ItemEnrichment {
   completedAt: string | null;
   /** Pending suggestions only. */
   suggestions: EnrichmentSuggestion[];
+  /** Tags the AI proposed that are on the item now (added automatically or approved), oldest first. */
+  appliedTags: EnrichmentAppliedTag[];
+}
+
+export interface EnrichmentAppliedTag {
+  /** The suggestion row, for undoing it (POST .../suggestions/:id/revert). */
+  suggestionId: number;
+  tag: string;
+  reason: string | null;
 }
 
 export interface EnrichmentQueueStats {
@@ -140,11 +149,59 @@ export interface EnrichmentQueueStats {
   /** sakura / openai / custom while enabled; null when off. */
   provider: string | null;
   model: string | null;
+  /** Proposed tags are added without approval (ENRICH_AUTO_APPLY_TAGS); project suggestions always wait. */
+  autoApplyTags: boolean;
+  /** With autoApplyTags: tags the user removed so often that they now wait for approval. */
+  tagsNeedingApproval: string[];
   pending: number;
   running: number;
   done: number;
   failed: number;
   pendingSuggestions: number;
+}
+
+/** Which items a project-proposal run reads: those in no project (default), or every item. */
+export type ProposalScope = 'unassigned' | 'all';
+
+export interface ProjectProposalItem {
+  itemId: number;
+  role: ProjectItemRole;
+  title: string;
+  kind: ItemKind;
+}
+
+/** A new project the AI proposes from the vault's items. Nothing exists until it is accepted. */
+export interface ProjectProposal {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  goal: string;
+  reason: string | null;
+  /** Items that still exist; deleted ones are left out. */
+  items: ProjectProposalItem[];
+  model: string | null;
+  createdAt: string;
+}
+
+export interface ProjectProposalJob {
+  status: 'idle' | 'running' | 'done' | 'failed';
+  scope: ProposalScope | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  error: string | null;
+  /** Items the run read, and proposals it produced (null until it finishes). */
+  candidateCount: number | null;
+  proposed: number | null;
+}
+
+export interface ProjectProposalsState {
+  enabled: boolean;
+  disabledReason: string | null;
+  job: ProjectProposalJob;
+  proposals: ProjectProposal[];
+  /** Items in no project: the pool a default run reads. */
+  unassignedCount: number;
 }
 
 export type ShareLinkStatus = 'active' | 'expired' | 'revoked';
@@ -359,6 +416,20 @@ export interface ProjectContextOptions {
   includeArchived?: boolean;
   includeDone?: boolean;
   includeUnassignedCandidates?: boolean;
+  /** Days without a review before a pinned decision is flagged (BRIEF_DECISION_STALE_DAYS; 0 = off). */
+  decisionStaleDays?: number;
+  /** The instant staleness is measured against; defaults to now (tests inject it). */
+  now?: Date;
+}
+
+/** Why a pinned decision is worth a second look, per decision in a brief. */
+export interface DecisionStaleInfo {
+  /** Whole days since the decision was last updated. */
+  ageDays: number;
+  /** ageDays reached the threshold (always false when the check is off). */
+  staleByAge: boolean;
+  /** Evidence items updated after the decision itself, newest first. */
+  updatedEvidence: Array<{ id: number; title: string; updatedAt: string }>;
 }
 
 export interface ProjectContextPack {
@@ -382,6 +453,8 @@ export interface ProjectContextPack {
     body: string;
     linkedIds: number[];
     truncated?: boolean;
+    /** Set on pinned decisions only: age and evidence changes (see brief/staleness.ts). */
+    stale?: DecisionStaleInfo;
   }>;
   omittedItemIds: number[];
   unassignedCandidates: Array<{

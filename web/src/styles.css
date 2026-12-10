@@ -1230,6 +1230,42 @@ button.mini-tag {
   font-size: 13px;
 }
 
+.ai-tag-remove {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 -3px 0 4px;
+  padding: 1px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--ink-tertiary);
+  cursor: pointer;
+}
+
+.ai-tag-remove:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.ai-tag-remove:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.proposal-item-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.proposal-item-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
 .ai-reason {
   margin-top: 2px;
   font-size: 12px;

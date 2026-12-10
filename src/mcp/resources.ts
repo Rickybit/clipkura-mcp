@@ -3,7 +3,7 @@ import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/sdk/serv
 import { buildBrief } from '../services/brief.js';
 import type { McpContext } from './context.js';
 
-export function registerResources(server: McpServer, { repo }: McpContext): void {
+export function registerResources(server: McpServer, { repo, config }: McpContext): void {
   // --- Resources -------------------------------------------------------------
 
   server.registerResource(
@@ -37,7 +37,7 @@ export function registerResources(server: McpServer, { repo }: McpContext): void
     }),
     { title: 'Project Context Brief', mimeType: 'text/markdown' },
     async (uri, { slug }) => {
-      const brief = buildBrief(repo, String(slug));
+      const brief = buildBrief(repo, String(slug), { decisionStaleDays: config.briefDecisionStaleDays });
       return {
         contents: [
           {
