@@ -20,7 +20,9 @@ import {
   type ShareLinkDays,
 } from '../share/links.js';
 import { fetchForCapture } from '../services/capture.js';
-import type { ProjectProposal } from '../types.js';
+import { runRecommendations } from '../recommend/run.js';
+import { createYahooSearch } from '../recommend/yahoo.js';
+import type { ProjectProposal, Recommendation } from '../types.js';
 
 const SHARE_USAGE =
   'Usage: cli share project <slug> | cli share tag <tag> [tag...]\n' +
@@ -377,6 +379,45 @@ async function main() {
         break;
       }
 
+      case 'recommend': {
+        // Picks are reviewed in the web UI (top of the vault); this runs once or lists them.
+        if (rest[0] === 'list') {
+          const current = repo.recommendations.listCurrent();
+          if (current.length === 0) console.log('No current recommendations.');
+          for (const r of current) printRecommendation(r);
+          break;
+        }
+        const rc = config.recommend;
+        if (!rc.enabled) {
+          console.log('Note: RECOMMEND_ENABLED is not set, so the server will not run this daily; running once now.');
+        }
+        console.log(
+          `Searching Yahoo! リアルタイム検索${config.enrichment.enabled ? ` and asking ${config.enrichment.model} to pick` : ' (no AI: picks by score)'}...`
+        );
+        const result = await runRecommendations(
+          repo,
+          {
+            search: createYahooSearch(),
+            chat: config.enrichment.enabled ? createChatClient(config.enrichment) : null,
+            log: (m) => console.log(`  ${m}`),
+          },
+          {
+            trigger: 'manual',
+            count: rc.count,
+            minLikes: rc.minLikes,
+            authorMinItems: rc.authorMinItems,
+            regenerateKeywords: rest.includes('--regenerate'),
+          }
+        );
+        console.log(
+          `${result.queryCount} search(es), ${result.candidateCount} candidate(s), ${result.picked} picked${result.usedAi ? ' by AI' : ''}.` +
+            (result.note ? `\nNote: ${result.note}` : '') +
+            ' Save or dismiss them in the web UI (top of the vault).'
+        );
+        for (const r of repo.recommendations.listCurrent()) printRecommendation(r);
+        break;
+      }
+
       default: {
         console.log(`ClipKura CLI
 Usage:
@@ -389,6 +430,7 @@ Usage:
   npm run cli -- export [--legacy]
   npm run cli -- enrich [status | <item-id> | all]
   npm run cli -- propose [--all] | propose list
+  npm run cli -- recommend [--regenerate] | recommend list
   npm run cli -- share project <slug> | share tag <tag> [tag...] [--imported-body] [--memo] [--out <path>] [--publish --days 7]
   npm run cli -- share list | share revoke <id> | share cleanup`);
       }
@@ -396,6 +438,15 @@ Usage:
   } finally {
     db.close();
   }
+}
+
+function printRecommendation(r: Recommendation): void {
+  const text = r.text.replace(/\s+/g, ' ');
+  console.log(`\n#${r.id} [${r.slot}] @${r.author} ♥${r.likes} (${r.sourceKind}: ${r.sourceValue}) ${r.status}`);
+  console.log(`  ${text.length > 140 ? `${text.slice(0, 140)}…` : text}`);
+  if (r.reason) console.log(`  why:  ${r.reason}`);
+  for (const i of r.relatedItems) console.log(`  near: #${i.itemId} ${i.title}`);
+  console.log(`  ${r.url}`);
 }
 
 function printProposal(p: ProjectProposal): void {

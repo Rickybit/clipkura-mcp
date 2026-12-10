@@ -6,6 +6,7 @@ import { VaultRepository } from '../db/vault.js';
 import { createChatClient } from '../enrichment/client.js';
 import { EnrichmentWorker } from '../enrichment/worker.js';
 import { MediaWorker } from '../media/worker.js';
+import { Recommender } from '../recommend/service.js';
 import { loadPresets } from '../presets/load.js';
 import { createGitHubPublisher } from '../share/github.js';
 import { ShareCleaner } from '../share/links.js';
@@ -64,7 +65,9 @@ function main() {
     autoEnrich: config.enrichment.enabled,
     autoFetchImages: config.fetchImages,
   });
-  const app = createApp(repo, config);
+  // One recommender for the daily schedule and the REST routes, so runs never overlap.
+  const recommender = new Recommender(repo, config);
+  const app = createApp(repo, config, { recommender });
 
   // The long-lived server is the process that drains the AI enrichment queue;
   // the stdio MCP server and the CLI only add to it.
@@ -144,9 +147,19 @@ function main() {
               : 'Disabled'
         }`
       );
+      console.log(
+        `  Recommend: ${
+          config.recommend.enabled
+            ? `Enabled (daily at ${config.recommend.time}, ${config.recommend.count} picks${config.enrichment.enabled ? ', chosen by AI' : ', by score (no AI)'})`
+            : config.recommend.disabledReason
+              ? `Disabled (${config.recommend.disabledReason})`
+              : 'Disabled (RECOMMEND_ENABLED=false)'
+        }`
+      );
       console.log('===============================================');
       console.log('');
       worker?.start();
+      recommender.start();
       mediaWorker?.start();
       shareCleaner?.start();
     }
@@ -154,7 +167,7 @@ function main() {
 
   const shutdown = () => {
     server.close();
-    void Promise.all([worker?.stop(), mediaWorker?.stop(), shareCleaner?.stop()]).finally(() => {
+    void Promise.all([worker?.stop(), mediaWorker?.stop(), shareCleaner?.stop(), recommender.stop()]).finally(() => {
       try {
         db.close();
       } catch {

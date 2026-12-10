@@ -178,6 +178,49 @@ export function getEnrichmentConfig(env: NodeJS.ProcessEnv = process.env): Enric
   };
 }
 
+/**
+ * Optional X post recommendations: once a day the server searches Yahoo!
+ * リアルタイム検索 with terms made from the vault (tags, projects, frequent
+ * authors), ranks what it finds by how close it is to the vault, and lets the
+ * AI (when ENRICH_* is set up) pick a few with reasons. Off unless
+ * RECOMMEND_ENABLED=true, because the search terms leave the machine.
+ */
+export interface RecommendConfig {
+  enabled: boolean;
+  /** Why it is off although RECOMMEND_ENABLED=true; null otherwise. */
+  disabledReason: string | null;
+  /** Daily run time, HH:MM in the server's local time. */
+  time: string;
+  hour: number;
+  minute: number;
+  /** Picks per batch, including the one explore pick. */
+  count: number;
+  /** Likes a post from a search term needs (posts by followed accounts need none). */
+  minLikes: number;
+  /** Vault posts an author needs before their account is followed automatically. */
+  authorMinItems: number;
+}
+
+export function getRecommendConfig(env: NodeJS.ProcessEnv = process.env): RecommendConfig {
+  const requested = parseBoolEnv(env.RECOMMEND_ENABLED, false);
+  const rawTime = env.RECOMMEND_TIME?.trim() || '07:00';
+  const m = /^(\d{1,2}):(\d{2})$/.exec(rawTime);
+  const hour = m ? Number(m[1]) : NaN;
+  const minute = m ? Number(m[2]) : NaN;
+  const timeOk = Number.isInteger(hour) && hour >= 0 && hour <= 23 && Number.isInteger(minute) && minute >= 0 && minute <= 59;
+  const disabledReason = requested && !timeOk ? 'RECOMMEND_TIME must look like 07:00' : null;
+  return {
+    enabled: requested && disabledReason === null,
+    disabledReason,
+    time: timeOk ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` : '07:00',
+    hour: timeOk ? hour : 7,
+    minute: timeOk ? minute : 0,
+    count: parseIntEnv(env.RECOMMEND_COUNT, 5, 1, 20),
+    minLikes: parseIntEnv(env.RECOMMEND_MIN_LIKES, 20, 0, 1_000_000),
+    authorMinItems: parseIntEnv(env.RECOMMEND_AUTHOR_MIN_ITEMS, 3, 1, 1000),
+  };
+}
+
 export interface ShareConfig {
   enabled: boolean;
   /** Why sharing is off although SHARE_ENABLED=true; null otherwise. */
@@ -256,6 +299,7 @@ export interface AppConfig {
   briefDecisionStaleDays: number;
   enrichment: EnrichmentConfig;
   share: ShareConfig;
+  recommend: RecommendConfig;
 }
 
 export function getConfig(): AppConfig {
@@ -286,5 +330,6 @@ export function getConfig(): AppConfig {
     briefDecisionStaleDays,
     enrichment: getEnrichmentConfig(),
     share: getShareConfig(),
+    recommend: getRecommendConfig(),
   };
 }

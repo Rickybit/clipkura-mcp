@@ -204,6 +204,100 @@ export interface ProjectProposalsState {
   unassignedCount: number;
 }
 
+/** Where a recommended X post came from: a search term or followed accounts. */
+export type RecommendSourceKind = 'keyword' | 'account';
+/** match: close to the vault. explore: the one deliberately different pick of a batch. */
+export type RecommendationSlot = 'match' | 'explore';
+export type RecommendationStatus = 'pending' | 'saved' | 'dismissed' | 'expired';
+
+/** A vault item a recommendation is close to (shown as its reason, links to the item). */
+export interface RecommendationRelatedItem {
+  itemId: number;
+  title: string;
+  kind: ItemKind;
+}
+
+/** An X post suggested for saving, found on Yahoo! リアルタイム検索. */
+export interface Recommendation {
+  id: number;
+  postId: string;
+  url: string;
+  /** Screen name without @. */
+  author: string;
+  authorName: string | null;
+  text: string;
+  /** "@author: text" of the post it quotes, when it quotes one. */
+  quotedText: string | null;
+  postedAt: string;
+  likes: number;
+  reposts: number;
+  mediaCount: number;
+  sourceKind: RecommendSourceKind;
+  /** The search term, or the account (without @) for account sources. */
+  sourceValue: string;
+  slot: RecommendationSlot;
+  /** The model's one-line reason; null when no AI was used. */
+  reason: string | null;
+  relatedItems: RecommendationRelatedItem[];
+  status: RecommendationStatus;
+  /** The vault item once saved. */
+  itemId: number | null;
+  createdAt: string;
+}
+
+export interface RecommendationRun {
+  id: number;
+  trigger: 'schedule' | 'manual';
+  status: 'running' | 'done' | 'failed';
+  startedAt: string;
+  finishedAt: string | null;
+  /** Why it failed, or a note on a run that fell back (e.g. the AI call failed). */
+  error: string | null;
+  queryCount: number | null;
+  candidateCount: number | null;
+  picked: number | null;
+  usedAi: boolean;
+}
+
+export interface RecommendationsState {
+  enabled: boolean;
+  disabledReason: string | null;
+  /** Whether picks are chosen and explained by the AI (ENRICH_* set up). */
+  aiEnabled: boolean;
+  running: boolean;
+  /** Daily run time (HH:MM, server local time) and the next scheduled run. */
+  scheduleTime: string;
+  nextRunAt: string | null;
+  lastRun: RecommendationRun | null;
+  /** The latest batch's undecided picks plus anything decided from it since. */
+  items: Recommendation[];
+}
+
+export interface RecommendKeywordSource {
+  id: number;
+  value: string;
+  origin: 'auto' | 'manual';
+  enabled: boolean;
+}
+
+export interface RecommendAccountSource {
+  /** Screen name without @. */
+  handle: string;
+  origin: 'auto' | 'manual';
+  enabled: boolean;
+  /** Posts by this account in the vault. */
+  savedCount: number;
+}
+
+export interface RecommendSourcesState {
+  keywords: RecommendKeywordSource[];
+  accounts: RecommendAccountSource[];
+  /** When the AI last made the search terms (null: never, or made from tags). */
+  keywordsGeneratedAt: string | null;
+  /** Vault posts an account needs to be followed automatically. */
+  authorMinItems: number;
+}
+
 export type ShareLinkStatus = 'active' | 'expired' | 'revoked';
 
 /** A share published as a link (an encrypted page on GitHub Pages). */

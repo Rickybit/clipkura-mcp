@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export interface SchemaInitResult {
   previousVersion: number;
@@ -247,6 +247,65 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
     );
 
     CREATE INDEX IF NOT EXISTS idx_project_proposals_status ON project_proposals(status, id);
+
+    -- X post recommendations (schema v8). Search terms and followed accounts
+    -- (auto rows the user switched off are kept so they stay off), one row per
+    -- run, and the posts each run picked. A post is never picked twice.
+    CREATE TABLE IF NOT EXISTS recommend_sources (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL CHECK (kind IN ('keyword', 'account')),
+      value TEXT NOT NULL,
+      origin TEXT NOT NULL CHECK (origin IN ('auto', 'manual')),
+      enabled INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      UNIQUE (kind, value)
+    );
+
+    CREATE TABLE IF NOT EXISTS recommend_state (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS recommendation_runs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      trigger TEXT NOT NULL CHECK (trigger IN ('schedule', 'manual')),
+      status TEXT NOT NULL CHECK (status IN ('running', 'done', 'failed')),
+      started_at TEXT NOT NULL,
+      finished_at TEXT,
+      error TEXT,
+      query_count INTEGER,
+      candidate_count INTEGER,
+      picked INTEGER,
+      used_ai INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS recommendations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      run_id INTEGER REFERENCES recommendation_runs(id) ON DELETE SET NULL,
+      post_id TEXT NOT NULL UNIQUE,
+      url TEXT NOT NULL,
+      author TEXT NOT NULL,
+      author_name TEXT,
+      text TEXT NOT NULL,
+      quoted_text TEXT,
+      posted_at TEXT NOT NULL,
+      likes INTEGER NOT NULL DEFAULT 0,
+      reposts INTEGER NOT NULL DEFAULT 0,
+      media_count INTEGER NOT NULL DEFAULT 0,
+      source_kind TEXT NOT NULL CHECK (source_kind IN ('keyword', 'account')),
+      source_value TEXT NOT NULL,
+      slot TEXT NOT NULL DEFAULT 'match' CHECK (slot IN ('match', 'explore')),
+      reason TEXT,
+      related_item_ids TEXT NOT NULL DEFAULT '[]',
+      score REAL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'saved', 'dismissed', 'expired')),
+      item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL,
+      decided_at TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_recommendations_status ON recommendations(status, id);
+    CREATE INDEX IF NOT EXISTS idx_recommendations_run ON recommendations(run_id);
   `);
 
   let ftsRebuilt = false;

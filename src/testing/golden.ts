@@ -23,7 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { getEnrichmentConfig, getShareConfig, PACKAGE_ROOT, type AppConfig } from '../config.js';
+import { getEnrichmentConfig, getShareConfig, getRecommendConfig, PACKAGE_ROOT, type AppConfig } from '../config.js';
 import { openDatabase } from '../db/schema.js';
 import { VaultRepository } from '../db/vault.js';
 import type { LegacyExportJson } from '../types.js';
@@ -142,6 +142,7 @@ export function createTestConfig(overrides: Partial<AppConfig> = {}): AppConfig 
     briefDecisionStaleDays: 90,
     enrichment: getEnrichmentConfig({}),
     share: getShareConfig({}),
+    recommend: getRecommendConfig({}),
     ...overrides,
   };
 }

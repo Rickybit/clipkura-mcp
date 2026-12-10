@@ -154,6 +154,37 @@ export const AcceptProposalBodySchema = z
   })
   .strip();
 
+export const RunRecommendationsBodySchema = z
+  .object({
+    regenerateKeywords: z.boolean().optional(),
+  })
+  .strip();
+
+export const SaveRecommendationBodySchema = z
+  .object({
+    projectSlug: z.string().trim().max(120).nullable().optional(),
+  })
+  .strip();
+
+/** A search term or an account (screen name, with or without @). */
+export const RecommendSourceBodySchema = z
+  .discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('keyword'),
+      value: z.string().trim().min(2, 'search term is too short').max(40, 'search term is too long'),
+      enabled: z.boolean().optional(),
+    }),
+    z.object({
+      kind: z.literal('account'),
+      value: z
+        .string()
+        .trim()
+        .transform((v) => v.replace(/^@/, ''))
+        .pipe(z.string().regex(/^[A-Za-z0-9_]{1,15}$/, 'not an X screen name')),
+      enabled: z.boolean().optional(),
+    }),
+  ]);
+
 export const AssignProjectItemBodySchema = z
   .object({
     itemId: z.number().int().positive(),

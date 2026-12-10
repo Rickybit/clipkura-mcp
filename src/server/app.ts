@@ -15,6 +15,7 @@ import { registerMediaRoutes } from './routes/media.js';
 import { registerMetaRoutes } from './routes/meta.js';
 import { registerProjectsRoutes } from './routes/projects.js';
 import { registerProposalRoutes } from './routes/proposals.js';
+import { registerRecommendationRoutes } from './routes/recommendations.js';
 import { registerWebRoutes } from './routes/web.js';
 
 export { isLoopbackHost, verifyApiToken } from './middleware/security.js';
@@ -33,6 +34,7 @@ export function createApp(repo: VaultRepository, config: AppConfig, deps: AppDep
   registerImageRoutes(app, ctx);
   registerProjectsRoutes(app, ctx);
   registerProposalRoutes(app, ctx);
+  registerRecommendationRoutes(app, ctx);
   registerShareRoutes(app, ctx);
   registerCaptureRoutes(app, ctx);
   registerBackupRoutes(app, ctx);

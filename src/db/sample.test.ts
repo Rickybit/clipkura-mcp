@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getEnrichmentConfig, getShareConfig, PACKAGE_ROOT, type AppConfig } from '../config.js';
+import { getEnrichmentConfig, getShareConfig, getRecommendConfig, PACKAGE_ROOT, type AppConfig } from '../config.js';
 import { createApp } from '../server/app.js';
 import { EXAMPLE_PRESETS, EXAMPLE_PRESETS_PATH, loadSampleSeed } from '../testing/golden.js';
 import type { LegacyExportJson } from '../types.js';
@@ -136,6 +136,7 @@ test('REST: saving an item clears the sample, and importing the sample into an o
     briefDecisionStaleDays: 90,
     enrichment: getEnrichmentConfig({}),
     share: getShareConfig({}),
+    recommend: getRecommendConfig({}),
   };
   const app = createApp(repo, config);
   try {
