@@ -33,20 +33,29 @@ function decodeJsonStrings(html: string): string[] {
   return out;
 }
 
-function noteKey(text: string): string {
+/** The truncated text without the t.co link and ellipsis X appends to it. */
+function truncatedBody(text: string): string {
   return norm(text)
     .replace(/\s*https?:\/\/t\.co\/\w+\s*$/i, '')
     .replace(/…\s*$/, '')
-    .trim()
-    .slice(0, 120);
+    .trim();
 }
 
+/**
+ * The note's full text, longer than the truncated text without its trailing
+ * link, or null. A note can be barely longer: X counts CJK characters double,
+ * so a Japanese note just over the limit may lose only its last link, with a
+ * media link appended in its place.
+ */
 export function extractNoteFullText(html: string, truncated: string): string | null {
-  const texts = decodeJsonStrings(html).filter((t) => t.length > truncated.length + 20);
-  if (texts.length === 0) return null;
-  const key = noteKey(truncated);
+  const body = truncatedBody(truncated);
+  const key = body.slice(0, 120);
   if (!key) return null;
-  const starts = texts.filter((t) => norm(t).startsWith(key));
+  const truncatedNorm = norm(truncated);
+  const starts = decodeJsonStrings(html).filter((t) => {
+    const n = norm(t);
+    return n.startsWith(key) && n.length > body.length && n !== truncatedNorm;
+  });
   if (starts.length === 0) return null;
   return starts.reduce((best, cur) => (cur.length > best.length ? cur : best), starts[0]);
 }

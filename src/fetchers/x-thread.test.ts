@@ -54,6 +54,24 @@ test('extractNoteFullText recovers full note text from embedded HTML JSON', () =
   assert.equal(extractNoteFullText(html, truncated), full);
 });
 
+test('extractNoteFullText recovers a note that only lost its last link', () => {
+  // A Japanese note just over the weighted limit: syndication drops the final
+  // link and appends the photo's t.co, so the full text is barely longer.
+  const body = '新しいモデルを公開しました！\n\n詳しくはブログをご覧ください！';
+  const truncated = `${body} https://t.co/photo1`;
+  const full = `${body}\n\nhttps://t.co/blog1`;
+  const html = `<script>{"text":${JSON.stringify(truncated)}}{"text":${JSON.stringify(full)}}</script>`;
+  assert.equal(extractNoteFullText(html, truncated), full);
+});
+
+test('extractNoteFullText skips the truncated text and returns null without a fuller one', () => {
+  const truncated = '新しいモデルを公開しました！詳しくは… https://t.co/photo123456';
+  const longer = '新しいモデルを公開しました！詳しくは後日';
+  const withLonger = `{"text":${JSON.stringify(truncated)}}{"text":${JSON.stringify(longer)}}`;
+  assert.equal(extractNoteFullText(withLonger, truncated), longer);
+  assert.equal(extractNoteFullText(`{"text":${JSON.stringify(truncated)}}`, truncated), null);
+});
+
 test('extractArticleFullText parses Draft.js blocks and handles JS escapes', () => {
   const html = `{"content_state":{"blocks":[{"type":"header-one","text":"My Heading"},{"type":"unstyled","text":"First paragraph of the article body with details."}]}}`;
   const result = extractArticleFullText(html, 'Article Title', 'My Heading');

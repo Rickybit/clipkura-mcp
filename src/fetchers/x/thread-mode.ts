@@ -192,7 +192,7 @@ class ThreadWalk {
     if (!target.isNote) return;
     const html = await this.loadPage(target.id, target.author);
     const full = extractNoteFullText(html, target.text);
-    if (full && full.length > target.text.length) {
+    if (full) {
       target.fullText = full;
       const seen = new Set(target.links.map((l) => l.tco));
       for (const link of linksFromHtml(html)) {

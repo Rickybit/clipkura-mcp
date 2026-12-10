@@ -209,6 +209,23 @@ test('thread: walks up, follows self-replies page by page, files replies, comple
   assert.ok(res.digest.includes(`- ${B1} · @bob · `));
 });
 
+test('thread: a Japanese note that only lost its last link gets the link back', async (t) => {
+  const N = ID(150);
+  const body = '新しいモデルを公開しました！\n\n詳しくはブログをご覧ください！';
+  const blog = { tco: 'https://t.co/blog', url: 'https://example.com/blog/model' };
+  const fx = makeX(t, {
+    tweets: [{ id: N, author: 'alice', text: `${body} https://t.co/photo`, note: true }],
+    pages: { [`alice/${N}`]: page({ noteText: `${body}\n\n${blog.tco}`, links: [blog] }) },
+  });
+
+  const res = await fx.run(`https://x.com/alice/status/${N}`);
+
+  assert.equal(res.posts[0].text, `${body}\n\n${blog.url}`);
+  assert.equal(res.posts[0].noteCompleted, true);
+  assert.deepEqual(res.externalLinks, [blog.url]);
+  assert.equal(res.diagnostics.uncompletedLongform, 0);
+});
+
 test('thread: a reply to another author keeps that author as ancestors', async (t) => {
   const A1 = ID(201), B1 = ID(202), B2 = ID(203);
   const fx = makeX(t, {
