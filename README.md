@@ -21,6 +21,7 @@ ClipKura hands the context and decisions of a project to AI agents, backed by th
 - **Fetches what you clip.** X posts and threads without an account or API key, GitHub repositories, Hugging Face model cards and ordinary web pages. Their photos and page images are saved locally and shown in the web UI.
 - **Briefs for agents.** Project briefs pin your decisions, rank items by a focus you write in plain words, stay within a character budget and fence off untrusted text.
 - **AI summaries (optional, off by default).** With a Sakura AI Engine token (the same one [sakura-subagent-mcp](https://github.com/Rickybit/sakura-subagent-mcp) uses) or an OpenAI API key, each item gets a short summary and project and tag suggestions; nothing is applied until you approve it.
+- **Recommendations (optional, off by default).** Each morning it searches X (through Yahoo! JAPAN's real-time search) with terms made from your tags, projects and favourite authors, and shows a few posts close to your vault at the top of it, each with the items it resembles; with AI set up, the AI writes the search terms and picks with reasons.
 - **Share pages.** Turn a project or some tags into one read-only HTML file (titles, links, AI summaries; bodies and memos only if you choose), or into an encrypted, time-limited link on your GitHub Pages.
 - **Backups.** Full JSON backups and online SQLite snapshots.
 
@@ -55,6 +56,7 @@ MCP に対応していないエージェントには、CLI の `export-brief` �
 - X の投稿とスレッド（ログインや API キーなし）、GitHub リポジトリ、Hugging Face のモデルカード、一般の Web ページを取得して保存できます。投稿の写真やページの代表画像も手元に保存して、画面に表示します。
 - プロジェクトごとに、決定事項を先頭に固定し、日本語で書いた focus に合うアイテムを選んで、文字数の上限内で AI 向けのブリーフにまとめます。
 - 任意で、さくらの AI Engine（[sakura-subagent-mcp](https://github.com/Rickybit/sakura-subagent-mcp) と同じトークン）か OpenAI の API キーを設定すると、各アイテムに要約とタグを付け、プロジェクトを提案させられます。保管庫のアイテムから新しいプロジェクトの案を作ることもできます。プロジェクトへの追加と作成は承認するまで反映されません（初期設定はオフ）。
+- 任意で、保管庫のタグ・プロジェクト・よく保存する投稿者をもとに、毎朝 X の投稿を検索して、保管庫に近いものを数件だけ「今日のおすすめ」として表示できます。AI 要約を設定していれば、検索語づくりと選定・理由づけを AI が行います（初期設定はオフ）。
 - プロジェクトやタグを選んで、人に渡せる読むだけのページ（HTML ファイル1つ）にまとめられます。本文やメモは選んだときだけ載せます。GitHub Pages を設定すれば、暗号化した期限付きのリンクとしても渡せます。
 - JSON の完全バックアップと、SQLite のオンラインスナップショットを取れます。
 
@@ -101,7 +103,7 @@ npm start      # http://127.0.0.1:3847
 
 ## X の投稿の取得について
 
-X の投稿はログインや公式 API を使わず、公開されているページと埋め込み用のデータから取得します。X の仕様が変わると取得できなくなることがあります。取得した投稿や記事の著作権はそれぞれの投稿者にあります。個人の調べもの・メモのための道具として、X をはじめ取得先の利用規約に従い、自己責任で使ってください。取得したデータを再配布しないでください。
+X の投稿はログインや公式 API を使わず、公開されているページと埋め込み用のデータから取得します。X の仕様が変わると取得できなくなることがあります。取得した投稿や記事の著作権はそれぞれの投稿者にあります。個人の調べもの・メモのための道具として、X をはじめ取得先の利用規約に従い、自己責任で使ってください。取得したデータを再配布しないでください。おすすめ機能（任意）は Yahoo! リアルタイム検索の画面が使う非公式な API で検索するため、同様に仕様変更で止まることがあり、検索語とアカウント名が Yahoo! JAPAN に送られます。
 
 ## セキュリティ
 

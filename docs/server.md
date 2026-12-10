@@ -49,6 +49,11 @@ tailscale serve --bg 3847
 | `ENRICH_MAX_INPUT_CHARS` | `12000` | AI に渡す本文の最大文字数 |
 | `ENRICH_MAX_TOKENS` | `8192` | 1回の応答の最大トークン数（推論モデルは考える分も含む） |
 | `ENRICH_TIMEOUT_SECONDS` | `180` | 1回の呼び出しのタイムアウト |
+| `RECOMMEND_ENABLED` | `false` | 毎日 X の投稿を検索して、保管庫に近いものを「今日のおすすめ」に出す（[機能の詳細](features.md#x-のおすすめ任意初期設定はオフ)）。検索語とアカウント名が Yahoo! JAPAN に送られます |
+| `RECOMMEND_TIME` | `07:00` | 毎日の実行時刻（サーバーの時刻）。その時刻にサーバーが止まっていた日は、起動したときに実行 |
+| `RECOMMEND_COUNT` | `5` | 1回に出す件数（うち1件は「意外枠」） |
+| `RECOMMEND_MIN_LIKES` | `20` | 検索語で見つけた投稿に求めるいいね数（追っているアカウントの投稿には求めない） |
+| `RECOMMEND_AUTHOR_MIN_ITEMS` | `3` | 保管庫にこの件数以上の投稿がある投稿者を自動で追う |
 
 ## バックアップとスナップショット
 
