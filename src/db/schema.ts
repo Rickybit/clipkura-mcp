@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 export interface SchemaInitResult {
   previousVersion: number;
@@ -227,6 +227,26 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
     );
 
     CREATE INDEX IF NOT EXISTS idx_item_media_queue ON item_media(status, requested_at);
+
+    -- New projects the AI proposes from the vault's items (schema v7). Nothing
+    -- is created until accepted; dismissed rows are kept so the same idea is
+    -- not proposed again. items is JSON: [{ "itemId": 1, "role": "reference" }].
+    CREATE TABLE IF NOT EXISTS project_proposals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      slug TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      goal TEXT NOT NULL DEFAULT '',
+      reason TEXT,
+      items TEXT NOT NULL DEFAULT '[]',
+      model TEXT,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'dismissed')),
+      project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL,
+      decided_at TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_project_proposals_status ON project_proposals(status, id);
   `);
 
   let ftsRebuilt = false;

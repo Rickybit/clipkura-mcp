@@ -132,6 +132,28 @@ export const UpsertProjectBodySchema = z
   })
   .strip();
 
+export const GenerateProposalsBodySchema = z
+  .object({
+    scope: z.enum(['unassigned', 'all']).optional(),
+  })
+  .strip();
+
+export const AcceptProposalBodySchema = z
+  .object({
+    name: z.string().trim().min(1).max(200).optional(),
+    slug: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .regex(/^[a-z0-9][a-z0-9-_]*$/i, 'slug must use letters, numbers, hyphens, or underscores')
+      .optional(),
+    description: z.string().max(2000).optional(),
+    goal: z.string().max(2000).optional(),
+    itemIds: z.array(z.number().int().positive()).max(1000).optional(),
+  })
+  .strip();
+
 export const AssignProjectItemBodySchema = z
   .object({
     itemId: z.number().int().positive(),

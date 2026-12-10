@@ -158,6 +158,50 @@ export interface EnrichmentQueueStats {
   pendingSuggestions: number;
 }
 
+/** Which items a project-proposal run reads: those in no project (default), or every item. */
+export type ProposalScope = 'unassigned' | 'all';
+
+export interface ProjectProposalItem {
+  itemId: number;
+  role: ProjectItemRole;
+  title: string;
+  kind: ItemKind;
+}
+
+/** A new project the AI proposes from the vault's items. Nothing exists until it is accepted. */
+export interface ProjectProposal {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  goal: string;
+  reason: string | null;
+  /** Items that still exist; deleted ones are left out. */
+  items: ProjectProposalItem[];
+  model: string | null;
+  createdAt: string;
+}
+
+export interface ProjectProposalJob {
+  status: 'idle' | 'running' | 'done' | 'failed';
+  scope: ProposalScope | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  error: string | null;
+  /** Items the run read, and proposals it produced (null until it finishes). */
+  candidateCount: number | null;
+  proposed: number | null;
+}
+
+export interface ProjectProposalsState {
+  enabled: boolean;
+  disabledReason: string | null;
+  job: ProjectProposalJob;
+  proposals: ProjectProposal[];
+  /** Items in no project: the pool a default run reads. */
+  unassignedCount: number;
+}
+
 export type ShareLinkStatus = 'active' | 'expired' | 'revoked';
 
 /** A share published as a link (an encrypted page on GitHub Pages). */

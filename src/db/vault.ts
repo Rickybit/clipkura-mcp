@@ -33,6 +33,7 @@ import { ItemRepository } from './repos/items.js';
 import { LinkRepository } from './repos/links.js';
 import { ProjectContextRepository } from './repos/project-context.js';
 import { ProjectRepository } from './repos/projects.js';
+import { ProposalRepository } from './repos/proposals.js';
 import { SearchRepository, type ItemSearchStrategy } from './repos/search.js';
 import { StatsRepository } from './repos/stats.js';
 
@@ -61,6 +62,7 @@ export class VaultRepository {
   readonly enrichment: EnrichmentRepository;
   readonly media: MediaRepository;
   readonly shares: ShareRepository;
+  readonly proposals: ProposalRepository;
   /** The presets this vault runs with (starter projects, role and tag rules). */
   readonly presets: VaultPresets;
   /** Queue saved items for AI enrichment (see requestEnrichment). */
@@ -89,6 +91,7 @@ export class VaultRepository {
     this.enrichment = new EnrichmentRepository(vdb, this.items, this.projects);
     this.media = new MediaRepository(vdb);
     this.shares = new ShareRepository(vdb);
+    this.proposals = new ProposalRepository(vdb, this.projects);
   }
 
   /**

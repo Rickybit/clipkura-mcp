@@ -16,6 +16,7 @@ import type { Project, ProjectContextPack, ProjectDetail, ProjectItemRole } from
 import { api } from '../api';
 import { ROLE_SECTION_LABELS, ROLE_SECTION_ORDER } from '../labels';
 import { copyToClipboard, kindLabel, onActivateKeyDown } from '../utils';
+import { ProjectProposals } from './ProjectProposals';
 import { ShareDialog } from './ShareDialog';
 
 interface ProjectsViewProps {
@@ -508,6 +509,12 @@ export function ProjectsView({
           </div>
         </form>
       )}
+
+      <ProjectProposals
+        onCreated={() => onRefreshProjects()}
+        onOpenProject={(slug) => setSelectedSlug(slug)}
+        onSelectItem={onSelectItem}
+      />
 
       <div className="project-grid">
         {projects.map((p) => (

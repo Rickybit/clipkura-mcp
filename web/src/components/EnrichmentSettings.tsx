@@ -56,7 +56,7 @@ export function EnrichmentSettings({ copiedId, onCopy }: EnrichmentSettingsProps
         4. AI 要約・提案（任意）
       </h3>
       <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
-        保存したアイテムに AI が短い要約を付け、合いそうなプロジェクトとタグを提案します。提案は、アイテムの詳細画面で承認するまで反映されません。
+        保存したアイテムに AI が短い要約とタグを付け、合いそうなプロジェクトを提案します。プロジェクトへの追加は、アイテムの詳細画面で承認するまで反映されません。プロジェクト画面では、保管庫のアイテムから新しいプロジェクトの案も作れます。
       </div>
 
       {error && <div className="alert alert-err">状態を取得できませんでした: {error}</div>}

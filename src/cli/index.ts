@@ -6,6 +6,7 @@ import { openDatabase } from '../db/schema.js';
 import { VaultRepository } from '../db/vault.js';
 import { createChatClient } from '../enrichment/client.js';
 import { EnrichmentWorker } from '../enrichment/worker.js';
+import { generateProjectProposals } from '../enrichment/proposals.js';
 import { loadPresets } from '../presets/load.js';
 import { buildBrief } from '../services/brief.js';
 import { buildShareBundle, type ShareOptions } from '../share/bundle.js';
@@ -19,6 +20,7 @@ import {
   type ShareLinkDays,
 } from '../share/links.js';
 import { fetchForCapture } from '../services/capture.js';
+import type { ProjectProposal } from '../types.js';
 
 const SHARE_USAGE =
   'Usage: cli share project <slug> | cli share tag <tag> [tag...]\n' +
@@ -349,6 +351,32 @@ async function main() {
         break;
       }
 
+      case 'propose': {
+        // Proposals are reviewed in the web UI (Projects); this only produces them.
+        if (rest[0] === 'list') {
+          const pending = repo.proposals.listPending();
+          if (pending.length === 0) console.log('No pending project proposals.');
+          for (const p of pending) printProposal(p);
+          break;
+        }
+        if (!config.enrichment.enabled) {
+          console.error(
+            `AI enrichment is not enabled${config.enrichment.disabledReason ? ` (${config.enrichment.disabledReason})` : ''}. ` +
+              'Set ENRICH_ENABLED=true, ENRICH_PROVIDER (sakura or openai) and ENRICH_API_KEY in .env.'
+          );
+          process.exit(2);
+        }
+        const scope = rest.includes('--all') ? 'all' : 'unassigned';
+        console.log(`Asking ${config.enrichment.model} for project proposals (${scope === 'all' ? 'all items' : 'items in no project'})...`);
+        const result = await generateProjectProposals(repo, createChatClient(config.enrichment), {
+          model: config.enrichment.model,
+          scope,
+        });
+        console.log(`Read ${result.candidateCount} item(s); ${result.proposals.length} proposal(s). Accept or dismiss them in the web UI (Projects).`);
+        for (const p of result.proposals) printProposal(p);
+        break;
+      }
+
       default: {
         console.log(`ClipKura CLI
 Usage:
@@ -360,6 +388,7 @@ Usage:
   npm run cli -- stats
   npm run cli -- export [--legacy]
   npm run cli -- enrich [status | <item-id> | all]
+  npm run cli -- propose [--all] | propose list
   npm run cli -- share project <slug> | share tag <tag> [tag...] [--imported-body] [--memo] [--out <path>] [--publish --days 7]
   npm run cli -- share list | share revoke <id> | share cleanup`);
       }
@@ -367,6 +396,13 @@ Usage:
   } finally {
     db.close();
   }
+}
+
+function printProposal(p: ProjectProposal): void {
+  console.log(`\n#${p.id} ${p.name} (${p.slug}) - ${p.items.length} item(s)`);
+  if (p.goal) console.log(`  goal: ${p.goal}`);
+  if (p.reason) console.log(`  why:  ${p.reason}`);
+  for (const i of p.items) console.log(`  - #${i.itemId} [${i.role}] ${i.title}`);
 }
 
 main().catch((err) => {

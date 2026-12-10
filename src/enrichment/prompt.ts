@@ -14,7 +14,7 @@ import type { ChatMessage } from './client.js';
 
 export class EnrichmentParseError extends Error {}
 
-const ROLES: readonly ProjectItemRole[] = [
+export const ROLES: readonly ProjectItemRole[] = [
   'idea',
   'reference',
   'architecture',
@@ -108,7 +108,7 @@ function stripControl(text: string): string {
   return text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏‪-‮⁦-⁩]/g, '');
 }
 
-function cleanLine(value: unknown, max: number): string | null {
+export function cleanLine(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null;
   const cleaned = stripControl(value).replace(/\s+/g, ' ').trim();
   if (!cleaned) return null;
@@ -123,7 +123,7 @@ function cleanTag(value: unknown): string | null {
   return tag;
 }
 
-function extractJsonObject(text: string): unknown {
+export function extractJsonObject(text: string): unknown {
   const withoutThinking = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
   const start = withoutThinking.indexOf('{');
   const end = withoutThinking.lastIndexOf('}');

@@ -28,6 +28,8 @@ npm run cli -- share cleanup         # 期限切れのページを今すぐ消�
 npm run cli -- enrich            # 待ち・完了・失敗の件数
 npm run cli -- enrich 42         # #42 をいま処理する
 npm run cli -- enrich all        # まだ要約のないアイテム（と失敗したもの）をまとめて処理する
+npm run cli -- propose           # プロジェクトに入っていないアイテムから新しいプロジェクトの案を作る（--all で全アイテム）
+npm run cli -- propose list      # 決めていない案の一覧（作成・見送りは Web 画面のプロジェクトから）
 
 # オンライン SQLite スナップショット作成
 npm run cli -- snapshot
