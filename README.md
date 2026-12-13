@@ -10,7 +10,7 @@
 
 集めた資料をベースに、プロジェクトの文脈と決定事項をAIエージェントに渡すためのツールです。ツイート・技術記事・GitHubリポジトリ・Hugging Faceモデル・アイデアをローカルのSQLiteに蓄積し、MCPでClaude Code / Antigravity / OpenCode / Codex などのAIエージェントに、プロジェクト単位のブリーフとして渡します。
 
-![ClipKura の保管庫の画面。上部は X の今日のおすすめ（架空のサンプルデータ）](docs/images/vault.webp)
+![ClipKura のホーム画面。左は X の今日のおすすめのカード、右に保管庫の件数と最近保存したもの、下にプロジェクト（架空のサンプルデータ）](docs/images/home.webp)
 
 ## About (English)
 
@@ -21,7 +21,8 @@ ClipKura hands the context and decisions of a project to AI agents, backed by th
 - **Fetches what you clip.** X posts and threads without an account or API key, GitHub repositories, Hugging Face model cards and ordinary web pages. Their photos and page images are saved locally and shown in the web UI.
 - **Briefs for agents.** Project briefs pin your decisions, rank items by a focus you write in plain words, stay within a character budget and fence off untrusted text.
 - **AI summaries (optional, off by default).** With a Sakura AI Engine token (the same one [sakura-subagent-mcp](https://github.com/Rickybit/sakura-subagent-mcp) uses) or an OpenAI API key, each item gets a short summary and project and tag suggestions; nothing is applied until you approve it.
-- **Recommendations (optional, off by default).** Each morning it searches X (through Yahoo! JAPAN's real-time search) with terms made from your tags, projects and favourite authors, and shows a few posts close to your vault at the top of it, each with the items it resembles; with AI set up, the AI writes the search terms and picks with reasons.
+- **Recommendations (optional, off by default).** Each morning it searches X (through Yahoo! JAPAN's real-time search) with terms made from your tags, projects and favourite authors, and shows a few posts close to your vault, each with the items it resembles. Swipe a card right to save it or left to dismiss it. With AI set up, the AI writes the search terms and picks with reasons.
+- **A home screen.** Today's picks, counts by kind and status, the latest items and your projects on one page. It can open with the vault instead.
 - **Share pages.** Turn a project or some tags into one read-only HTML file (titles, links, AI summaries; bodies and memos only if you choose), or into an encrypted, time-limited link on your GitHub Pages.
 - **Backups.** Full JSON backups and online SQLite snapshots.
 
@@ -56,7 +57,8 @@ MCP に対応していないエージェントには、CLI の `export-brief` �
 - X の投稿とスレッド（ログインや API キーなし）、GitHub リポジトリ、Hugging Face のモデルカード、一般の Web ページを取得して保存できます。投稿の写真やページの代表画像も手元に保存して、画面に表示します。
 - プロジェクトごとに、決定事項を先頭に固定し、日本語で書いた focus に合うアイテムを選んで、文字数の上限内で AI 向けのブリーフにまとめます。
 - 任意で、さくらの AI Engine（[sakura-subagent-mcp](https://github.com/Rickybit/sakura-subagent-mcp) と同じトークン）か OpenAI の API キーを設定すると、各アイテムに要約とタグを付け、プロジェクトを提案させられます。保管庫のアイテムから新しいプロジェクトの案を作ることもできます。プロジェクトへの追加と作成は承認するまで反映されません（初期設定はオフ）。
-- 任意で、保管庫のタグ・プロジェクト・よく保存する投稿者をもとに、毎朝 X の投稿を検索して、保管庫に近いものを数件だけ「今日のおすすめ」として表示できます。AI 要約を設定していれば、検索語づくりと選定・理由づけを AI が行います（初期設定はオフ）。
+- 任意で、保管庫のタグ・プロジェクト・よく保存する投稿者をもとに、毎朝 X の投稿を検索して、保管庫に近いものを数件だけ「今日のおすすめ」として表示できます。カードを右へスワイプすると保存、左へスワイプすると見送りです。AI 要約を設定していれば、検索語づくりと選定・理由づけを AI が行います（初期設定はオフ）。
+- ホーム画面で、おすすめ・種類と状態ごとの件数・最近保存したもの・プロジェクトを1枚で見渡せます。最初に開く画面は保管庫にも変えられます。
 - プロジェクトやタグを選んで、人に渡せる読むだけのページ（HTML ファイル1つ）にまとめられます。本文やメモは選んだときだけ載せます。GitHub Pages を設定すれば、暗号化した期限付きのリンクとしても渡せます。
 - JSON の完全バックアップと、SQLite のオンラインスナップショットを取れます。
 
