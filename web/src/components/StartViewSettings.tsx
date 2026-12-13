@@ -12,7 +12,7 @@ export function StartViewSettings({ value, onChange }: { value: StartView; onCha
         8. 最初に開く画面
       </h3>
       <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
-        ClipKura を開いたときに最初に出す画面を選べます。次に開いたときから変わります。設定はこのブラウザにだけ保存されます。
+        ClipKura を開いたときに最初に出す画面を選べます。変更は次に開いたときから反映され、このブラウザにだけ保存されます。
       </div>
       <div className="seg-group" role="group" aria-label="最初に開く画面" style={{ alignSelf: 'flex-start' }}>
         <SlidingThumb />

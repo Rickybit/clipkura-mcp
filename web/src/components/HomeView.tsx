@@ -204,9 +204,9 @@ function RecommendTile({
   const { items, lastRun, scheduleTime } = state;
   const emptyText =
     items.length > 0
-      ? `今日のおすすめは、すべて見終わりました。次は ${scheduleTime} に更新します。`
+      ? `今日のおすすめはすべて見終わりました。次は ${scheduleTime} に更新します。`
       : lastRun
-        ? '保管庫に合いそうな新しい投稿は、いまはありません。'
+        ? 'いまは保管庫に合いそうな新しい投稿がありません。'
         : `まだおすすめはありません。毎日 ${scheduleTime} に X を検索して選びます。`;
 
   return (
@@ -404,7 +404,7 @@ function ProjectsTile({
       aside={<MoreLink label={projects.length > limit ? `すべて（${projects.length}）` : 'すべて'} onClick={onShowAll} />}
     >
       {projects.length === 0 ? (
-        <p className="home-empty">まだプロジェクトがありません。作りたいものごとに、参考になるアイテムをまとめられます。</p>
+        <p className="home-empty">まだプロジェクトがありません。作りたいものごとにプロジェクトを作って、参考になるアイテムをまとめられます。</p>
       ) : (
         <div className="home-projects">
           {projects.slice(0, limit).map((p) => (
@@ -457,7 +457,7 @@ function ProposalsTile({
           {job.status === 'running'
             ? 'AI が保管庫を読んでいます…'
             : unassignedCount > 0
-              ? `どのプロジェクトにも入っていないアイテムが ${unassignedCount} 件あります。AI にまとめ方を提案させられます。`
+              ? `どのプロジェクトにも入っていないアイテムが ${unassignedCount} 件あります。AI にまとめ方を提案してもらえます。`
               : 'すべてのアイテムがプロジェクトに入っています。'}
         </p>
       )}
