@@ -1,5 +1,6 @@
 import type { ThemePreference } from '../hooks/useTheme';
 import { TAB_LABELS, type TabView } from '../labels';
+import { SlidingThumb } from './SlidingThumb';
 import { ThemeIcon } from './ThemeIcon';
 
 /**
@@ -20,6 +21,7 @@ export function MobileNavBar({
   return (
     <div className="mobile-nav-bar">
       <div className="seg-group">
+        <SlidingThumb />
         {(Object.keys(TAB_LABELS) as TabView[]).map((tab) => (
           <button
             key={tab}

@@ -5,7 +5,6 @@ import {
   Check,
   ChevronRight,
   Clock,
-  Compass,
   FolderKanban,
   FolderPlus,
   Inbox,
@@ -30,7 +29,7 @@ import { api } from '../api';
 import { useRecommendations } from '../hooks/useRecommendations';
 import { KIND_LABELS, KIND_ORDER } from '../labels';
 import { ago, formatDateTime } from '../utils';
-import { RecommendationCard } from './RecommendationsStrip';
+import { RecommendationDeck } from './RecommendationDeck';
 import { SampleNotice } from './SampleNotice';
 import { VaultImage } from './VaultImage';
 
@@ -40,8 +39,6 @@ const KIND_ICONS: Record<ItemKind, LucideIcon> = {
   idea: Lightbulb,
 };
 
-/** Picks listed under the featured one; the vault tab shows every pick. */
-const MAX_MORE_PICKS = 4;
 const MAX_PROPOSALS_SHOWN = 3;
 /** Statuses listed under the inbox count. */
 const SORTED_STATUSES: ItemStatus[] = ['active', 'reference', 'done'];
@@ -192,7 +189,7 @@ function MoreLink({ label, onClick }: { label: string; onClick: () => void }) {
 
 type LoadedRecommendations = Omit<ReturnType<typeof useRecommendations>, 'state'> & { state: RecommendationsState };
 
-/** One pick in full, to save or pass on; the others wait below it. */
+/** Today's picks as a deck of cards, with the state of the daily run above it. */
 function RecommendTile({
   rec: { state, setState, starting, running, error, refresh },
   projects,
@@ -204,11 +201,13 @@ function RecommendTile({
   onOpenItem: (id: number) => void;
   onSaved: () => void;
 }) {
-  const [featuredId, setFeaturedId] = useState<number | null>(null);
-  const { items, lastRun } = state;
-  const pending = items.filter((r) => r.status === 'pending');
-  const featured = items.find((r) => r.id === featuredId) ?? pending[0] ?? items[0];
-  const others = pending.filter((r) => r.id !== featured?.id);
+  const { items, lastRun, scheduleTime } = state;
+  const emptyText =
+    items.length > 0
+      ? `今日のおすすめは、すべて見終わりました。次は ${scheduleTime} に更新します。`
+      : lastRun
+        ? '保管庫に合いそうな新しい投稿は、いまはありません。'
+        : `まだおすすめはありません。毎日 ${scheduleTime} に X を検索して選びます。`;
 
   return (
     <Tile
@@ -218,9 +217,9 @@ function RecommendTile({
       aside={
         <div className="rec-meta">
           {running ? (
-            <span>選んでいます…（1〜2分）</span>
+            <span className="working-text">選んでいます…（1〜2分）</span>
           ) : (
-            <span>{lastRun?.finishedAt ? `${formatDateTime(lastRun.finishedAt)} 更新` : `毎日 ${state.scheduleTime} に更新`}</span>
+            <span>{lastRun?.finishedAt ? `${formatDateTime(lastRun.finishedAt)} 更新` : `毎日 ${scheduleTime} に更新`}</span>
           )}
           <button
             type="button"
@@ -239,40 +238,14 @@ function RecommendTile({
       {lastRun?.status === 'failed' && !running && (
         <div className="alert alert-err">前回の更新に失敗しました: {lastRun.error}</div>
       )}
-      {featured ? (
-        <RecommendationCard
-          key={featured.id}
-          rec={featured}
-          projects={projects}
-          onOpenItem={onOpenItem}
-          onState={setState}
-          onSaved={() => {
-            // Stay on the saved pick, so its confirmation is seen before moving on.
-            setFeaturedId(featured.id);
-            onSaved();
-          }}
-        />
-      ) : (
-        <p className="home-empty">
-          {lastRun
-            ? '保管庫に合いそうな新しい投稿は、いまはありません。'
-            : `まだおすすめはありません。毎日 ${state.scheduleTime} に X を検索して選びます。`}
-        </p>
-      )}
-      {others.length > 0 && (
-        <ul className="home-list" aria-label="ほかのおすすめ">
-          {others.slice(0, MAX_MORE_PICKS).map((r) => (
-            <li key={r.id}>
-              <button type="button" className="home-pick" onClick={() => setFeaturedId(r.id)}>
-                <span className="home-pick-author">
-                  {r.slot === 'explore' && <Compass size={11} aria-label="意外枠" />}@{r.author}
-                </span>
-                <span className="home-pick-text">{r.text}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <RecommendationDeck
+        items={items}
+        projects={projects}
+        emptyText={emptyText}
+        onOpenItem={onOpenItem}
+        onState={setState}
+        onSaved={onSaved}
+      />
     </Tile>
   );
 }

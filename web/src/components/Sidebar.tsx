@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { Project, TagCount, VaultStats } from '../../../src/types';
 import type { ThemePreference } from '../hooks/useTheme';
 import { TAB_LABELS, type TabView } from '../labels';
+import { SlidingThumb } from './SlidingThumb';
 import { TagChips } from './TagChips';
 
 const NAV_ICONS: Record<TabView, LucideIcon> = {
@@ -69,6 +70,7 @@ export function Sidebar({
       </div>
 
       <nav className="nav-list">
+        <SlidingThumb />
         {(Object.keys(TAB_LABELS) as TabView[]).map((tab) => {
           const Icon = NAV_ICONS[tab];
           return (

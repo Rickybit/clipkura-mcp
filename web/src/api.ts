@@ -242,10 +242,14 @@ export const api = {
   saveRecommendation: (id: number, projectSlug: string | null) =>
     apiFetch<{ itemId: number; created: boolean; fetchError: string | null; state: RecommendationsState }>(
       `/api/recommendations/${id}/save`,
-      { method: 'POST', body: JSON.stringify({ projectSlug }) }
+      // keepalive: a decision may be sent as the page is being closed.
+      { method: 'POST', body: JSON.stringify({ projectSlug }), keepalive: true }
     ),
   dismissRecommendation: (id: number) =>
-    apiFetch<{ state: RecommendationsState }>(`/api/recommendations/${id}/dismiss`, { method: 'POST' }),
+    apiFetch<{ state: RecommendationsState }>(`/api/recommendations/${id}/dismiss`, {
+      method: 'POST',
+      keepalive: true,
+    }),
   getRecommendSources: (signal?: AbortSignal) =>
     apiFetch<RecommendSourcesState>('/api/recommendations/sources', { signal }),
   addRecommendSource: (kind: RecommendSourceKind, value: string) =>

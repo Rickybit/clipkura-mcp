@@ -22,6 +22,7 @@ import { ItemListRow } from './ItemListRow';
 import { RecommendationsStrip } from './RecommendationsStrip';
 import { SampleNotice } from './SampleNotice';
 import { ShareDialog } from './ShareDialog';
+import { SlidingThumb } from './SlidingThumb';
 import { TagChips } from './TagChips';
 
 const KIND_ICONS: Record<ItemKind, LucideIcon> = {
@@ -110,6 +111,7 @@ export function ExploreView({
       <div className="filter-bar">
         <div className="filter-group">
           <div className="seg-group">
+            <SlidingThumb />
             <button
               type="button"
               className={`seg-btn ${kind === '' ? 'active' : ''}`}
@@ -175,6 +177,7 @@ export function ExploreView({
             </select>
           )}
           <div className="seg-group" title="表示切替">
+            <SlidingThumb />
             <button
               type="button"
               className={`seg-btn ${displayMode === 'grid' ? 'active' : ''}`}

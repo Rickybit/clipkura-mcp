@@ -78,6 +78,17 @@
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Hiragino Sans',
     'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace;
+
+  /* Motion (DESIGN.md, section 5). --ease-spring overshoots: only for what a finger let go of. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.42, 1.67, 0.21, 0.9);
+  --dur-press: 100ms;
+  --dur-fast: 150ms;
+  --dur-move: 220ms;
+  --dur-leave: 240ms;
+  --dur-panel: 280ms;
+  --dur-spring: 350ms;
 }
 
 [data-theme='light'] {
@@ -225,6 +236,21 @@ code {
   animation: spin 0.9s linear infinite;
 }
 
+/* Text of something in progress: a light passes over it. */
+.working-text {
+  color: transparent;
+  background: linear-gradient(90deg, var(--ink-tertiary) 35%, var(--ink) 50%, var(--ink-tertiary) 65%) 100% 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: working-sweep 1.8s linear infinite;
+}
+
+@keyframes working-sweep {
+  to {
+    background-position: 0 0;
+  }
+}
+
 /* ==========================================================================
    App Shell & Sidebar
    ========================================================================== */
@@ -284,6 +310,7 @@ code {
 }
 
 .nav-list {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -512,7 +539,7 @@ code {
   background: var(--surface-1);
   color: var(--ink-muted);
   cursor: pointer;
-  transition: background 0.12s, border-color 0.12s, color 0.12s, box-shadow 0.12s;
+  transition: background 0.12s, border-color 0.12s, color 0.12s, box-shadow 0.12s, transform var(--dur-fast) var(--ease-out);
   white-space: nowrap;
   box-shadow: var(--top-highlight);
 }
@@ -521,6 +548,11 @@ code {
   border-color: var(--hairline-strong);
   background: var(--surface-2);
   color: var(--ink);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+  transition-duration: var(--dur-press);
 }
 
 .btn:focus-visible {
@@ -618,6 +650,7 @@ code {
 }
 
 .seg-group {
+  position: relative;
   display: inline-flex;
   align-items: center;
   background: var(--surface-1);
@@ -651,6 +684,33 @@ code {
   border-color: var(--hairline-strong);
   color: var(--ink);
   box-shadow: var(--top-highlight);
+}
+
+/* The highlight of a tab group, sliding to the selected button (SlidingThumb). */
+.sliding-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  box-shadow: var(--top-highlight);
+  pointer-events: none;
+}
+
+.sliding-thumb[data-ready] {
+  transition: transform var(--dur-move) var(--ease-out), width var(--dur-move) var(--ease-out);
+}
+
+.sliding-thumb ~ * {
+  position: relative;
+}
+
+.sliding-thumb ~ .active {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
 }
 
 .pill-toggle {
@@ -1043,6 +1103,13 @@ button.mini-tag {
    Detail Slide-over Drawer & Modal
    ========================================================================== */
 
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+
 .drawer-backdrop {
   position: fixed;
   inset: 0;
@@ -1054,6 +1121,7 @@ button.mini-tag {
 }
 
 .drawer-panel {
+  animation: drawer-in var(--dur-panel) var(--ease-sheet);
   width: min(700px, 100vw);
   height: 100vh;
   height: 100dvh;
@@ -1957,6 +2025,18 @@ button.mini-tag {
   color: var(--ink-muted);
 }
 
+/* New rows settle in, so a saved pick is seen arriving. */
+.home-list > li {
+  transition: opacity var(--dur-move) linear, transform var(--dur-move) var(--ease-out);
+}
+
+@starting-style {
+  .home-list > li {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
 /* Only the dot carries the kind color. */
 .home-count-label {
   display: inline-flex;
@@ -1966,24 +2046,236 @@ button.mini-tag {
   color: inherit;
 }
 
-/* The featured pick sits on the tile itself instead of being a card in a card. */
-.tile-accent .rec-card {
-  flex: 1;
-  padding: 0;
-  border: 0;
-  background: none;
+/* --- Today's picks as a deck: swipe right to save, left to dismiss --- */
+
+/* A card on its way out ends at the tile's edge. */
+.tile-accent {
+  overflow: clip;
 }
 
-.tile-accent .rec-text {
+.deck {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* useSwipe sets --pull (0 to 1), data-pull, data-armed, data-dragging and data-springing here. */
+.deck-stage {
+  --pull: 0;
+  --peek: 8px;
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-height: 280px;
+  padding-bottom: var(--peek);
+}
+
+.deck-card {
+  position: relative;
+  grid-area: 1 / 1;
+  display: flex;
+  min-width: 0;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  transition: transform var(--dur-panel) var(--ease-out), opacity var(--dur-fast) linear;
+}
+
+@starting-style {
+  .deck-card {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.deck-card > .rec-card {
+  flex: 1;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+}
+
+/* The next card shows its lower edge and comes up as the front one is pulled away. */
+.deck-card.is-next {
+  position: absolute;
+  inset: 0 0 var(--peek);
+  overflow: hidden;
+  transform: translateY(calc(var(--peek) * (1 - var(--pull)))) scale(calc(0.96 + 0.04 * var(--pull)));
+  transform-origin: bottom center;
+}
+
+.deck-card.is-next > .rec-card {
+  border-color: var(--hairline-tertiary);
+}
+
+.deck-card.is-next > .rec-card > * {
+  opacity: calc(0.45 + 0.55 * var(--pull));
+}
+
+.deck-card.is-next,
+.deck-card.is-front {
+  background: var(--surface-1);
+  border-radius: var(--radius-lg);
+}
+
+.deck-stage[data-dragging] > .deck-card {
+  cursor: grabbing;
+  transition: none;
+}
+
+/* Let go too early: the card springs back. */
+.deck-stage[data-springing] > .is-front {
+  transition: transform var(--dur-spring) var(--ease-spring);
+}
+
+/* Keeps its own height while the stage glides to the next card's. */
+.deck-card.is-leaving {
+  position: absolute;
+  inset: 0 0 auto;
+  min-height: calc(100% - var(--peek));
+  overflow: hidden;
+  pointer-events: none;
+  transition: transform var(--dur-leave) ease-out;
+}
+
+.deck-card.is-returned {
+  animation: deck-return var(--dur-panel) var(--ease-out);
+}
+
+@keyframes deck-return {
+  from {
+    transform: translateX(var(--from));
+  }
+}
+
+.deck-card .rec-text {
   -webkit-line-clamp: 6;
   font-size: 14.5px;
   line-height: 1.7;
+  cursor: inherit;
 }
-.tile-accent .rec-text-open {
+.deck-card .rec-text-open {
   -webkit-line-clamp: unset;
 }
 
-.tile-accent .home-list {
+/* What letting go will do: fades in with the pull, fills once it will go through. */
+.deck-stamp {
+  position: absolute;
+  top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border: 1px solid;
+  border-radius: 999px;
+  background: var(--surface-4);
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  transform: scale(0.94);
+  pointer-events: none;
+  transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast), color var(--dur-fast);
+}
+
+.deck-stamp-save {
+  left: 12px;
+  border-color: var(--success);
+  color: var(--success-fg);
+}
+
+.deck-stamp-dismiss {
+  right: 12px;
+  border-color: var(--hairline-tertiary);
+  color: var(--ink-muted);
+}
+
+.deck-stage[data-pull='right'] > .is-front > .deck-stamp-save,
+.deck-stage[data-pull='left'] > .is-front > .deck-stamp-dismiss {
+  opacity: var(--pull);
+}
+
+.is-leaving[data-action='save'] > .deck-stamp-save,
+.is-leaving[data-action='dismiss'] > .deck-stamp-dismiss {
+  opacity: 1;
+}
+
+.deck-stage[data-armed] > .is-front > .deck-stamp,
+.is-leaving > .deck-stamp {
+  transform: none;
+}
+
+.deck-stage[data-armed] > .is-front > .deck-stamp-save,
+.is-leaving > .deck-stamp-save {
+  background: var(--success);
+  color: #fff;
+}
+
+.deck-stage[data-armed] > .is-front > .deck-stamp-dismiss,
+.is-leaving > .deck-stamp-dismiss {
+  background: var(--ink-muted);
+  color: var(--surface-1);
+}
+
+.deck-empty {
+  grid-area: 1 / 1;
+  place-self: center;
+  max-width: 26em;
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-subtle);
+}
+
+.deck-empty svg {
+  display: block;
+  margin: 0 auto 8px;
+  color: var(--success);
+}
+
+/* One line of fixed height: the hint, then undo, then the result. */
+.deck-status {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+  padding-bottom: 4px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.deck-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--ink-tertiary);
+}
+
+.deck-failed {
+  color: var(--danger-fg);
+}
+
+.deck-countdown {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--primary);
+  transform-origin: left;
+  animation: deck-countdown linear forwards;
+}
+
+@keyframes deck-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.deck .home-list {
   padding-top: 10px;
   border-top: 1px solid var(--hairline);
 }
@@ -2083,11 +2375,28 @@ button.mini-tag {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
   background: var(--surface-2);
-  transition: border-color 0.14s;
 }
 
 .home-project:hover {
   border-color: var(--accent-border);
+}
+
+/* Press feedback on the tiles' own buttons. */
+.home-project,
+.home-recent,
+.home-pick,
+.home-count,
+.home-more {
+  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast), background var(--dur-fast);
+}
+
+.home-project:active,
+.home-recent:active,
+.home-pick:active,
+.home-count:active,
+.home-more:active {
+  transform: scale(0.98);
+  transition-duration: var(--dur-press);
 }
 
 .home-project-name {
@@ -2144,9 +2453,37 @@ button.mini-tag {
   }
 }
 
+/* Reduced motion: short fades stay, movement goes. Only the finger moves a card. */
 @media (prefers-reduced-motion: reduce) {
-  .home-skeleton > span {
+  .home-skeleton > span,
+  .deck-card.is-returned,
+  .drawer-panel {
     animation: none;
+  }
+  .working-text {
+    animation: none;
+    background-position: 50% 0;
+    background-size: 100% 100%;
+    color: var(--ink-subtle);
+  }
+  .btn,
+  .sliding-thumb[data-ready],
+  .home-list > li,
+  .home-project,
+  .home-recent,
+  .home-pick,
+  .home-count,
+  .home-more {
+    transition-property: opacity, background, border-color, color;
+  }
+  .deck-card,
+  .deck-stage[data-springing] > .is-front {
+    transition: opacity var(--dur-fast) linear;
+  }
+  .deck-card.is-leaving {
+    opacity: 0;
+    transform: none !important;
+    transition: opacity var(--dur-fast) linear;
   }
 }
 

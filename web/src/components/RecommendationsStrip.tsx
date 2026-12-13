@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { Project, Recommendation, RecommendationsState } from '../../../src/types';
 import { api } from '../api';
+import type { RecommendationAction } from '../hooks/useRecommendationDecisions';
 import { useRecommendations } from '../hooks/useRecommendations';
 import { ago, formatDateTime, onActivateKeyDown } from '../utils';
 
@@ -127,27 +128,37 @@ interface RecommendationCardProps {
   rec: Recommendation;
   projects: Project[];
   onOpenItem: (id: number) => void;
-  onState: (state: RecommendationsState) => void;
-  onSaved: () => void;
+  /** Both needed unless `deck` is given: the card then sends its decisions itself. */
+  onState?: (state: RecommendationsState) => void;
+  onSaved?: () => void;
+  /** Set by the home tab's deck, which animates and sends the decision (with undo). */
+  deck?: {
+    projectSlug: string;
+    onProjectSlug: (slug: string) => void;
+    onDecide: (action: RecommendationAction) => void;
+  };
 }
 
 /** One pick with its reason and the save / dismiss actions (the vault strip and the home tab). */
-export function RecommendationCard({ rec: r, projects, onOpenItem, onState, onSaved }: RecommendationCardProps) {
-  const [projectSlug, setProjectSlug] = useState('');
+export function RecommendationCard({ rec: r, projects, onOpenItem, onState, onSaved, deck }: RecommendationCardProps) {
+  const [ownProjectSlug, setOwnProjectSlug] = useState('');
+  const projectSlug = deck?.projectSlug ?? ownProjectSlug;
+  const setProjectSlug = deck?.onProjectSlug ?? setOwnProjectSlug;
   const [busy, setBusy] = useState<'save' | 'dismiss' | null>(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [expanded, setExpanded] = useState(false);
 
   const save = async () => {
+    if (deck) return deck.onDecide('save');
     if (busy) return;
     setBusy('save');
     setError('');
     try {
       const res = await api.saveRecommendation(r.id, projectSlug || null);
       if (res.fetchError) setNote(`スレッドを取得できなかったため、検索結果の本文で保存しました（${res.fetchError}）`);
-      onState(res.state);
-      onSaved();
+      onState?.(res.state);
+      onSaved?.();
     } catch (err) {
       setError(`保存できませんでした: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -156,11 +167,13 @@ export function RecommendationCard({ rec: r, projects, onOpenItem, onState, onSa
   };
 
   const dismiss = async () => {
+    if (deck) return deck.onDecide('dismiss');
     if (busy) return;
     setBusy('dismiss');
     setError('');
     try {
-      onState((await api.dismissRecommendation(r.id)).state);
+      const { state } = await api.dismissRecommendation(r.id);
+      onState?.(state);
     } catch (err) {
       setError(`見送れませんでした: ${err instanceof Error ? err.message : String(err)}`);
       setBusy(null);
@@ -255,7 +268,13 @@ export function RecommendationCard({ rec: r, projects, onOpenItem, onState, onSa
           </>
         ) : (
           <>
-            <button type="button" className="btn btn-sm btn-primary" disabled={busy !== null} onClick={() => void save()}>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              data-decide="save"
+              disabled={busy !== null}
+              onClick={() => void save()}
+            >
               {busy === 'save' ? <Loader2 size={13} className="spin" /> : <Check size={13} />} 保存
             </button>
             {projects.length > 0 && (
@@ -278,6 +297,7 @@ export function RecommendationCard({ rec: r, projects, onOpenItem, onState, onSa
             <button
               type="button"
               className="btn btn-sm btn-icon"
+              data-decide="dismiss"
               disabled={busy !== null}
               onClick={() => void dismiss()}
               title="見送る（似た投稿は今後出にくくなります）"
