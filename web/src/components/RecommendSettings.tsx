@@ -98,7 +98,7 @@ export function RecommendSettings({ copiedId, onCopy }: RecommendSettingsProps) 
       </h3>
       <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
         毎日決まった時刻に、保管庫のタグやプロジェクトから作った検索語と、よく保存するアカウントで Yahoo!
-        リアルタイム検索を引き、保管庫に近い投稿を「保管庫」タブの上部に数件だけ表示します。AI 要約（4.）が有効なら、検索語づくりと最終的な選定・理由づけを AI が行います。保存した投稿は受信箱に入り、見送った投稿は次回から似たものが出にくくなります。
+        リアルタイム検索を引き、保管庫に近い投稿を「ホーム」と「保管庫」に数件だけ表示します。AI 要約（4.）が有効なら、検索語づくりと最終的な選定・理由づけを AI が行います。保存した投稿は受信箱に入り、見送った投稿は次回から似たものが出にくくなります。
       </div>
 
       {error && <div className="alert alert-err">{error}</div>}

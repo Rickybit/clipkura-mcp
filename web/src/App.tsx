@@ -12,6 +12,7 @@ import { useDisplayMode } from './hooks/useDisplayMode';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { useItemSearch } from './hooks/useItemSearch';
 import { useLingering } from './hooks/useLingering';
+import { useStartView } from './hooks/useStartView';
 import { useTheme } from './hooks/useTheme';
 import { useVaultMeta } from './hooks/useVaultMeta';
 import type { TabView } from './labels';
@@ -20,7 +21,8 @@ import type { TabView } from './labels';
 const DRAWER_LEAVE_MS = 240;
 
 export function App() {
-  const [view, setView] = useState<TabView>('explore');
+  const { startView, changeStartView } = useStartView();
+  const [view, setView] = useState<TabView>(startView);
   const { themePref, setThemePref, cycleTheme } = useTheme();
   const { displayMode, setDisplayMode } = useDisplayMode();
   const [error, setError] = useState('');
@@ -128,7 +130,8 @@ export function App() {
             </div>
           )}
 
-          {view === 'home' && (
+          {/* Without the stats there is nothing to show but the error above. */}
+          {view === 'home' && (stats || !error) && (
             <HomeView
               stats={stats}
               projects={projects}
@@ -167,7 +170,9 @@ export function App() {
             />
           )}
 
-          {view === 'settings' && <SettingsView onImported={refreshAll} />}
+          {view === 'settings' && (
+            <SettingsView onImported={refreshAll} startView={startView} onChangeStartView={changeStartView} />
+          )}
         </main>
       </div>
 

@@ -1,17 +1,21 @@
 import React, { useState } from 'react';
 import { Check, Copy, Download, KeyRound, Loader2, Upload } from 'lucide-react';
 import { api, getSavedToken, setSavedToken } from '../api';
+import type { StartView } from '../hooks/useStartView';
 import { copyToClipboard } from '../utils';
 import { EnrichmentSettings } from './EnrichmentSettings';
 import { ImageSettings } from './ImageSettings';
 import { RecommendSettings } from './RecommendSettings';
 import { ShareLinksSettings } from './ShareLinksSettings';
+import { StartViewSettings } from './StartViewSettings';
 
 interface SettingsViewProps {
   onImported: () => void;
+  startView: StartView;
+  onChangeStartView: (view: StartView) => void;
 }
 
-export function SettingsView({ onImported }: SettingsViewProps) {
+export function SettingsView({ onImported, startView, onChangeStartView }: SettingsViewProps) {
   const [token, setToken] = useState(getSavedToken());
   const [tokenSaved, setTokenSaved] = useState(false);
   const [bootstrapProjects, setBootstrapProjects] = useState(true);
@@ -192,6 +196,8 @@ export function SettingsView({ onImported }: SettingsViewProps) {
       <ImageSettings />
 
       <RecommendSettings copiedId={copiedId} onCopy={(id, text) => void copyText(id, text)} />
+
+      <StartViewSettings value={startView} onChange={onChangeStartView} />
 
       <div className="info-panel">
         <h3 style={{ margin: 0, fontSize: 16 }}>
