@@ -21,16 +21,19 @@ import { ShareDialog } from './ShareDialog';
 
 interface ProjectsViewProps {
   projects: Project[];
+  /** Project to open first (chosen on the home tab); the list when null. */
+  initialSlug?: string | null;
   onRefreshProjects: () => void;
   onSelectItem: (id: number) => void;
 }
 
 export function ProjectsView({
   projects,
+  initialSlug = null,
   onRefreshProjects,
   onSelectItem,
 }: ProjectsViewProps) {
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSlug);
   const [sharing, setSharing] = useState(false);
   const [detail, setDetail] = useState<ProjectDetail | null>(null);
   const [brief, setBrief] = useState<ProjectContextPack | null>(null);

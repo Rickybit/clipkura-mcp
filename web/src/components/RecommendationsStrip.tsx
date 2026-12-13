@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -14,9 +14,9 @@ import {
 } from 'lucide-react';
 import type { Project, Recommendation, RecommendationsState } from '../../../src/types';
 import { api } from '../api';
-import { formatDateTime, onActivateKeyDown } from '../utils';
+import { useRecommendations } from '../hooks/useRecommendations';
+import { ago, formatDateTime, onActivateKeyDown } from '../utils';
 
-const POLL_MS = 3000;
 const COLLAPSED_KEY = 'clipkura_recommend_collapsed';
 const MAX_RELATED_SHOWN = 2;
 
@@ -25,15 +25,6 @@ interface RecommendationsStripProps {
   onOpenItem: (id: number) => void;
   /** A pick was saved to the vault (refresh counts and the list). */
   onSaved: () => void;
-}
-
-/** "3時間前" style age of a post. */
-function ago(iso: string): string {
-  const mins = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
-  if (mins < 60) return `${mins}分前`;
-  const hours = Math.round(mins / 60);
-  if (hours < 48) return `${hours}時間前`;
-  return `${Math.round(hours / 24)}日前`;
 }
 
 function compact(n: number): string {
@@ -46,51 +37,14 @@ function compact(n: number): string {
  * optionally a project) or dismissed, which the next runs learn from.
  */
 export function RecommendationsStrip({ projects, onOpenItem, onSaved }: RecommendationsStripProps) {
-  const [state, setState] = useState<RecommendationsState | null>(null);
+  const { state, setState, starting, running, error, refresh } = useRecommendations();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === '1');
-  const [starting, setStarting] = useState(false);
-  const [error, setError] = useState('');
-
-  const load = useCallback(async (signal?: AbortSignal) => {
-    try {
-      setState(await api.getRecommendations(signal));
-    } catch (err) {
-      if (signal?.aborted) return;
-      setError(err instanceof Error ? err.message : String(err));
-    }
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
-
-  const running = state?.running ?? false;
-  useEffect(() => {
-    if (!running) return;
-    const timer = window.setInterval(() => void load(), POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [running, load]);
 
   const toggleCollapsed = () => {
     setCollapsed((v) => {
       localStorage.setItem(COLLAPSED_KEY, v ? '0' : '1');
       return !v;
     });
-  };
-
-  const refresh = async () => {
-    if (starting || running) return;
-    setStarting(true);
-    setError('');
-    try {
-      setState(await api.runRecommendations());
-    } catch (err) {
-      setError(`更新できませんでした: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setStarting(false);
-    }
   };
 
   if (!state || !state.enabled) return null;
@@ -177,7 +131,8 @@ interface RecommendationCardProps {
   onSaved: () => void;
 }
 
-function RecommendationCard({ rec: r, projects, onOpenItem, onState, onSaved }: RecommendationCardProps) {
+/** One pick with its reason and the save / dismiss actions (the vault strip and the home tab). */
+export function RecommendationCard({ rec: r, projects, onOpenItem, onState, onSaved }: RecommendationCardProps) {
   const [projectSlug, setProjectSlug] = useState('');
   const [busy, setBusy] = useState<'save' | 'dismiss' | null>(null);
   const [error, setError] = useState('');

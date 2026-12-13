@@ -2,7 +2,6 @@ import {
   BookOpen,
   ChevronDown,
   ChevronUp,
-  Info,
   LayoutGrid,
   Lightbulb,
   List,
@@ -21,6 +20,7 @@ import { ITEM_STATUS_ORDER, KIND_LABELS, KIND_ORDER, SORT_OPTIONS, type ListSort
 import { ItemCard } from './ItemCard';
 import { ItemListRow } from './ItemListRow';
 import { RecommendationsStrip } from './RecommendationsStrip';
+import { SampleNotice } from './SampleNotice';
 import { ShareDialog } from './ShareDialog';
 import { TagChips } from './TagChips';
 
@@ -101,14 +101,7 @@ export function ExploreView({
         )}
       </div>
 
-      {stats && stats.sampleItems > 0 && (
-        <div className="sample-notice" role="note">
-          <Info size={14} aria-hidden="true" />
-          <span>
-            サンプルデータ（{stats.sampleItems}件）を表示しています。自分のアイテムを追加するか、データを取り込むと、サンプルは自動で削除されます。
-          </span>
-        </div>
-      )}
+      <SampleNotice stats={stats} />
 
       {unfiltered && (
         <RecommendationsStrip projects={projects} onOpenItem={onOpenItem} onSaved={onRecommendationSaved} />

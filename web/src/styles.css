@@ -1739,6 +1739,418 @@ button.mini-tag {
 }
 
 /* ==========================================================================
+   Home (bento grid of the whole vault)
+   ========================================================================== */
+
+/* Columns follow the width of this area, not the window: the sidebar comes and goes. */
+.home {
+  container-type: inline-size;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tile-hero {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+.tile-2 {
+  grid-column: span 2;
+}
+.tile-3 {
+  grid-column: span 3;
+}
+.tile-4 {
+  grid-column: span 4;
+}
+
+@container (max-width: 940px) {
+  .home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tile-hero {
+    grid-row: auto;
+  }
+  .tile-3,
+  .tile-4,
+  .tile-fill {
+    grid-column: span 2;
+  }
+}
+
+@container (max-width: 560px) {
+  .home-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-grid > * {
+    grid-column: auto;
+  }
+}
+
+.home-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xl);
+  background: var(--surface-1);
+  box-shadow: var(--top-highlight);
+}
+
+.home-tile.tile-accent {
+  border-color: var(--accent-border);
+  background: linear-gradient(var(--accent-soft), transparent 60%), var(--surface-1);
+}
+
+.home-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.home-tile-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+}
+
+.home-tile-title svg {
+  color: var(--ink-subtle);
+}
+
+.home-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 4px 4px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-subtle);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.home-more:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.home-number {
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.home-unit {
+  margin-left: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--ink-subtle);
+}
+
+.home-note,
+.home-empty {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--ink-subtle);
+}
+
+.home-note svg {
+  vertical-align: -2px;
+  color: var(--success);
+}
+
+.home-empty p {
+  margin: 0 0 10px;
+}
+
+.home-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Small tiles are as tall as their row: keep their counts on the bottom edge. */
+.home-list-end {
+  margin-top: auto;
+}
+
+.home-split {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+}
+
+.home-split > span {
+  min-width: 4px;
+  border-radius: 2px;
+}
+.home-split > .kind-tweet {
+  background: var(--tweet-dot);
+}
+.home-split > .kind-article {
+  background: var(--article-dot);
+}
+.home-split > .kind-idea {
+  background: var(--idea-dot);
+}
+
+.home-count,
+.home-pick,
+.home-recent,
+.home-project {
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-count,
+.home-pick,
+.home-recent {
+  display: flex;
+  align-items: center;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.home-count:hover,
+.home-pick:hover,
+.home-recent:hover {
+  background: var(--surface-2);
+}
+
+.home-count:focus-visible,
+.home-pick:focus-visible,
+.home-recent:focus-visible,
+.home-project:focus-visible,
+.home-more:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.home-count {
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+/* Only the dot carries the kind color. */
+.home-count-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  color: inherit;
+}
+
+/* The featured pick sits on the tile itself instead of being a card in a card. */
+.tile-accent .rec-card {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.tile-accent .rec-text {
+  -webkit-line-clamp: 6;
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+.tile-accent .rec-text-open {
+  -webkit-line-clamp: unset;
+}
+
+.tile-accent .home-list {
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+}
+
+.home-pick {
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.home-pick-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-subtle);
+}
+
+.home-pick-author svg {
+  flex-shrink: 0;
+  color: var(--warn-fg);
+}
+
+.home-pick-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+
+.home-recent {
+  gap: 11px;
+}
+
+.home-thumb {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+
+.home-thumb > img,
+.home-thumb > div {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.home-recent-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.home-recent-title,
+.home-recent-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-recent-title {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.home-recent-sub {
+  font-size: 12px;
+  color: var(--ink-subtle);
+}
+
+.home-recent-age {
+  flex-shrink: 0;
+  color: var(--ink-tertiary);
+}
+
+.home-projects {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+}
+
+.home-project {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  transition: border-color 0.14s;
+}
+
+.home-project:hover {
+  border-color: var(--accent-border);
+}
+
+.home-project-name {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.home-project-goal {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-subtle);
+}
+
+.home-project-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+  color: var(--ink-tertiary);
+}
+
+.home-proposal {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+
+.home-proposal .mono {
+  flex-shrink: 0;
+  color: var(--ink-tertiary);
+}
+
+.home-skeleton {
+  min-height: 190px;
+}
+
+.home-skeleton > span {
+  height: 10px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-3);
+  animation: home-pulse 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes home-pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-skeleton > span {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
    Responsive / Mobile (Tailscale iPhone & iPad)
    ========================================================================== */
 
@@ -1784,6 +2196,10 @@ button.mini-tag {
     background: var(--surface-1);
     border-bottom: 1px solid var(--hairline);
     overflow-x: auto;
+  }
+  .mobile-nav-bar .seg-btn {
+    padding: 5px 8px;
+    white-space: nowrap;
   }
   .topbar {
     padding: 10px 14px;

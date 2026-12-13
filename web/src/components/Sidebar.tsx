@@ -1,4 +1,4 @@
-import { Archive, FolderKanban, Monitor, Moon, Settings, Sun } from 'lucide-react';
+import { Archive, FolderKanban, House, Monitor, Moon, Settings, Sun } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Project, TagCount, VaultStats } from '../../../src/types';
 import type { ThemePreference } from '../hooks/useTheme';
@@ -6,6 +6,7 @@ import { TAB_LABELS, type TabView } from '../labels';
 import { TagChips } from './TagChips';
 
 const NAV_ICONS: Record<TabView, LucideIcon> = {
+  home: House,
   explore: Archive,
   projects: FolderKanban,
   settings: Settings,
@@ -46,6 +47,7 @@ export function Sidebar({
   onChangeTheme,
 }: SidebarProps) {
   const counts: Record<TabView, number | null> = {
+    home: null,
     explore: stats?.totalItems ?? 0,
     projects: stats?.totalProjects ?? 0,
     settings: null,

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { CaptureModal } from './components/CaptureModal';
 import { ExploreView } from './components/ExploreView';
+import { HomeView, type ItemFilter } from './components/HomeView';
 import { ItemDetailDrawer } from './components/ItemDetailDrawer';
 import { MobileNavBar } from './components/MobileNavBar';
 import { ProjectsView } from './components/ProjectsView';
@@ -22,6 +23,10 @@ export function App() {
   const [mobileTagsOpen, setMobileTagsOpen] = useState(false);
   const [activeItemId, setActiveItemId] = useState<number | null>(null);
   const [showCapture, setShowCapture] = useState(false);
+  /** Project the projects tab opens with, when it is reached from the home tab. */
+  const [projectToOpen, setProjectToOpen] = useState<string | null>(null);
+  /** Goes up whenever the vault changed, so the home tab reloads its own lists. */
+  const [revision, setRevision] = useState(0);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useGlobalShortcuts({
@@ -37,6 +42,24 @@ export function App() {
   const search = useItemSearch(setError);
   const { stats, tags, projects } = meta;
 
+  const changeView = (next: TabView) => {
+    setProjectToOpen(null);
+    setView(next);
+  };
+
+  const openProject = (slug: string) => {
+    setProjectToOpen(slug);
+    setView('projects');
+  };
+
+  /** Show the vault with only this filter on. */
+  const showItems = ({ kind, status }: ItemFilter) => {
+    search.clearFilters();
+    if (kind) search.setKind(kind);
+    if (status) search.setStatusFilter(status);
+    setView('explore');
+  };
+
   const toggleTag = (tag: string) => {
     setView('explore');
     search.toggleTag(tag);
@@ -50,13 +73,14 @@ export function App() {
   const refreshAll = () => {
     void meta.reload();
     search.reload();
+    setRevision((n) => n + 1);
   };
 
   return (
     <div className="app-shell">
       <Sidebar
         view={view}
-        onChangeView={setView}
+        onChangeView={changeView}
         stats={stats}
         projects={projects}
         selectedProject={search.selectedProject}
@@ -73,8 +97,7 @@ export function App() {
         {/* Mobile Nav Bar (Tailscale iPhone/iPad) */}
         <MobileNavBar
           view={view}
-          onChangeView={setView}
-          stats={stats}
+          onChangeView={changeView}
           themePref={themePref}
           onCycleTheme={cycleTheme}
         />
@@ -99,6 +122,20 @@ export function App() {
             </div>
           )}
 
+          {view === 'home' && (
+            <HomeView
+              stats={stats}
+              projects={projects}
+              revision={revision}
+              onOpenItem={setActiveItemId}
+              onOpenProject={openProject}
+              onShowItems={showItems}
+              onShowProjects={() => changeView('projects')}
+              onOpenCapture={() => setShowCapture(true)}
+              onChanged={refreshAll}
+            />
+          )}
+
           {view === 'explore' && (
             <ExploreView
               search={search}
@@ -118,6 +155,7 @@ export function App() {
           {view === 'projects' && (
             <ProjectsView
               projects={projects}
+              initialSlug={projectToOpen}
               onRefreshProjects={refreshAll}
               onSelectItem={(id) => setActiveItemId(id)}
             />

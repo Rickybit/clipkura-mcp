@@ -1,28 +1,22 @@
-import type { VaultStats } from '../../../src/types';
 import type { ThemePreference } from '../hooks/useTheme';
 import { TAB_LABELS, type TabView } from '../labels';
 import { ThemeIcon } from './ThemeIcon';
 
-/** View switcher and theme button shown instead of the sidebar on narrow screens. */
+/**
+ * View switcher and theme button shown instead of the sidebar on narrow screens.
+ * Without item counts: four tabs fill a phone's width, and the views show them.
+ */
 export function MobileNavBar({
   view,
   onChangeView,
-  stats,
   themePref,
   onCycleTheme,
 }: {
   view: TabView;
   onChangeView: (view: TabView) => void;
-  stats: VaultStats | null;
   themePref: ThemePreference;
   onCycleTheme: () => void;
 }) {
-  const counts: Record<TabView, number | null> = {
-    explore: stats?.totalItems ?? 0,
-    projects: stats?.totalProjects ?? 0,
-    settings: null,
-  };
-
   return (
     <div className="mobile-nav-bar">
       <div className="seg-group">
@@ -34,7 +28,6 @@ export function MobileNavBar({
             onClick={() => onChangeView(tab)}
           >
             {TAB_LABELS[tab]}
-            {counts[tab] !== null && ` (${counts[tab]})`}
           </button>
         ))}
       </div>

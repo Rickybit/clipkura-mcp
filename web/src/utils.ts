@@ -68,6 +68,16 @@ export async function copyToClipboard(text: string): Promise<boolean> {
 /**
  * Unified Japanese display label for item kinds across all views.
  */
+/** Age such as "3時間前"; the date itself once it is more than a month old. */
+export function ago(iso: string): string {
+  const mins = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  if (mins < 60) return `${mins}分前`;
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return `${hours}時間前`;
+  const days = Math.round(hours / 24);
+  return days <= 31 ? `${days}日前` : iso.slice(0, 10);
+}
+
 /** Local date and time as YYYY/MM/DD HH:MM. */
 export function formatDateTime(iso: string): string {
   const d = new Date(iso);

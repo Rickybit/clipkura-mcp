@@ -79,8 +79,9 @@ export const SORT_OPTIONS: Array<{ value: ListSort; label: string }> = [
   { value: 'updated', label: '更新が新しい順' },
 ];
 
-export type TabView = 'explore' | 'projects' | 'settings';
+export type TabView = 'home' | 'explore' | 'projects' | 'settings';
 export const TAB_LABELS: Record<TabView, string> = {
+  home: 'ホーム',
   explore: '保管庫',
   projects: 'プロジェクト',
   settings: 'MCP・設定',
