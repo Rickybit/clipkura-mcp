@@ -11,9 +11,13 @@ import { Topbar } from './components/Topbar';
 import { useDisplayMode } from './hooks/useDisplayMode';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { useItemSearch } from './hooks/useItemSearch';
+import { useLingering } from './hooks/useLingering';
 import { useTheme } from './hooks/useTheme';
 import { useVaultMeta } from './hooks/useVaultMeta';
 import type { TabView } from './labels';
+
+/** How long the detail drawer takes to slide out (--dur-leave). */
+const DRAWER_LEAVE_MS = 240;
 
 export function App() {
   const [view, setView] = useState<TabView>('explore');
@@ -22,6 +26,8 @@ export function App() {
   const [error, setError] = useState('');
   const [mobileTagsOpen, setMobileTagsOpen] = useState(false);
   const [activeItemId, setActiveItemId] = useState<number | null>(null);
+  /** The item in the drawer, which is still there for a moment after it was closed. */
+  const drawerItemId = useLingering(activeItemId, DRAWER_LEAVE_MS);
   const [showCapture, setShowCapture] = useState(false);
   /** Project the projects tab opens with, when it is reached from the home tab. */
   const [projectToOpen, setProjectToOpen] = useState<string | null>(null);
@@ -165,9 +171,10 @@ export function App() {
         </main>
       </div>
 
-      {activeItemId !== null && (
+      {drawerItemId !== null && (
         <ItemDetailDrawer
-          itemId={activeItemId}
+          itemId={drawerItemId}
+          closing={activeItemId === null}
           projects={projects}
           isTopLayer={!showCapture}
           onClose={() => setActiveItemId(null)}

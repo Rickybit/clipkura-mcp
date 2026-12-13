@@ -33,6 +33,8 @@ interface ItemDetailDrawerProps {
   itemId: number;
   projects: Project[];
   isTopLayer?: boolean;
+  /** Already closed, only sliding out: it takes no more input. */
+  closing?: boolean;
   onClose: () => void;
   onSelectItem: (id: number) => void;
   onChanged: () => void;
@@ -42,6 +44,7 @@ export function ItemDetailDrawer({
   itemId,
   projects,
   isTopLayer = true,
+  closing = false,
   onClose,
   onSelectItem,
   onChanged,
@@ -95,7 +98,7 @@ export function ItemDetailDrawer({
   );
 
   useEffect(() => {
-    if (!isTopLayer) return;
+    if (!isTopLayer || closing) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -104,7 +107,7 @@ export function ItemDetailDrawer({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isTopLayer, requestClose]);
+  }, [isTopLayer, closing, requestClose]);
 
   const load = useCallback(async () => {
     const seq = ++loadSeqRef.current;
@@ -308,7 +311,7 @@ export function ItemDetailDrawer({
   const safeHref = item ? safeExternalHref(item.url) : null;
 
   return (
-    <div className="drawer-backdrop" onClick={requestClose}>
+    <div className={`drawer-backdrop ${closing ? 'is-closing' : ''}`} inert={closing} onClick={requestClose}>
       <div
         className="drawer-panel"
         role="dialog"

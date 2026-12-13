@@ -1103,10 +1103,38 @@ button.mini-tag {
    Detail Slide-over Drawer & Modal
    ========================================================================== */
 
+/* The drawer leaves the way it came. */
 @keyframes drawer-in {
   from {
     opacity: 0;
     transform: translateX(48px);
+  }
+}
+
+@keyframes drawer-out {
+  to {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+
+@keyframes scrim-in {
+  from {
+    background-color: transparent;
+    backdrop-filter: blur(0);
+  }
+}
+
+@keyframes scrim-out {
+  to {
+    background-color: transparent;
+    backdrop-filter: blur(0);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
   }
 }
 
@@ -1118,6 +1146,16 @@ button.mini-tag {
   z-index: 40;
   display: flex;
   justify-content: flex-end;
+  animation: scrim-in var(--dur-panel) var(--ease-sheet);
+}
+
+.drawer-backdrop.is-closing {
+  pointer-events: none;
+  animation: scrim-out var(--dur-leave) ease-out forwards;
+}
+
+.drawer-backdrop.is-closing > .drawer-panel {
+  animation: drawer-out var(--dur-leave) ease-out forwards;
 }
 
 .drawer-panel {
@@ -2457,8 +2495,13 @@ button.mini-tag {
 @media (prefers-reduced-motion: reduce) {
   .home-skeleton > span,
   .deck-card.is-returned,
-  .drawer-panel {
+  .drawer-backdrop,
+  .drawer-panel,
+  .drawer-backdrop.is-closing > .drawer-panel {
     animation: none;
+  }
+  .drawer-backdrop.is-closing {
+    animation: fade-out var(--dur-fast) linear forwards;
   }
   .working-text {
     animation: none;
