@@ -2,31 +2,17 @@
 
 # ClipKura
 
+日本語 | [English](README.en.md)
+
 [![CI](https://github.com/Rickybit/clipkura-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Rickybit/clipkura-mcp/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Rickybit/clipkura-mcp)](https://github.com/Rickybit/clipkura-mcp/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/Rickybit/clipkura-mcp)](LICENSE)
 
-> *kura*（蔵）は日本語で「蔵・倉庫」のこと。気になった投稿や記事をクリップして、蔵にしまっておく道具です。 / *kura* means a storehouse in Japanese.
+> 名前の「クラ」はものをしまう「蔵」のこと。気になった投稿や記事をクリップして、蔵にしまっておく道具です。
 
 集めた資料をベースに、プロジェクトの文脈と決定事項をAIエージェントに渡すためのツールです。ツイート・技術記事・GitHubリポジトリ・Hugging Faceモデル・アイデアをローカルのSQLiteに蓄積し、MCPでClaude Code / Antigravity / OpenCode / Codex などのAIエージェントに、プロジェクト単位のブリーフとして渡します。
 
 ![ClipKura のホーム画面。左は X の今日のおすすめのカード、右に保管庫の件数と最近保存したもの、下にプロジェクト（架空のサンプルデータ）](docs/images/home.webp)
-
-## About (English)
-
-ClipKura hands the context and decisions of a project to AI agents, backed by the material you collected. It keeps the posts, articles, GitHub repositories, Hugging Face models and ideas you want to keep in a local SQLite database, and gives them to agents such as Claude Code, Cursor or Codex over MCP: as searchable items, and as compact briefs for a project.
-
-- **Runs on your machine.** Node.js **22.16 or later on the 22 line, or 24 or later** (built-in `node:sqlite` with FTS5, no native build) or Docker. Full-text search uses FTS5 trigram, so it works for Japanese.
-- **Safe by default.** It listens on `127.0.0.1`; any other address needs an API token. It works well behind `tailscale serve`.
-- **Fetches what you clip.** X posts and threads without an account or API key, GitHub repositories, Hugging Face model cards and ordinary web pages. Their photos and page images are saved locally and shown in the web UI.
-- **Briefs for agents.** Project briefs pin your decisions, rank items by a focus you write in plain words, stay within a character budget and fence off untrusted text.
-- **AI summaries (optional, off by default).** With a Sakura AI Engine token (the same one [sakura-subagent-mcp](https://github.com/Rickybit/sakura-subagent-mcp) uses) or an OpenAI API key, each item gets a short summary and project and tag suggestions; nothing is applied until you approve it.
-- **Recommendations (optional, off by default).** Each morning it searches X (through Yahoo! JAPAN's real-time search) with terms made from your tags, projects and favourite authors, and shows a few posts close to your vault, each with the items it resembles. Swipe a card right to save it or left to dismiss it. With AI set up, the AI writes the search terms and picks with reasons.
-- **A home screen.** Today's picks, counts by kind and status, the latest items and your projects on one page. It can open with the vault instead.
-- **Share pages.** Turn a project or some tags into one read-only HTML file (titles, links, AI summaries; bodies and memos only if you choose), or into an encrypted, time-limited link on your GitHub Pages.
-- **Backups.** Full JSON backups and online SQLite snapshots.
-
-The web UI and most of this README are in Japanese. To try it: `npm install`, `npm run seed` (optional fictional sample data, removed automatically once you add an item of your own), `npm run build`, `npm start`, then open http://127.0.0.1:3847. MCP setup is under [AIエージェントとのMCP連携](#aiエージェントとのmcp連携). To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## ほかのツールとの違い
 
