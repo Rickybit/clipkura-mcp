@@ -12,6 +12,7 @@ import { useDisplayMode } from './hooks/useDisplayMode';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { useItemSearch } from './hooks/useItemSearch';
 import { useLingering } from './hooks/useLingering';
+import { useSidebar } from './hooks/useSidebar';
 import { useStartView } from './hooks/useStartView';
 import { useTheme } from './hooks/useTheme';
 import { useVaultMeta } from './hooks/useVaultMeta';
@@ -25,6 +26,7 @@ export function App() {
   const [view, setView] = useState<TabView>(startView);
   const { themePref, cycleTheme } = useTheme();
   const { displayMode, setDisplayMode } = useDisplayMode();
+  const { sidebarOpen, toggleSidebar } = useSidebar();
   const [error, setError] = useState('');
   const [mobileTagsOpen, setMobileTagsOpen] = useState(false);
   const [activeItemId, setActiveItemId] = useState<number | null>(null);
@@ -85,8 +87,10 @@ export function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${sidebarOpen ? '' : 'sidebar-closed'}`}>
       <Sidebar
+        open={sidebarOpen}
+        onToggle={toggleSidebar}
         view={view}
         onChangeView={changeView}
         projects={projects}

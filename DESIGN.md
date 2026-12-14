@@ -32,6 +32,7 @@ colors:
     kind-article-dot: "#34d399"
     kind-idea-dot: "#fbbf24"
     picks-glow: ["#dde4f4", "#7c6eb8", "#2a436e"]
+    project-marks: ["#b4552d", "#3f6fc4", "#2f7f58", "#7d5bbf", "#23797f", "#b04a72"]
   light:
     primary: "#5e6ad2"
     primary-hover: "#4e5ac0"
@@ -59,6 +60,7 @@ colors:
     kind-article-dot: "#16a34a"
     kind-idea-dot: "#d97706"
     picks-glow: ["#7c6eb8", "#6088cc"]
+    project-marks: ["#b4552d", "#3f6fc4", "#2f7f58", "#7d5bbf", "#23797f", "#b04a72"]
 
 typography:
   sans: "'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Hiragino Sans', 'Noto Sans JP', sans-serif"
@@ -128,8 +130,8 @@ spacing:
 
 | Level | Dark Surface | Light Surface | Usage |
 |---|---|---|---|
-| 0 (Canvas) | `#181818` | `#f0f0f0` | App background, sidebar, top bar (translucent) |
-| 1 (Panel) | `#212121` | `#ffffff` | Cards, tiles, panels, search box |
+| 0 (Canvas) | `#181818` | `#f0f0f0` | App background, top bar (translucent) |
+| 1 (Panel) | `#212121` | `#ffffff` | Cards, tiles, panels, the sidebar, search box |
 | 2 (Inside a panel / Hover) | `#2a2a2a` | `#f5f5f5` | Cards inside a panel, text fields, hover of a card or row |
 | 3 (Control) | `#363636` | `#e7e7e7` | Buttons, selects, chips, kbd hints, the active nav item, the track of a tab group |
 | Thumb | `#4f4f4f` | `#ffffff` | The selected button of a tab group, on a level 3 track |
@@ -137,12 +139,14 @@ spacing:
 
 - **Spacing** moves in steps of `4px`: `16px` between cards, `20px` inside a card, `24px` inside a panel, `32px` at the sides of the page.
 - **Corners** have three radii, and the inner one is always smaller than the outer one: `16px` for panels and cards, `10px` for controls and cards inside a panel, `6px` for chips and thumbs. Dots, small count and source badges, and the swipe stamps are fully round.
+- **Sidebar**: a panel of its own, `12px` from the edge of the window. The button at its upper right closes it to a strip as wide as its icons (`72px` instead of `264px` with the margin) and opens it again. Open or closed, every icon stays on the same vertical line, and the strip still switches views and filters by project, with the names as tooltips. The brand and the button stay at the top and the settings at the bottom; only what is between them scrolls. Icons in it have a faint fill. Narrow windows (`880px` and less) have the tab bar instead.
 
 ## 3. Typography & Micro-Semantics
 
 - **Japanese + Latin clarity**: Headings use `-0.02em` tracking; Japanese body copy maintains `1.65` line-height for effortless reading of technical summaries.
 - **Monospace metadata**: Item IDs (`#136`), dates (`2026-12-07`), project slugs (`keyboard`), keyboard shortcuts (`⌘K`, `N`), and AI Context Briefs render in monospace.
 - **Kind indicators**: A colored dot before the plain word distinguishes `tweet` (sky), `article` (emerald), and `idea` (amber) without overpowering card titles.
+- **Project marks**: a project in the sidebar has a `20px` square with its first letter, white on one of six muted colors (`--project-1` to `--project-6`, above 4.5:1, the same in both themes). The color follows the project's ID, so it never changes. They tell projects apart in the closed sidebar; nothing else uses these colors.
 - **Memo callouts**: Personal action memos (`自作キーボードの参考に`, `後でやる`) sit on a faint warm tint (`warn-bg`) instead of a bright solid yellow fill.
 
 ## 4. Interaction & Keyboard Ergonomics
@@ -170,6 +174,7 @@ Motion shows where something came from or went; it never delays an action. The t
 - **Enter**: from `scale(0.96)` and transparent, never from `scale(0)`.
 - **Leave**: the way it came, a little faster. The detail drawer slides back out to the right, and what is behind it can be used at once.
 - **Open and fold** (`useFold`, `glideHeight`): what folds away glides its height with the timing of the drawer, so what is below follows instead of jumping: the text of a pick, the picks at the top of the vault. Toggled halfway, it turns around from where it is.
+- **Sidebar**: its width glides with the timing of the drawer and the page follows. Labels fade, icons do not move, and the button travels with the edge it sits on.
 - **Come and go** (`useGlidingPlaces`): a dismissed card slides out, then the others glide to their new place. A pick chosen from the list comes up from there, and the one it covers waits right behind it.
 - **Tab groups**: one highlight slides to the selected button (`SlidingThumb`) instead of each button having its own.
 - **Swipe** (`useSwipe`, today's picks on the home tab): the card follows the finger without easing, and a stamp says what letting go will do. It goes through past `30%` of the width (at most `130px`) or on a flick, and springs back otherwise. Every swipe has a button that does the same, and can be undone for 5 seconds.

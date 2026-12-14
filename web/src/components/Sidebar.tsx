@@ -1,6 +1,7 @@
-import { Archive, FolderKanban, House, Settings } from 'lucide-react';
+import { Archive, FolderKanban, House, PanelLeft, Settings } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Project, TagCount } from '../../../src/types';
+import { useLingering } from '../hooks/useLingering';
 import { TAB_LABELS, type TabView } from '../labels';
 import { SlidingThumb } from './SlidingThumb';
 import { TagChips } from './TagChips';
@@ -11,8 +12,18 @@ const NAV_ICONS: Record<TabView, LucideIcon> = {
   projects: FolderKanban,
   settings: Settings,
 };
+/** The settings have their own place at the lower end. */
+const MAIN_TABS = (Object.keys(TAB_LABELS) as TabView[]).filter((tab) => tab !== 'settings');
+
+/** How many --project-N colors styles.css has. */
+const PROJECT_COLORS = 6;
+/** How long the sidebar takes to close (--dur-leave). */
+const CLOSE_MS = 240;
 
 interface SidebarProps {
+  /** Closed, only the icons are left. */
+  open: boolean;
+  onToggle: () => void;
   view: TabView;
   onChangeView: (view: TabView) => void;
   projects: Project[];
@@ -25,6 +36,8 @@ interface SidebarProps {
 
 /** Desktop sidebar: brand, views, project filters and frequent tags. */
 export function Sidebar({
+  open,
+  onToggle,
   view,
   onChangeView,
   projects,
@@ -34,65 +47,96 @@ export function Sidebar({
   selectedTags,
   onToggleTag,
 }: SidebarProps) {
+  const showTags = useLingering(open || null, CLOSE_MS);
+  const toggleLabel = open ? 'メニューを閉じる' : 'メニューを開く';
+
+  const tabButton = (tab: TabView) => {
+    const Icon = NAV_ICONS[tab];
+    return (
+      <button
+        key={tab}
+        type="button"
+        className={`nav-btn ${view === tab ? 'active' : ''}`}
+        title={open ? undefined : TAB_LABELS[tab]}
+        onClick={() => onChangeView(tab)}
+      >
+        <Icon size={16} aria-hidden="true" />
+        <span className="nav-label">{TAB_LABELS[tab]}</span>
+        {tab === 'settings' && (
+          <span className="pill-count" aria-hidden="true">
+            v{__APP_VERSION__}
+          </span>
+        )}
+      </button>
+    );
+  };
+
   return (
-    <aside className="sidebar">
-      <div className="brand">
-        <div className="brand-left">
-          <img className="brand-icon" src="/favicon.svg" alt="" width={30} height={30} />
-          <div>
-            <div className="brand-title">ClipKura</div>
-            <div className="brand-sub">Knowledge × AI Agent</div>
+    <aside className="sidebar" id="sidebar">
+      <div className="sidebar-panel">
+        <div className="brand">
+          <div className="brand-name">
+            <img src="/favicon.svg" alt="" width={28} height={28} />
+            ClipKura
           </div>
+          <button
+            type="button"
+            className="sidebar-toggle"
+            onClick={onToggle}
+            aria-expanded={open}
+            aria-controls="sidebar"
+            aria-label={toggleLabel}
+            title={toggleLabel}
+          >
+            <PanelLeft size={16} />
+          </button>
         </div>
-        <span className="mono" style={{ color: 'var(--ink-tertiary)', fontSize: 11 }}>
-          v{__APP_VERSION__}
-        </span>
-      </div>
 
-      <nav className="nav-list">
-        <SlidingThumb />
-        {(Object.keys(TAB_LABELS) as TabView[]).map((tab) => {
-          const Icon = NAV_ICONS[tab];
-          return (
-            <button
-              key={tab}
-              type="button"
-              className={`nav-btn ${view === tab ? 'active' : ''}`}
-              onClick={() => onChangeView(tab)}
-            >
-              <span className="nav-left">
-                <Icon size={15} /> {TAB_LABELS[tab]}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
+        <nav className="nav-list">
+          <SlidingThumb />
+          {MAIN_TABS.map(tabButton)}
+        </nav>
 
-      <div>
-        <div className="sidebar-section-title">プロジェクトで絞り込む</div>
-        <div className="nav-list">
-          {projects.map((p) => (
-            <button
-              type="button"
-              key={p.slug}
-              className={`nav-btn ${view === 'explore' && selectedProject === p.slug ? 'active' : ''}`}
-              style={{ padding: '6px 12px', fontSize: 13 }}
-              onClick={() => onToggleProject(p.slug)}
-            >
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {p.name}
-              </span>
-              <span className="pill-count">{p.itemCount ?? 0}</span>
-            </button>
-          ))}
+        <div className="sidebar-scroll">
+          <div>
+            <div className="sidebar-section-title">プロジェクトで絞り込む</div>
+            <div className="nav-list">
+              {projects.map((p) => (
+                <button
+                  type="button"
+                  key={p.slug}
+                  className={`nav-btn ${view === 'explore' && selectedProject === p.slug ? 'active' : ''}`}
+                  title={open ? undefined : p.name}
+                  onClick={() => onToggleProject(p.slug)}
+                >
+                  <span
+                    className="project-mark"
+                    style={{ background: `var(--project-${(p.id % PROJECT_COLORS) + 1})` }}
+                    aria-hidden="true"
+                  >
+                    {[...p.name][0]}
+                  </span>
+                  <span className="nav-label">{p.name}</span>
+                  <span className="pill-count">{p.itemCount ?? 0}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {showTags && (
+            <div inert={!open}>
+              <div className="sidebar-section-title">よく使うタグ</div>
+              <div className="tag-cloud">
+                <TagChips tags={tags} limit={26} selectedTags={selectedTags} onToggleTag={onToggleTag} />
+              </div>
+            </div>
+          )}
         </div>
-      </div>
 
-      <div>
-        <div className="sidebar-section-title">よく使うタグ</div>
-        <div className="tag-cloud">
-          <TagChips tags={tags} limit={26} selectedTags={selectedTags} onToggleTag={onToggleTag} />
-        </div>
+        <nav className="nav-list" aria-label="設定">
+          <SlidingThumb />
+          {tabButton('settings')}
+        </nav>
       </div>
     </aside>
   );
