@@ -23,7 +23,7 @@ const DRAWER_LEAVE_MS = 240;
 export function App() {
   const { startView, changeStartView } = useStartView();
   const [view, setView] = useState<TabView>(startView);
-  const { themePref, setThemePref, cycleTheme } = useTheme();
+  const { themePref, cycleTheme } = useTheme();
   const { displayMode, setDisplayMode } = useDisplayMode();
   const [error, setError] = useState('');
   const [mobileTagsOpen, setMobileTagsOpen] = useState(false);
@@ -89,15 +89,12 @@ export function App() {
       <Sidebar
         view={view}
         onChangeView={changeView}
-        stats={stats}
         projects={projects}
         selectedProject={search.selectedProject}
         onToggleProject={toggleProject}
         tags={tags}
         selectedTags={search.selectedTags}
         onToggleTag={toggleTag}
-        themePref={themePref}
-        onChangeTheme={setThemePref}
       />
 
       {/* Main Content */}
@@ -158,6 +155,7 @@ export function App() {
               onToggleTag={toggleTag}
               onOpenItem={setActiveItemId}
               onRecommendationSaved={refreshAll}
+              picksOnHome={startView === 'home'}
             />
           )}
 

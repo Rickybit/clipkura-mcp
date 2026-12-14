@@ -62,7 +62,6 @@ export function Topbar({
           className="kbd"
           style={{
             background: 'rgba(255,255,255,0.16)',
-            borderColor: 'rgba(255,255,255,0.22)',
             color: 'var(--on-primary)',
           }}
         >

@@ -47,5 +47,5 @@ export function useTheme() {
     setThemePref((cur) => (cur === 'dark' ? 'light' : cur === 'light' ? 'system' : 'dark'));
   }, []);
 
-  return { themePref, setThemePref, cycleTheme };
+  return { themePref, cycleTheme };
 }

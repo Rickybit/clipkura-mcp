@@ -23,6 +23,8 @@ const MAX_RELATED_SHOWN = 2;
 
 interface RecommendationsStripProps {
   projects: Project[];
+  /** Used until the strip was opened or folded by hand. */
+  startFolded: boolean;
   onOpenItem: (id: number) => void;
   /** A pick was saved to the vault (refresh counts and the list). */
   onSaved: () => void;
@@ -37,9 +39,9 @@ function compact(n: number): string {
  * server has recommendations on; each pick can be saved (to the inbox, and
  * optionally a project) or dismissed, which the next runs learn from.
  */
-export function RecommendationsStrip({ projects, onOpenItem, onSaved }: RecommendationsStripProps) {
+export function RecommendationsStrip({ projects, startFolded, onOpenItem, onSaved }: RecommendationsStripProps) {
   const { state, setState, starting, running, error, refresh } = useRecommendations();
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === '1');
+  const [collapsed, setCollapsed] = useState(() => (localStorage.getItem(COLLAPSED_KEY) ?? (startFolded ? '1' : '0')) === '1');
 
   const toggleCollapsed = () => {
     setCollapsed((v) => {

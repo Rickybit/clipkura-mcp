@@ -250,7 +250,7 @@ function ProposalCard({ proposal: p, disabled, onSelectItem, onAccepted, onDismi
               {description && <div style={{ fontSize: 13, marginTop: 4 }}>{description}</div>}
               {goal && (
                 <div className="row" style={{ gap: 6, alignItems: 'flex-start', fontSize: 13, marginTop: 2 }}>
-                  <Target size={13} color="var(--primary-hover)" style={{ marginTop: 3, flexShrink: 0 }} />
+                  <Target size={13} color="var(--accent-fg)" style={{ marginTop: 3, flexShrink: 0 }} />
                   <span>{goal}</span>
                 </div>
               )}

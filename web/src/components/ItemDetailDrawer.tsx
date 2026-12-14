@@ -25,7 +25,7 @@ import {
   ROLE_LABELS,
   ROLE_SELECT_ORDER,
 } from '../labels';
-import { kindLabel, onActivateKeyDown, safeExternalHref } from '../utils';
+import { kindLabel, onActivateKeyDown, safeExternalHref, titleWithoutAuthor } from '../utils';
 import { EnrichmentPanel } from './EnrichmentPanel';
 import { ItemImagesPanel } from './ItemImagesPanel';
 
@@ -375,7 +375,7 @@ export function ItemDetailDrawer({
                 </div>
                 {!editing && (
                   <h2 style={{ margin: 0, fontSize: 17.5, letterSpacing: '-0.02em', lineHeight: 1.4 }}>
-                    {item.title}
+                    {titleWithoutAuthor(item)}
                   </h2>
                 )}
               </div>
@@ -609,7 +609,7 @@ export function ItemDetailDrawer({
                           <span className="kind-dot" />
                           {kindLabel(link.otherItem.kind)}
                         </span>
-                        <span style={{ fontSize: 11, color: 'var(--primary-hover)', fontWeight: 600 }}>
+                        <span style={{ fontSize: 11, color: 'var(--accent-fg)', fontWeight: 600 }}>
                           {RELATION_LABELS[link.relation] || link.relation}
                         </span>
                         <span className="mono" style={{ fontSize: 11, color: 'var(--ink-tertiary)' }}>

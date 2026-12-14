@@ -1,6 +1,6 @@
 import { Link2 } from 'lucide-react';
 import type { VaultItem } from '../../../src/types';
-import { kindLabel, onActivateKeyDown } from '../utils';
+import { bodyAfterTitle, kindLabel, onActivateKeyDown, titleWithoutAuthor } from '../utils';
 import { VaultImage } from './VaultImage';
 
 /** One item in the card grid; its tags filter the list without opening the item. */
@@ -13,6 +13,10 @@ export function ItemCard({
   onOpen: (id: number) => void;
   onToggleTag: (tag: string) => void;
 }) {
+  const title = titleWithoutAuthor(item);
+  // A search snippet is shown as it is: it was cut around the match.
+  const excerpt = item.snippet || bodyAfterTitle(title, item.body);
+
   return (
     <article
       className="item-card"
@@ -61,13 +65,15 @@ export function ItemCard({
         </div>
       )}
 
-      <h3 className="card-title">{item.title}</h3>
+      <h3 className="card-title">{title}</h3>
 
       {item.memo && <div className="card-memo">{item.memo}</div>}
 
-      <p className="card-excerpt">
-        {item.snippet || (item.body.length > 360 ? `${item.body.slice(0, 360)}…` : item.body)}
-      </p>
+      {excerpt && (
+        <p className="card-excerpt">
+          {!item.snippet && excerpt.length > 360 ? `${excerpt.slice(0, 360)}…` : excerpt}
+        </p>
+      )}
 
       <div className="card-footer">
         <div className="mini-tags">

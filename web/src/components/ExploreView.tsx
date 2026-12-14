@@ -44,6 +44,8 @@ interface ExploreViewProps {
   onOpenItem: (id: number) => void;
   /** A recommended post was saved into the vault. */
   onRecommendationSaved: () => void;
+  /** The app opens with the home tab, which shows the picks: keep them folded here. */
+  picksOnHome: boolean;
 }
 
 /** The vault tab: filters, active filter chips, and the item results as cards or a list. */
@@ -59,6 +61,7 @@ export function ExploreView({
   onToggleTag,
   onOpenItem,
   onRecommendationSaved,
+  picksOnHome,
 }: ExploreViewProps) {
   const { items, total, loading, loadingMore, selectedTags, selectedProject, kind } = search;
   // Recommendations belong to the unfiltered vault view; any search or filter hides them.
@@ -105,7 +108,12 @@ export function ExploreView({
       <SampleNotice stats={stats} />
 
       {unfiltered && (
-        <RecommendationsStrip projects={projects} onOpenItem={onOpenItem} onSaved={onRecommendationSaved} />
+        <RecommendationsStrip
+          projects={projects}
+          startFolded={picksOnHome}
+          onOpenItem={onOpenItem}
+          onSaved={onRecommendationSaved}
+        />
       )}
 
       <div className="filter-bar">
@@ -159,9 +167,7 @@ export function ExploreView({
         </div>
 
         <div className="filter-group">
-          <span className="mono" style={{ color: 'var(--ink-subtle)' }}>
-            {items.length} / {total} items
-          </span>
+          {search.hasActiveFilters && <span className="filter-total">{total.toLocaleString('ja-JP')} 件</span>}
           {!search.debouncedQuery && (
             <select
               className="select-input"

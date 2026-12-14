@@ -317,7 +317,7 @@ export function ProjectsView({
               {detail.description && <p style={{ margin: 0 }}>{detail.description}</p>}
               {detail.goal && (
                 <div className="row" style={{ gap: 6, alignItems: 'flex-start' }}>
-                  <Target size={14} color="var(--primary-hover)" style={{ marginTop: 3, flexShrink: 0 }} />
+                  <Target size={14} color="var(--accent-fg)" style={{ marginTop: 3, flexShrink: 0 }} />
                   <div>
                     <strong>ゴール:</strong> {detail.goal}
                   </div>
@@ -341,7 +341,7 @@ export function ProjectsView({
         <div className="info-panel">
           <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
             <div className="row">
-              <Sparkles size={15} color="var(--primary-hover)" />
+              <Sparkles size={15} color="var(--accent-fg)" />
               <h3 style={{ margin: 0, fontSize: 15.5, letterSpacing: '-0.015em' }}>
                 AIエージェント向けコンテキストブリーフ
               </h3>
@@ -420,7 +420,7 @@ export function ProjectsView({
                         <div
                           key={note}
                           className="card-memo"
-                          style={{ color: 'var(--warn-fg)', background: 'var(--warn-bg)', borderColor: 'var(--warn-border)' }}
+                          style={{ color: 'var(--warn-fg)', background: 'var(--warn-bg)' }}
                         >
                           <TriangleAlert size={11} style={{ flexShrink: 0 }} />
                           <span>{note}</span>

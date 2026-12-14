@@ -28,7 +28,7 @@ import type {
 import { api } from '../api';
 import { useRecommendations } from '../hooks/useRecommendations';
 import { KIND_LABELS, KIND_ORDER } from '../labels';
-import { ago, formatDateTime } from '../utils';
+import { ago, formatDateTime, titleWithoutAuthor } from '../utils';
 import { RecommendationDeck } from './RecommendationDeck';
 import { SampleNotice } from './SampleNotice';
 import { VaultImage } from './VaultImage';
@@ -366,7 +366,7 @@ function RecentTile({
                     {item.images?.length ? <VaultImage src={item.images[0].url} alt="" /> : <Icon size={15} aria-hidden="true" />}
                   </span>
                   <span className="home-recent-main">
-                    <span className="home-recent-title">{item.title}</span>
+                    <span className="home-recent-title">{titleWithoutAuthor(item)}</span>
                     <span className="home-recent-sub">
                       {KIND_LABELS[item.kind]}
                       {item.author && ` ・ ${item.author}`}

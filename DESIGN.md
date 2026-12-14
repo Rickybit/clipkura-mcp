@@ -1,8 +1,8 @@
 ---
-version: 1.0
+version: 2.0
 name: ClipKura-design-system
 inspired_by: VoltAgent/awesome-design-md (linear.app/DESIGN.md)
-description: "A quietly luxurious, software-craft knowledge workspace inspired by Linear's dark-first design system from VoltAgent/awesome-design-md. Built around a near-black obsidian canvas (#08090a), a four-step charcoal surface ladder (#0f1011 -> #141516 -> #18191a -> #1f2023), 1px hairline borders (#23252a), light gray ink (#f7f8f8), and restrained Linear lavender-blue (#5e6ad2) as the single primary accent. Includes a harmonized light theme parity layer so users can switch seamlessly between Dark, Light, and System modes."
+description: "A quiet, software-craft knowledge workspace that grew out of Linear's dark-first design system from VoltAgent/awesome-design-md. Neutral gray surfaces (#181818 -> #212121 -> #2a2a2a -> #363636) separate things by fill instead of by line, light gray ink (#f5f5f5) carries the text, and a restrained lavender-blue (#5e6ad2) is the single accent. Spacing moves in steps of 4px, and corners come in three radii, smaller inside than outside. A light theme uses the same ladder, so users can switch between Dark, Light, and System modes."
 
 colors:
   dark:
@@ -10,57 +10,53 @@ colors:
     primary-hover: "#7480e8"
     primary-focus: "#5e69d1"
     on-primary: "#ffffff"
+    accent-fg: "#9aa4f4"
     accent-soft: "rgba(94, 106, 210, 0.14)"
-    accent-border: "rgba(94, 106, 210, 0.35)"
-    canvas: "#08090a"
-    surface-1: "#0f1011"
-    surface-2: "#141516"
-    surface-3: "#18191a"
-    surface-4: "#1f2023"
-    hairline: "#23252a"
-    hairline-strong: "#34343a"
-    hairline-tertiary: "#3e3e44"
-    ink: "#f7f8f8"
-    ink-muted: "#d0d6e0"
-    ink-subtle: "#8a8f98"
-    ink-tertiary: "#8b919c"
+    focus-ring: "#9aa4f4"
+    canvas: "#181818"
+    surface-1: "#212121"
+    surface-2: "#2a2a2a"
+    surface-3: "#363636"
+    surface-4: "#212121"
+    thumb: "#4f4f4f"
+    hairline-strong: "#4a4a4a"
+    hairline-tertiary: "#585858"
+    ink: "#f5f5f5"
+    ink-muted: "#d0d0d0"
+    ink-subtle: "#adadad"
+    ink-tertiary: "#a3a3a3"
     semantic-success: "#27a644"
     semantic-warn: "#e5a00d"
     semantic-danger: "#e5484d"
-    kind-tweet-bg: "rgba(56, 189, 248, 0.12)"
-    kind-tweet-fg: "#7dd3fc"
-    kind-article-bg: "rgba(52, 211, 153, 0.12)"
-    kind-article-fg: "#6ee7b7"
-    kind-idea-bg: "rgba(251, 191, 36, 0.12)"
-    kind-idea-fg: "#fcd34d"
+    kind-tweet-dot: "#38bdf8"
+    kind-article-dot: "#34d399"
+    kind-idea-dot: "#fbbf24"
   light:
     primary: "#5e6ad2"
     primary-hover: "#4e5ac0"
     primary-focus: "#5e69d1"
     on-primary: "#ffffff"
+    accent-fg: "#4e5ac0"
     accent-soft: "rgba(94, 106, 210, 0.10)"
-    accent-border: "rgba(94, 106, 210, 0.28)"
-    canvas: "#f7f8fa"
+    focus-ring: "#4e5ac0"
+    canvas: "#f0f0f0"
     surface-1: "#ffffff"
-    surface-2: "#f1f3f6"
-    surface-3: "#e8ebf0"
+    surface-2: "#f5f5f5"
+    surface-3: "#e7e7e7"
     surface-4: "#ffffff"
-    hairline: "#e3e6ee"
-    hairline-strong: "#ccd1dc"
-    hairline-tertiary: "#b6bccb"
-    ink: "#111318"
-    ink-muted: "#3b4252"
-    ink-subtle: "#646d7d"
-    ink-tertiary: "#5c6473"
+    thumb: "#ffffff"
+    hairline-strong: "#cfcfcf"
+    hairline-tertiary: "#b8b8b8"
+    ink: "#141414"
+    ink-muted: "#3d3d3d"
+    ink-subtle: "#636363"
+    ink-tertiary: "#666666"
     semantic-success: "#1f883d"
     semantic-warn: "#b45309"
     semantic-danger: "#cf222e"
-    kind-tweet-bg: "rgba(2, 132, 199, 0.10)"
-    kind-tweet-fg: "#0369a1"
-    kind-article-bg: "rgba(22, 163, 74, 0.10)"
-    kind-article-fg: "#15803d"
-    kind-idea-bg: "rgba(217, 119, 6, 0.11)"
-    kind-idea-fg: "#b45309"
+    kind-tweet-dot: "#0284c7"
+    kind-article-dot: "#16a34a"
+    kind-idea-dot: "#d97706"
 
 typography:
   sans: "'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Hiragino Sans', 'Noto Sans JP', sans-serif"
@@ -96,11 +92,9 @@ typography:
     lineHeight: 1.50
 
 rounded:
-  xs: 4px
   sm: 6px
-  md: 8px
-  lg: 10px
-  xl: 14px
+  md: 10px
+  lg: 16px
   pill: 9999px
 
 spacing:
@@ -108,8 +102,9 @@ spacing:
   xs: 8px
   sm: 12px
   md: 16px
-  lg: 24px
-  xl: 32px
+  lg: 20px
+  xl: 24px
+  xxl: 32px
 ---
 
 # ClipKura Design System (`DESIGN.md`)
@@ -118,36 +113,42 @@ spacing:
 
 ## 1. Visual Philosophy & Atmosphere
 
-- **Dark-first craft**: Depth is expressed through a four-step charcoal surface ladder (`canvas` → `surface-1` → `surface-2` → `surface-3`) and crisp `1px` hairline borders rather than heavy drop shadows or noisy gradients.
-- **Subtle pixel-rendered edge**: Elevated cards and drawers on dark surfaces carry a faint `inset 0 1px 0 rgba(255, 255, 255, 0.04)` top edge highlight.
-- **Restrained chromatic accent**: Lavender-blue (`#5e6ad2`) is reserved for active navigation, focus rings (`2px` at 45% opacity), and primary CTAs — never used decoratively across large backgrounds.
+- **Fill, not line**: Depth is a four-step ladder of neutral grays (`canvas` → `surface-1` → `surface-2` → `surface-3`). A thing is separated from what is behind it by sitting on a different step, not by a border, a top highlight, a shadow or a gradient. The grays have no tint.
+- **Lines that stay**: text fields (`1px hairline-strong`, so it is clear where to type), the swipe stamps, the left bar of a quote (`2px`), and the preview frame of a share page. Before adding another line, try a step on the ladder or more space.
+- **Restrained chromatic accent**: Lavender-blue (`#5e6ad2`) fills primary CTAs and the undo countdown, nothing else. Lavender text, icons and focus rings use `accent-fg`, which is lighter in the dark theme and darker in the light one so that text stays above 4.5:1. Never used decoratively across large backgrounds.
+- **Say it once**: a fact or control appears in one place on a screen. The author is in the card header, so the title does not repeat it (`titleWithoutAuthor`), and the body does not repeat the title (`bodyAfterTitle`); stored data is not changed. The number of hits is shown only while a filter is on. Today's picks start folded in the vault when the app opens with the home tab, which already shows them.
 - **High information density without clutter**: Knowledge items (tweets, articles, ideas) support both a comfortable **Card Grid** and a **Linear-style Compact List** so 100+ saved items can be scanned and filtered rapidly.
 - **Seamless Dark / Light / System parity**: Every color token maps cleanly across `[data-theme="dark"]` (default) and `[data-theme="light"]`, with pre-paint initialization to eliminate flash of wrong theme.
 - **App icon (brand mark)**: A white Japanese storehouse (*kura*) on a near-black tile with a faint top-lit gradient (`#1c1d21` → `#08090a`) and a `9%` white hairline so it stays visible on the dark canvas: ridge with upturned ends, curved eaves, plaster wall, a *namako-kabe* band drawn as white lattice joints over the dark tile, and a white paperclip crest in a black (`#0b0c0e`) circle. The source is `web/public/favicon.svg` (64-unit grid, `rx 14`); the PNGs next to it are rendered from it (`apple-touch-icon.png` and `icon-maskable-512.png` are full-bleed, without the hairline, with the mark scaled to 88% and 72%).
 
-## 2. Surface & Elevation Rules
+## 2. Surface, Spacing & Corner Rules
 
-| Level | Dark Surface | Light Surface | Border | Usage |
-|---|---|---|---|---|
-| 0 (Canvas) | `#08090a` | `#f7f8fa` | none | App background |
-| 1 (Panel) | `#0f1011` | `#ffffff` | `1px hairline` | Sidebar, cards, info panels |
-| 2 (Hover / Raised) | `#141516` | `#f1f3f6` | `1px hairline-strong` | Card hover, active tabs, search input |
-| 3 (Control / Active) | `#18191a` | `#e8ebf0` | `1px hairline-strong` | Pressed states, nested badges, kbd hints |
-| 4 (Overlay / Focus) | `#1f2023` + scrim | `#ffffff` + scrim | `1px hairline-strong` | Modals, slide-over detail drawer |
+| Level | Dark Surface | Light Surface | Usage |
+|---|---|---|---|
+| 0 (Canvas) | `#181818` | `#f0f0f0` | App background, sidebar, top bar (translucent) |
+| 1 (Panel) | `#212121` | `#ffffff` | Cards, tiles, panels, search box |
+| 2 (Inside a panel / Hover) | `#2a2a2a` | `#f5f5f5` | Cards inside a panel, text fields, hover of a card or row |
+| 3 (Control) | `#363636` | `#e7e7e7` | Buttons, selects, chips, kbd hints, the active nav item, the track of a tab group |
+| Thumb | `#4f4f4f` | `#ffffff` | The selected button of a tab group, on a level 3 track |
+| 4 (Overlay) | `#212121` + scrim | `#ffffff` + scrim | Modals, slide-over detail drawer (the only surfaces with a shadow) |
+
+- **Spacing** moves in steps of `4px`: `16px` between cards, `20px` inside a card, `24px` inside a panel, `32px` at the sides of the page.
+- **Corners** have three radii, and the inner one is always smaller than the outer one: `16px` for panels and cards, `10px` for controls and cards inside a panel, `6px` for chips and thumbs. Dots, small count and source badges, and the swipe stamps are fully round.
 
 ## 3. Typography & Micro-Semantics
 
 - **Japanese + Latin clarity**: Headings use `-0.02em` tracking; Japanese body copy maintains `1.65` line-height for effortless reading of technical summaries.
 - **Monospace metadata**: Item IDs (`#136`), dates (`2026-12-07`), project slugs (`keyboard`), keyboard shortcuts (`⌘K`, `N`), and AI Context Briefs render in monospace.
-- **Kind indicators**: Low-saturation tinted badges distinguish `tweet` (sky), `article` (emerald), and `idea` (amber) without overpowering card titles.
-- **Memo callouts**: Personal action memos (`自作キーボードの参考に`, `後でやる`) use a quiet subtle surface with a `2px` warm left accent bar instead of bright solid yellow fills.
+- **Kind indicators**: A colored dot before the plain word distinguishes `tweet` (sky), `article` (emerald), and `idea` (amber) without overpowering card titles.
+- **Memo callouts**: Personal action memos (`自作キーボードの参考に`, `後でやる`) sit on a faint warm tint (`warn-bg`) instead of a bright solid yellow fill.
 
 ## 4. Interaction & Keyboard Ergonomics
 
 - `⌘K` / `Ctrl+K` or `/`: Focus global search bar immediately.
 - `N`: Open Quick Capture modal (when not typing in an input).
 - `Esc`: Close open detail drawer or modal.
-- Theme toggle (`Dark` / `Light` / `System`) is always one click away in the sidebar footer and mobile/top bar.
+- Theme toggle (`Dark` / `Light` / `System`) is always one click away in the top bar, on a phone too.
+- Keyboard focus shows a solid `2px` ring (`focus-ring`). Around a primary button there is a `2px` gap, because the ring is close to the fill.
 
 ## 5. Motion
 

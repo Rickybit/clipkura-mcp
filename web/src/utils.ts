@@ -1,5 +1,5 @@
 import type React from 'react';
-import type { ItemKind } from '../../src/types';
+import type { ItemKind, VaultItem } from '../../src/types';
 import { KIND_LABELS } from './labels';
 
 /**
@@ -65,9 +65,6 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
-/**
- * Unified Japanese display label for item kinds across all views.
- */
 /** Age such as "3時間前"; the date itself once it is more than a month old. */
 export function ago(iso: string): string {
   const mins = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
@@ -85,6 +82,29 @@ export function formatDateTime(iso: string): string {
   return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** The title without the leading "@author：" of saved posts, for places that show the author next to it. */
+export function titleWithoutAuthor({ title, author }: Pick<VaultItem, 'title' | 'author'>): string {
+  const prefix = `${author}：`;
+  return author && title.startsWith(prefix) && title.length > prefix.length ? title.slice(prefix.length) : title;
+}
+
+/**
+ * The body without the words the title already shows. Titles of saved posts are
+ * the start of the body with its line breaks as spaces, cut with an ellipsis.
+ */
+export function bodyAfterTitle(title: string, body: string): string {
+  const shown = title.replace(/…$/, '');
+  let at = body.startsWith('【投稿1】') ? '【投稿1】'.length : 0;
+  for (const ch of shown.replace(/\s+/g, '')) {
+    while (/\s/.test(body[at] ?? '')) at++;
+    if (!body.startsWith(ch, at)) return body;
+    at += ch.length;
+  }
+  const rest = body.slice(at).trim();
+  return rest && title.endsWith('…') ? `…${rest}` : rest;
+}
+
+/** Unified Japanese display label for item kinds across all views. */
 export function kindLabel(kind: ItemKind): string {
   return KIND_LABELS[kind];
 }
