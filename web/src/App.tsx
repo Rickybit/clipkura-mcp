@@ -17,9 +17,7 @@ import { useStartView } from './hooks/useStartView';
 import { useTheme } from './hooks/useTheme';
 import { useVaultMeta } from './hooks/useVaultMeta';
 import type { TabView } from './labels';
-
-/** How long the detail drawer takes to slide out (--dur-leave). */
-const DRAWER_LEAVE_MS = 240;
+import { LEAVE_MS } from './motion';
 
 export function App() {
   const { startView, changeStartView } = useStartView();
@@ -31,8 +29,12 @@ export function App() {
   const [mobileTagsOpen, setMobileTagsOpen] = useState(false);
   const [activeItemId, setActiveItemId] = useState<number | null>(null);
   /** The item in the drawer, which is still there for a moment after it was closed. */
-  const drawerItemId = useLingering(activeItemId, DRAWER_LEAVE_MS);
-  const [showCapture, setShowCapture] = useState(false);
+  const drawerItemId = useLingering(activeItemId, LEAVE_MS);
+  /** The open capture dialog, with the button it grows out of. */
+  const [capture, setCapture] = useState<{ id: number; from: Element | null } | null>(null);
+  const captureOnPage = useLingering(capture, LEAVE_MS);
+  const addButtonRef = useRef<HTMLButtonElement | null>(null);
+  const openCapture = (from: Element | null) => setCapture((open) => open ?? { id: Date.now(), from });
   /** Project the projects tab opens with, when it is reached from the home tab. */
   const [projectToOpen, setProjectToOpen] = useState<string | null>(null);
   /** Goes up whenever the vault changed, so the home tab reloads its own lists. */
@@ -45,7 +47,7 @@ export function App() {
       searchInputRef.current?.focus();
       if (select) searchInputRef.current?.select();
     },
-    openCapture: () => setShowCapture(true),
+    openCapture: () => openCapture(addButtonRef.current),
   });
 
   const meta = useVaultMeta(setError);
@@ -121,7 +123,8 @@ export function App() {
           onClearQuery={() => search.setQuery('')}
           themePref={themePref}
           onCycleTheme={cycleTheme}
-          onOpenCapture={() => setShowCapture(true)}
+          addButtonRef={addButtonRef}
+          onOpenCapture={openCapture}
         />
 
         <main className="content-body">
@@ -141,7 +144,7 @@ export function App() {
               onOpenProject={openProject}
               onShowItems={showItems}
               onShowProjects={() => changeView('projects')}
-              onOpenCapture={() => setShowCapture(true)}
+              onOpenCapture={openCapture}
               onChanged={refreshAll}
             />
           )}
@@ -183,19 +186,22 @@ export function App() {
           itemId={drawerItemId}
           closing={activeItemId === null}
           projects={projects}
-          isTopLayer={!showCapture}
+          isTopLayer={!capture}
           onClose={() => setActiveItemId(null)}
           onSelectItem={(id) => setActiveItemId(id)}
           onChanged={refreshAll}
         />
       )}
 
-      {showCapture && (
+      {captureOnPage && (
         <CaptureModal
+          key={captureOnPage.id}
+          from={captureOnPage.from}
+          closing={capture === null}
           projects={projects}
-          onClose={() => setShowCapture(false)}
+          onClose={() => setCapture(null)}
           onSaved={(newId) => {
-            setShowCapture(false);
+            setCapture(null);
             refreshAll();
             setActiveItemId(newId);
           }}

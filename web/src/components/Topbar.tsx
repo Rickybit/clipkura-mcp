@@ -11,6 +11,7 @@ export function Topbar({
   onClearQuery,
   themePref,
   onCycleTheme,
+  addButtonRef,
   onOpenCapture,
 }: {
   searchInputRef: Ref<HTMLInputElement>;
@@ -21,7 +22,8 @@ export function Topbar({
   onClearQuery: () => void;
   themePref: ThemePreference;
   onCycleTheme: () => void;
-  onOpenCapture: () => void;
+  addButtonRef: Ref<HTMLButtonElement>;
+  onOpenCapture: (from: Element) => void;
 }) {
   return (
     <header className="topbar">
@@ -56,7 +58,12 @@ export function Topbar({
       >
         <ThemeIcon pref={themePref} size={15} />
       </button>
-      <button type="button" className="btn btn-primary" onClick={onOpenCapture}>
+      <button
+        type="button"
+        className="btn btn-primary"
+        ref={addButtonRef}
+        onClick={(e) => onOpenCapture(e.currentTarget)}
+      >
         <Plus size={15} /> 追加 / URL取得{' '}
         <span
           className="kbd"

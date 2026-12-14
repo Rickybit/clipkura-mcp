@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ImageIcon, Loader2, RefreshCw } from 'lucide-react';
 import { api, mediaSrc, type ItemImagesState } from '../api';
+import { useLingering } from '../hooks/useLingering';
+import { LEAVE_MS } from '../motion';
+import { ImageViewer } from './ImageViewer';
 import { VaultImage } from './VaultImage';
 
 const POLL_MS = 4000;
@@ -21,6 +24,10 @@ export function ItemImagesPanel({ itemId, hasUrl, title }: { itemId: number; has
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const seqRef = useRef(0);
+  /** The photo in the viewer, which is still there for a moment after it was closed. */
+  const [viewing, setViewing] = useState<number | null>(null);
+  const photoOnPage = useLingering(viewing, LEAVE_MS);
+  const thumbs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -64,7 +71,13 @@ export function ItemImagesPanel({ itemId, hasUrl, title }: { itemId: number; has
     }
   };
 
-  const openFull = async (path: string) => {
+  /** The thumbnail of the photo on show is where it goes back to, so keep it in sight. */
+  const show = (index: number) => {
+    thumbs.current[index]?.scrollIntoView({ block: 'nearest' });
+    setViewing(index);
+  };
+
+  const openTab = async (path: string) => {
     // A new tab from a click keeps the popup blocker quiet; the blob URL is filled in once it resolves.
     const tab = window.open('', '_blank');
     try {
@@ -116,14 +129,27 @@ export function ItemImagesPanel({ itemId, hasUrl, title }: { itemId: number; has
             <button
               type="button"
               key={img.url}
-              className="image-gallery-item"
-              onClick={() => void openFull(img.url)}
-              title="新しいタブで開く"
+              className={`image-gallery-item ${i === photoOnPage ? 'is-out' : ''}`}
+              ref={(el) => void (thumbs.current[i] = el)}
+              onClick={() => show(i)}
+              title="大きく表示"
             >
               <VaultImage src={img.url} alt={`${title} の画像 ${i + 1}`} width={img.width} height={img.height} />
             </button>
           ))}
         </div>
+      )}
+      {photoOnPage !== null && images[photoOnPage] && (
+        <ImageViewer
+          images={images}
+          index={photoOnPage}
+          title={title}
+          closing={viewing === null}
+          thumbOf={(i) => thumbs.current[i]}
+          onShow={show}
+          onOpenTab={(i) => void openTab(images[i].url)}
+          onClose={() => setViewing(null)}
+        />
       )}
     </div>
   );

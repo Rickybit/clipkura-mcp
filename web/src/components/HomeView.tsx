@@ -57,7 +57,7 @@ interface HomeViewProps {
   onOpenProject: (slug: string) => void;
   onShowItems: (filter: ItemFilter) => void;
   onShowProjects: () => void;
-  onOpenCapture: () => void;
+  onOpenCapture: (from: Element) => void;
   onChanged: () => void;
 }
 
@@ -337,7 +337,7 @@ function RecentTile({
   error: string;
   onOpenItem: (id: number) => void;
   onShowAll: () => void;
-  onOpenCapture: () => void;
+  onOpenCapture: (from: Element) => void;
 }) {
   return (
     <Tile
@@ -350,7 +350,7 @@ function RecentTile({
       {items?.length === 0 && (
         <div className="home-empty">
           <p>まだ何も保存されていません。</p>
-          <button type="button" className="btn btn-sm btn-primary" onClick={onOpenCapture}>
+          <button type="button" className="btn btn-sm btn-primary" onClick={(e) => onOpenCapture(e.currentTarget)}>
             <Plus size={13} /> 最初の1件を追加
           </button>
         </div>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Globe,
@@ -10,15 +10,24 @@ import {
 } from 'lucide-react';
 import type { ItemKind, Project, ProjectItemRole } from '../../../src/types';
 import { api } from '../api';
+import { useGrowFrom } from '../hooks/useGrowFrom';
 import { KIND_LABELS, KIND_ORDER, ROLE_LABELS, ROLE_SELECT_ORDER } from '../labels';
 
 interface CaptureModalProps {
+  /** The button it grows out of and goes back into. */
+  from: Element | null;
+  /** Already closed, only on its way back: it takes no more input. */
+  closing: boolean;
   projects: Project[];
   onClose: () => void;
   onSaved: (itemId: number) => void;
 }
 
-export function CaptureModal({ projects, onClose, onSaved }: CaptureModalProps) {
+export function CaptureModal({ from, closing, projects, onClose, onSaved }: CaptureModalProps) {
+  const scrimRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  useGrowFrom(closing, { box: () => cardRef.current, scrim: () => scrimRef.current, origin: () => from });
+
   const [tab, setTab] = useState<'url' | 'idea'>('url');
   const [urlInput, setUrlInput] = useState('');
   const [allowFxTwitterFallback, setAllowFxTwitterFallback] = useState(false);
@@ -72,6 +81,7 @@ export function CaptureModal({ projects, onClose, onSaved }: CaptureModalProps) 
   }, [isDirty, onClose]);
 
   useEffect(() => {
+    if (closing) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -80,7 +90,7 @@ export function CaptureModal({ projects, onClose, onSaved }: CaptureModalProps) 
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [requestClose]);
+  }, [closing, requestClose]);
 
   const handleFetch = async () => {
     if (!urlInput.trim()) return;
@@ -166,8 +176,9 @@ export function CaptureModal({ projects, onClose, onSaved }: CaptureModalProps) 
   };
 
   return (
-    <div className="modal-backdrop" onClick={requestClose}>
+    <div className="modal-backdrop" ref={scrimRef} inert={closing} onClick={requestClose}>
       <div
+        ref={cardRef}
         className="modal-card"
         role="dialog"
         aria-modal="true"

@@ -78,6 +78,7 @@
   --code-bg: #131313;
   --code-fg: #dcdcdc;
   --scrim: rgba(0, 0, 0, 0.68);
+  --scrim-photo: rgba(0, 0, 0, 0.82);
   --shadow-overlay: 0 24px 64px rgba(0, 0, 0, 0.65);
 
   /* Radii & Fonts */
@@ -870,6 +871,11 @@ code {
   aspect-ratio: 4 / 3;
 }
 
+/* Its photo is in the viewer. */
+.image-gallery-item.is-out > * {
+  visibility: hidden;
+}
+
 .image-gallery-1 .image-gallery-item {
   aspect-ratio: auto;
   max-height: 420px;
@@ -1141,14 +1147,18 @@ button.mini-tag {
 @keyframes scrim-in {
   from {
     background-color: transparent;
-    backdrop-filter: blur(0);
   }
 }
 
 @keyframes scrim-out {
   to {
     background-color: transparent;
-    backdrop-filter: blur(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
   }
 }
 
@@ -1162,7 +1172,6 @@ button.mini-tag {
   position: fixed;
   inset: 0;
   background: var(--scrim);
-  backdrop-filter: blur(3px);
   z-index: 40;
   display: flex;
   justify-content: flex-end;
@@ -1682,7 +1691,6 @@ button.mini-tag {
   position: fixed;
   inset: 0;
   background: var(--scrim);
-  backdrop-filter: blur(4px);
   z-index: 50;
   display: grid;
   place-items: center;
@@ -1701,6 +1709,108 @@ button.mini-tag {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* Photo viewer (ImageViewer). Dark in both themes; useGrowFrom and usePhotoDrag move the photo. */
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  outline: none;
+  cursor: zoom-out;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pinch-zoom;
+}
+
+.viewer-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim-photo);
+  transition: opacity var(--dur-fast) linear;
+}
+
+.viewer-track {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  transform: translateX(calc(var(--index) * -100% + var(--pull, 0px)));
+  transition: transform var(--dur-panel) var(--ease-sheet);
+}
+
+.viewer[data-dragging] > .viewer-scrim,
+.viewer[data-dragging] > .viewer-track,
+.viewer.is-closing > .viewer-track {
+  transition: none;
+}
+
+.viewer-slide {
+  flex: 0 0 100%;
+  height: 100%;
+  padding: 64px 16px;
+  display: grid;
+  place-items: center;
+}
+
+/* As large as fits, but not more than half again its own size. */
+.viewer-photo {
+  width: min(100%, var(--w) * 1.5px, (100dvh - 128px) * var(--w) / var(--h));
+  aspect-ratio: var(--w) / var(--h);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.viewer-photo > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Its size is not known. */
+.viewer-photo:not([style*='--w']) {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+.viewer-photo:not([style*='--w']) > * {
+  object-fit: contain;
+}
+
+.viewer-controls {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: default;
+  animation: fade-in var(--dur-move) linear;
+  transition: opacity var(--dur-fast) linear;
+}
+
+.viewer[data-dragging='y'] > .viewer-controls,
+.viewer.is-closing > .viewer-controls {
+  opacity: 0;
+}
+
+.viewer-top {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: 12px;
+}
+
+.viewer-pager {
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.viewer-pager > span {
+  min-width: 48px;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
 }
 
 .field {

@@ -8,12 +8,15 @@ export function VaultImage({
   className,
   width,
   height,
+  atOnce = false,
 }: {
   src: string;
   alt: string;
   className?: string;
   width?: number | null;
   height?: number | null;
+  /** Painted together with what it is in, not when the browser gets to it. */
+  atOnce?: boolean;
 }) {
   const [resolved, setResolved] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -38,8 +41,8 @@ export function VaultImage({
       className={className}
       src={resolved}
       alt={alt}
-      loading="lazy"
-      decoding="async"
+      loading={atOnce ? 'eager' : 'lazy'}
+      decoding={atOnce ? 'sync' : 'async'}
       width={width ?? undefined}
       height={height ?? undefined}
       onError={() => setFailed(true)}

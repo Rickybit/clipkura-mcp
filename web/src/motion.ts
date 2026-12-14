@@ -5,6 +5,10 @@ export const PANEL_MS = 280;
 /** As the detail drawer comes in (--dur-panel, --ease-sheet) and goes back (--dur-leave). */
 export const OPENING = { duration: PANEL_MS, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
 export const FOLDING = { duration: 240, easing: 'ease-out' };
+/** How long what was closed stays in the document to play its way out. */
+export const LEAVE_MS = FOLDING.duration;
+/** --dur-spring, --ease-spring: only for what a finger let go of. */
+export const SPRING = { duration: 350, easing: 'cubic-bezier(0.42, 1.67, 0.21, 0.9)' };
 /** --dur-fast: the short fade that is left with reduced motion. */
 export const FADE_MS = 150;
 

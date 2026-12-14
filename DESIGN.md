@@ -137,6 +137,7 @@ spacing:
 | Thumb | `#4f4f4f` | `#ffffff` | The selected button of a tab group, on a level 3 track |
 | 4 (Overlay) | `#212121` + scrim | `#ffffff` + scrim | Modals, slide-over detail drawer (the only surfaces with a shadow) |
 
+- **Scrim**: it only dims, without a blur. A blurred page would be drawn again for every frame of what moves above it, which showed as stutter. Behind a photo it is darker (`--scrim-photo`) and the same in both themes.
 - **Spacing** moves in steps of `4px`: `16px` between cards, `20px` inside a card, `24px` inside a panel, `32px` at the sides of the page.
 - **Corners** have three radii, and the inner one is always smaller than the outer one: `16px` for panels and cards, `10px` for controls and cards inside a panel, `6px` for chips and thumbs. Dots, small count and source badges, and the swipe stamps are fully round.
 - **Sidebar**: a panel of its own, `12px` from the edge of the window. The button at its upper right closes it to a strip as wide as its icons (`72px` instead of `264px` with the margin) and opens it again. Open or closed, every icon stays on the same vertical line, and the strip still switches views and filters by project, with the names as tooltips. The brand and the button stay at the top and the settings at the bottom; only what is between them scrolls. Icons in it have a faint fill. Narrow windows (`880px` and less) have the tab bar instead.
@@ -153,7 +154,7 @@ spacing:
 
 - `⌘K` / `Ctrl+K` or `/`: Focus global search bar immediately.
 - `N`: Open Quick Capture modal (when not typing in an input).
-- `Esc`: Close open detail drawer or modal.
+- `Esc`: Close what is on top: the photo, the modal, or the detail drawer. A photo also closes with `Space`, and `←` / `→` show the one before or after.
 - Theme toggle (`Dark` / `Light` / `System`) is always one click away in the top bar, on a phone too.
 - Keyboard focus shows a solid `2px` ring (`focus-ring`). Around a primary button there is a `2px` gap, because the ring is close to the fill.
 
@@ -173,6 +174,8 @@ Motion shows where something came from or went; it never delays an action. The t
 - **Press**: buttons scale to `0.97`, tiles and rows to `0.98`.
 - **Enter**: from `scale(0.96)` and transparent, never from `scale(0)`.
 - **Leave**: the way it came, a little faster. The detail drawer slides back out to the right, and what is behind it can be used at once.
+- **Out of what was pressed** (`useGrowFrom`): a photo grows out of its thumbnail above the detail drawer, like Quick Look on a Mac, and the capture dialog out of its button. Closing takes them back there with the timing of the drawer, from wherever they are by then. While a photo is out, its place in the gallery is empty.
+- **Photo viewer** (`usePhotoDrag`): the photo follows the finger. Pulled down past `90px` or flicked, it goes back to its thumbnail; sideways shows the one before or after. Every drag has a button or a key that does the same.
 - **Open and fold** (`useFold`, `glideHeight`): what folds away glides its height with the timing of the drawer, so what is below follows instead of jumping: the text of a pick, the picks at the top of the vault. Toggled halfway, it turns around from where it is.
 - **Sidebar**: its width glides with the timing of the drawer and the page follows. Labels fade, icons do not move, and the button travels with the edge it sits on.
 - **Cards when the page gets wider or narrower** (`markCardGrids`): as the sidebar opens or closes, every card glides straight to its new place and size in the same time, also when the number of columns changes. Lines of text break as the card gets there. What stands above the cards (filters, page heading) glides too, so its wrapping does not push them, and when you have scrolled, the first card in sight stays at its height in the window. Resizing the window itself follows at once.
