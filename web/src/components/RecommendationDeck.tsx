@@ -7,15 +7,15 @@ import {
   type RecommendationAction,
   type RecommendationDecision,
 } from '../hooks/useRecommendationDecisions';
+import { useGlidingPlaces } from '../hooks/useGlidingPlaces';
 import { useSwipe } from '../hooks/useSwipe';
+import { glideHeight } from '../motion';
 import { RecommendationCard } from './RecommendationsStrip';
 
 /** Picks listed under the deck; the vault tab shows every pick. */
 const MAX_LISTED = 4;
 /** A leaving card is dropped once its transition (--dur-leave) is over. */
-const LEAVE_MS = 260;
-
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DROP_MS = 260;
 
 interface RecommendationDeckProps {
   items: Recommendation[];
@@ -33,34 +33,50 @@ interface RecommendationDeckProps {
  */
 export function RecommendationDeck({ items, projects, emptyText, onOpenItem, onState, onSaved }: RecommendationDeckProps) {
   const { undoable, decided, outcome, decide, undo } = useRecommendationDecisions({ onState, onSaved });
-  const [frontId, setFrontId] = useState<number | null>(null);
+  /** Picks put on top by hand (chosen from the list, brought back), the latest first. */
+  const [lifted, setLifted] = useState<number[]>([]);
   const [leaving, setLeaving] = useState<RecommendationDecision[]>([]);
-  /** The card undo brought back, and from which side. */
-  const [returned, setReturned] = useState<RecommendationDecision | null>(null);
+  /** How the front card came up, if by hand: undo brings it back from the side it left to. */
+  const [arrival, setArrival] = useState<{ id: number; from: RecommendationAction | 'list' } | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const stageHeight = useRef(0);
   const resize = useRef<Animation | null>(null);
   /** The button a decision was made with: the next card's one gets the focus. */
   const refocus = useRef<RecommendationAction | null>(null);
+  const list = useGlidingPlaces<HTMLUListElement>();
 
-  const waiting = items.filter((r) => r.status === 'pending' && !decided.has(r.id));
-  const front = waiting.find((r) => r.id === frontId) ?? waiting[0];
-  const rest = waiting.filter((r) => r !== front);
-  const next = rest[0];
+  const depth = (r: Recommendation) => (lifted.includes(r.id) ? lifted.indexOf(r.id) : lifted.length);
+  const waiting = items
+    .filter((r) => r.status === 'pending' && !decided.has(r.id))
+    .sort((a, b) => depth(a) - depth(b));
+  const front = waiting.at(0);
+  const rest = waiting.slice(1);
+  const next = rest.at(0);
+
+  /** Remember how things are before the front card changes, to glide from there. */
+  const mark = () => {
+    stageHeight.current = stage.current!.offsetHeight;
+    list.mark();
+  };
+
+  const putOnTop = (id: number, from: RecommendationAction | 'list') => {
+    mark();
+    setLifted((prev) => [id, ...prev.filter((other) => other !== id)]);
+    setArrival({ id, from });
+  };
 
   const act = (decision: RecommendationDecision) => {
     const isSame = (d: RecommendationDecision) => d.rec.id === decision.rec.id;
-    setReturned(null);
+    mark();
+    setArrival(null);
     setLeaving((prev) => [...prev.filter((d) => !isSame(d)), decision]);
-    window.setTimeout(() => setLeaving((prev) => prev.filter((d) => !isSame(d))), LEAVE_MS);
+    window.setTimeout(() => setLeaving((prev) => prev.filter((d) => !isSame(d))), DROP_MS);
     decide(decision);
   };
 
   const takeBack = () => {
     const decision = undo();
-    if (!decision) return;
-    setFrontId(decision.rec.id);
-    setReturned(decision);
+    if (decision) putOnTop(decision.rec.id, decision.action);
   };
 
   // Cards differ in height: glide to the new one instead of making what is below jump.
@@ -68,16 +84,8 @@ export function RecommendationDeck({ items, projects, emptyText, onOpenItem, onS
     const el = stage.current!;
     resize.current?.cancel();
     const before = stageHeight.current;
-    const after = el.offsetHeight;
-    stageHeight.current = after;
-    if (before && Math.abs(before - after) > 1 && !reducedMotion()) {
-      // Both limits, not height: the stage is a growing flex item, which ignores its height.
-      const at = (px: number) => ({ minHeight: `${px}px`, maxHeight: `${px}px` });
-      resize.current = el.animate([at(before), at(after)], {
-        duration: 280,
-        easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
-      });
-    }
+    stageHeight.current = el.offsetHeight;
+    if (before) resize.current = glideHeight(el, before);
     if (refocus.current) {
       const selector = `.is-front [data-decide="${refocus.current}"]`;
       const target = el.querySelector<HTMLElement>(selector) ?? el.parentElement!.querySelector<HTMLElement>('.deck-undo');
@@ -108,7 +116,7 @@ export function RecommendationDeck({ items, projects, emptyText, onOpenItem, onS
             rec={rec}
             place={place}
             action={action}
-            returnedFrom={place === 'front' && returned?.rec.id === rec.id ? returned.action : undefined}
+            arrivedFrom={place === 'front' && arrival?.id === rec.id ? arrival.from : undefined}
             projects={projects}
             onOpenItem={onOpenItem}
             onDecide={(decision, withButton) => {
@@ -161,10 +169,10 @@ export function RecommendationDeck({ items, projects, emptyText, onOpenItem, onS
       </div>
 
       {rest.length > 0 && (
-        <ul className="home-list" aria-label="ほかのおすすめ">
+        <ul className="home-list" ref={list.ref} aria-label="ほかのおすすめ">
           {rest.slice(0, MAX_LISTED).map((r) => (
             <li key={r.id}>
-              <button type="button" className="home-pick" onClick={() => setFrontId(r.id)}>
+              <button type="button" className="home-pick" onClick={() => putOnTop(r.id, 'list')}>
                 <span className="home-pick-author">
                   {r.slot === 'explore' && <Compass size={11} aria-label="意外枠" />}@{r.author}
                 </span>
@@ -183,13 +191,13 @@ interface DeckCardProps {
   /** front takes the swipe, next waits behind it, leaving is on its way out. */
   place: 'next' | 'front' | 'leaving';
   action?: RecommendationAction;
-  returnedFrom?: RecommendationAction;
+  arrivedFrom?: RecommendationAction | 'list';
   projects: Project[];
   onOpenItem: (id: number) => void;
   onDecide: (decision: RecommendationDecision, withButton: boolean) => void;
 }
 
-function DeckCard({ rec, place, action, returnedFrom, projects, onOpenItem, onDecide }: DeckCardProps) {
+function DeckCard({ rec, place, action, arrivedFrom, projects, onOpenItem, onDecide }: DeckCardProps) {
   const [projectSlug, setProjectSlug] = useState('');
   const decide = (a: RecommendationAction, withButton: boolean) =>
     onDecide({ rec, action: a, projectSlug: projectSlug || null }, withButton);
@@ -199,13 +207,15 @@ function DeckCard({ rec, place, action, returnedFrom, projects, onOpenItem, onDe
   const style: CSSProperties | undefined =
     place === 'leaving' && action
       ? { transform: `translateX(${away(action)}) rotate(${action === 'save' ? 6 : -6}deg)` }
-      : returnedFrom
-        ? ({ '--from': away(returnedFrom) } as CSSProperties)
+      : arrivedFrom && arrivedFrom !== 'list'
+        ? ({ '--from': away(arrivedFrom) } as CSSProperties)
         : undefined;
+
+  const arrived = arrivedFrom ? (arrivedFrom === 'list' ? 'is-chosen' : 'is-returned') : '';
 
   return (
     <div
-      className={`deck-card is-${place} ${returnedFrom ? 'is-returned' : ''}`}
+      className={`deck-card is-${place} ${arrived}`}
       data-action={action}
       style={style}
       inert={place !== 'front'}

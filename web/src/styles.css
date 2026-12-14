@@ -1287,17 +1287,40 @@ button.mini-tag {
 
 /* --- Today's recommendations (top of the vault) --- */
 .rec-strip {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  position: relative;
+  isolation: isolate;
   margin-bottom: 24px;
   padding: 20px;
   border-radius: var(--radius-lg);
   background: var(--surface-1);
 }
 
-.rec-strip-open {
-  background: var(--picks-glow), var(--surface-1);
+/* A layer of its own, because gradients cannot fade. */
+.rec-strip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--picks-glow);
+  opacity: 0;
+  transition: opacity var(--dur-leave) var(--ease-out);
+}
+
+.rec-strip-open::before {
+  opacity: 1;
+}
+
+/* useFold glides its height to 0, so the gap to the head is inside. */
+.rec-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+}
+
+.rec-body > :first-child {
+  margin-top: 16px;
 }
 
 .rec-head {
@@ -2077,6 +2100,23 @@ button.mini-tag {
   }
 }
 
+/* Chosen from the list below: comes up from there, and the card it covers sinks behind it. */
+.deck-card.is-chosen {
+  transition: none;
+  animation: deck-rise var(--dur-panel) var(--ease-sheet);
+}
+
+/* Solid early on: two texts over each other are hard to look at. */
+@keyframes deck-rise {
+  from {
+    opacity: 0;
+    transform: translateY(48px);
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
 .deck-card .rec-text {
   -webkit-line-clamp: 6;
   font-size: 14.5px;
@@ -2379,6 +2419,7 @@ button.mini-tag {
 @media (prefers-reduced-motion: reduce) {
   .home-skeleton > span,
   .deck-card.is-returned,
+  .deck-card.is-chosen,
   .drawer-backdrop,
   .drawer-panel,
   .drawer-backdrop.is-closing > .drawer-panel {
@@ -2404,6 +2445,7 @@ button.mini-tag {
     transition-property: opacity, background, color;
   }
   .deck-card,
+  .deck-card.is-chosen,
   .deck-stage[data-springing] > .is-front {
     transition: opacity var(--dur-fast) linear;
   }

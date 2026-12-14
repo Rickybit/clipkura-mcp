@@ -163,12 +163,14 @@ Motion shows where something came from or went; it never delays an action. The t
 | `--ease-sheet` | `cubic-bezier(0.32, 0.72, 0, 1)` | Detail drawer coming in |
 | `--ease-spring` | `cubic-bezier(0.42, 1.67, 0.21, 0.9)` | Overshoots: only for a card that was let go too early |
 | `--dur-press` / `--dur-fast` | `100ms` / `150ms` | Press feedback / hover, fades |
-| `--dur-move` / `--dur-leave` | `220ms` / `240ms` | Tab highlight, new rows / a swiped card or the drawer leaving |
-| `--dur-panel` / `--dur-spring` | `280ms` / `350ms` | Drawer, card coming up / card springing back |
+| `--dur-move` / `--dur-leave` | `220ms` / `240ms` | Tab highlight, new rows / a swiped card or the drawer leaving, folding |
+| `--dur-panel` / `--dur-spring` | `280ms` / `350ms` | Drawer, card coming up, opening / card springing back |
 
 - **Press**: buttons scale to `0.97`, tiles and rows to `0.98`.
 - **Enter**: from `scale(0.96)` and transparent, never from `scale(0)`.
 - **Leave**: the way it came, a little faster. The detail drawer slides back out to the right, and what is behind it can be used at once.
+- **Open and fold** (`useFold`, `glideHeight`): what folds away glides its height with the timing of the drawer, so what is below follows instead of jumping: the text of a pick, the picks at the top of the vault. Toggled halfway, it turns around from where it is.
+- **Come and go** (`useGlidingPlaces`): a dismissed card slides out, then the others glide to their new place. A pick chosen from the list comes up from there, and the one it covers waits right behind it.
 - **Tab groups**: one highlight slides to the selected button (`SlidingThumb`) instead of each button having its own.
 - **Swipe** (`useSwipe`, today's picks on the home tab): the card follows the finger without easing, and a stamp says what letting go will do. It goes through past `30%` of the width (at most `130px`) or on a flick, and springs back otherwise. Every swipe has a button that does the same, and can be undone for 5 seconds.
 - **Reduced motion**: movement goes, short fades stay. Only the finger moves a card.
