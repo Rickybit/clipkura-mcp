@@ -265,17 +265,15 @@ code {
 
 .app-shell {
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
+  grid-template-columns: 264px 1fr;
   min-height: 100vh;
   background: var(--canvas);
-  transition: grid-template-columns var(--dur-panel) var(--ease-sheet);
 }
 
 /* Only as wide as the icons. They stay where they are, so every width below counts from the left. */
 @media (min-width: 881px) {
   .app-shell.sidebar-closed {
-    grid-template-columns: 72px minmax(0, 1fr);
-    transition: grid-template-columns var(--dur-leave) ease-out;
+    grid-template-columns: 72px 1fr;
   }
 }
 
@@ -2537,10 +2535,6 @@ button.mini-tag {
     background-position: 50% 0;
     background-size: 100% 100%;
     color: var(--ink-subtle);
-  }
-  .app-shell,
-  .app-shell.sidebar-closed {
-    transition: none;
   }
   .btn,
   .sliding-thumb[data-ready],

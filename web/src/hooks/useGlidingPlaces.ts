@@ -1,22 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { EASE_OUT, PANEL_MS, reducedMotion } from '../motion';
-
-interface Places {
-  height: number;
-  children: Map<Element, { x: number; y: number }>;
-}
-
-/** Places within the list, so the page may scroll or move meanwhile. */
-function placesIn(list: HTMLElement): Places {
-  const origin = list.getBoundingClientRect();
-  const children = new Map(
-    [...list.children].map((child) => {
-      const { x, y } = child.getBoundingClientRect();
-      return [child, { x: x - origin.x, y: y - origin.y }] as const;
-    })
-  );
-  return { height: origin.height, children };
-}
+import { EASE_OUT, PANEL_MS, placesIn, reducedMotion } from '../motion';
 
 /**
  * Children of the list `ref` is on glide to their new place when others come
@@ -25,7 +8,7 @@ function placesIn(list: HTMLElement): Places {
  */
 export function useGlidingPlaces<T extends HTMLElement>({ glideRoom = false } = {}) {
   const ref = useRef<T>(null);
-  const marked = useRef<Places | null>(null);
+  const marked = useRef<ReturnType<typeof placesIn> | null>(null);
 
   useLayoutEffect(() => {
     const before = marked.current;

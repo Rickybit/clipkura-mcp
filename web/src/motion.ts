@@ -20,6 +20,25 @@ export function glideHeight(el: HTMLElement, before: number): Animation | null {
   return el.animate([heightOf(before), heightOf(after)], after < before ? FOLDING : OPENING);
 }
 
+export interface Place {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Where the children of an element are, counted from its corner, so the page may scroll or move meanwhile. */
+export function placesIn(el: HTMLElement): { height: number; children: Map<Element, Place> } {
+  const origin = el.getBoundingClientRect();
+  const children = new Map(
+    [...el.children].map((child) => {
+      const { x, y, width, height } = child.getBoundingClientRect();
+      return [child, { x: x - origin.x, y: y - origin.y, width, height }] as const;
+    })
+  );
+  return { height: origin.height, children };
+}
+
 /** Slide a dismissed card out to the left; done once it is gone from sight. */
 export async function slideAway(el: HTMLElement): Promise<void> {
   const still = reducedMotion();

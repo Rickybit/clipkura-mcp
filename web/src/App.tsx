@@ -26,7 +26,7 @@ export function App() {
   const [view, setView] = useState<TabView>(startView);
   const { themePref, cycleTheme } = useTheme();
   const { displayMode, setDisplayMode } = useDisplayMode();
-  const { sidebarOpen, toggleSidebar } = useSidebar();
+  const { sidebarOpen, toggleSidebar, shellRef } = useSidebar();
   const [error, setError] = useState('');
   const [mobileTagsOpen, setMobileTagsOpen] = useState(false);
   const [activeItemId, setActiveItemId] = useState<number | null>(null);
@@ -87,7 +87,7 @@ export function App() {
   };
 
   return (
-    <div className={`app-shell ${sidebarOpen ? '' : 'sidebar-closed'}`}>
+    <div className={`app-shell ${sidebarOpen ? '' : 'sidebar-closed'}`} ref={shellRef}>
       <Sidebar
         open={sidebarOpen}
         onToggle={toggleSidebar}

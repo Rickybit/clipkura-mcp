@@ -446,7 +446,7 @@ export function ProjectsView({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
+      <div className="row page-head" style={{ justifyContent: 'space-between' }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 20, letterSpacing: '-0.02em' }}>プロジェクト</h2>
           <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
