@@ -2,7 +2,7 @@
 version: 2.0
 name: ClipKura-design-system
 inspired_by: VoltAgent/awesome-design-md (linear.app/DESIGN.md)
-description: "A quiet, software-craft knowledge workspace that grew out of Linear's dark-first design system from VoltAgent/awesome-design-md. Neutral gray surfaces (#181818 -> #212121 -> #2a2a2a -> #363636) separate things by fill instead of by line, light gray ink (#f5f5f5) carries the text, and a restrained lavender-blue (#5e6ad2) is the single accent. Spacing moves in steps of 4px, and corners come in three radii, smaller inside than outside. A light theme uses the same ladder, so users can switch between Dark, Light, and System modes."
+description: "A quiet, software-craft knowledge workspace that grew out of Linear's dark-first design system from VoltAgent/awesome-design-md. Neutral gray surfaces (#181818 -> #212121 -> #2a2a2a -> #363636) separate things by fill instead of by line, light gray ink (#f5f5f5) carries the text, and a restrained lavender-blue (#5e6ad2) is the single accent. One soft violet light marks today's picks. Spacing moves in steps of 4px, and corners come in three radii, smaller inside than outside. A light theme uses the same ladder, so users can switch between Dark, Light, and System modes."
 
 colors:
   dark:
@@ -31,6 +31,7 @@ colors:
     kind-tweet-dot: "#38bdf8"
     kind-article-dot: "#34d399"
     kind-idea-dot: "#fbbf24"
+    picks-glow: ["#dde4f4", "#7c6eb8", "#2a436e"]
   light:
     primary: "#5e6ad2"
     primary-hover: "#4e5ac0"
@@ -57,6 +58,7 @@ colors:
     kind-tweet-dot: "#0284c7"
     kind-article-dot: "#16a34a"
     kind-idea-dot: "#d97706"
+    picks-glow: ["#7c6eb8", "#6088cc"]
 
 typography:
   sans: "'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Hiragino Sans', 'Noto Sans JP', sans-serif"
@@ -116,6 +118,7 @@ spacing:
 - **Fill, not line**: Depth is a four-step ladder of neutral grays (`canvas` → `surface-1` → `surface-2` → `surface-3`). A thing is separated from what is behind it by sitting on a different step, not by a border, a top highlight, a shadow or a gradient. The grays have no tint.
 - **Lines that stay**: text fields (`1px hairline-strong`, so it is clear where to type), the swipe stamps, the left bar of a quote (`2px`), and the preview frame of a share page. Before adding another line, try a step on the ladder or more space.
 - **Restrained chromatic accent**: Lavender-blue (`#5e6ad2`) fills primary CTAs and the undo countdown, nothing else. Lavender text, icons and focus rings use `accent-fg`, which is lighter in the dark theme and darker in the light one so that text stays above 4.5:1. Never used decoratively across large backgrounds.
+- **One light**: today's picks are the one place with a decorative gradient (`--picks-glow`): a silver, violet and navy light that comes up from the lower edge of the tile on the home tab, and of the opened strip in the vault. It points at what is new each day, so nothing else gets one. The light theme uses a pale version. Text that stands on the light, not on a card, is one step stronger (`ink-muted` instead of `ink-subtle`, `ink` instead of `ink-muted`) and stays above 4.5:1; check that at the brightest spot when changing the colors.
 - **Say it once**: a fact or control appears in one place on a screen. The author is in the card header, so the title does not repeat it (`titleWithoutAuthor`), and the body does not repeat the title (`bodyAfterTitle`); stored data is not changed. The number of hits is shown only while a filter is on. Today's picks start folded in the vault when the app opens with the home tab, which already shows them.
 - **High information density without clutter**: Knowledge items (tweets, articles, ideas) support both a comfortable **Card Grid** and a **Linear-style Compact List** so 100+ saved items can be scanned and filtered rapidly.
 - **Seamless Dark / Light / System parity**: Every color token maps cleanly across `[data-theme="dark"]` (default) and `[data-theme="light"]`, with pre-paint initialization to eliminate flash of wrong theme.

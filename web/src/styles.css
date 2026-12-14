@@ -61,6 +61,12 @@
   --idea-fg: #fcd34d;
   --idea-dot: #fbbf24;
 
+  /* Light coming up from the lower edge of today's picks, the one decorative gradient (DESIGN.md, section 1) */
+  --picks-glow:
+    radial-gradient(64% 36% at 14% 106%, rgba(221, 228, 244, 0.22), rgba(221, 228, 244, 0.08) 52%, transparent),
+    radial-gradient(105% 56% at 46% 112%, rgba(124, 110, 184, 0.58), rgba(124, 110, 184, 0.24) 52%, transparent),
+    radial-gradient(85% 78% at 108% 108%, rgba(42, 67, 110, 0.78), rgba(42, 67, 110, 0.32) 52%, transparent);
+
   --code-bg: #131313;
   --code-fg: #dcdcdc;
   --scrim: rgba(0, 0, 0, 0.68);
@@ -137,6 +143,10 @@
   --idea-bg: rgba(217, 119, 6, 0.11);
   --idea-fg: #b45309;
   --idea-dot: #d97706;
+
+  --picks-glow:
+    radial-gradient(105% 56% at 30% 112%, rgba(124, 110, 184, 0.26), rgba(124, 110, 184, 0.1) 52%, transparent),
+    radial-gradient(85% 78% at 108% 108%, rgba(96, 136, 204, 0.24), rgba(96, 136, 204, 0.09) 52%, transparent);
 
   --code-bg: #1a1a1a;
   --code-fg: #e5e5e5;
@@ -1286,6 +1296,10 @@ button.mini-tag {
   background: var(--surface-1);
 }
 
+.rec-strip-open {
+  background: var(--picks-glow), var(--surface-1);
+}
+
 .rec-head {
   display: flex;
   align-items: center;
@@ -1951,6 +1965,20 @@ button.mini-tag {
 /* A card on its way out ends at the tile's edge. */
 .tile-accent {
   overflow: clip;
+  background: var(--picks-glow), var(--surface-1);
+}
+
+/* What stands on the light, not on a card, needs stronger text. */
+.tile-accent .deck-hint,
+.tile-accent .deck-empty,
+.tile-accent .home-pick-author {
+  color: var(--ink-muted);
+}
+.tile-accent .home-pick-text {
+  color: var(--ink);
+}
+.tile-accent .home-pick:hover {
+  background: color-mix(in srgb, var(--surface-1) 50%, transparent);
 }
 
 .deck {

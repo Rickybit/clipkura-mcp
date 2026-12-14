@@ -57,7 +57,7 @@ export function RecommendationsStrip({ projects, startFolded, onOpenItem, onSave
   const lastFailed = lastRun?.status === 'failed';
 
   return (
-    <section className="rec-strip" aria-label="今日のおすすめ">
+    <section className={`rec-strip ${collapsed ? '' : 'rec-strip-open'}`} aria-label="今日のおすすめ">
       <div className="rec-head">
         <button type="button" className="rec-title" onClick={toggleCollapsed} aria-expanded={!collapsed}>
           <Sparkles size={14} />
