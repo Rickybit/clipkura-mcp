@@ -191,11 +191,13 @@ export const api = {
   fetchUrl: (
     url: string,
     mode: 'thread' | 'post' = 'thread',
-    allowFxTwitterFallback = false
+    allowFxTwitterFallback = false,
+    signal?: AbortSignal
   ) =>
     apiFetch<CaptureFetchResult>('/api/fetch', {
       method: 'POST',
       body: JSON.stringify({ url, mode, allowFxTwitterFallback }),
+      signal,
     }),
 
   listProjects: () => apiFetch<{ projects: Project[] }>('/api/projects'),

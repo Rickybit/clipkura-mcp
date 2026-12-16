@@ -5,13 +5,19 @@ import {
   Lightbulb,
   Link2,
   Loader2,
+  RotateCw,
   Sparkles,
   X,
 } from 'lucide-react';
 import type { ItemKind, Project, ProjectItemRole } from '../../../src/types';
 import { api } from '../api';
+import { readCaptureAutoSaveMs } from '../hooks/useCaptureAutoSave';
 import { useGrowFrom } from '../hooks/useGrowFrom';
 import { KIND_LABELS, KIND_ORDER, ROLE_LABELS, ROLE_SELECT_ORDER } from '../labels';
+import { findHttpUrl, isCompleteHttpUrl } from '../utils';
+
+/** A typed URL is fetched once typing has paused this long; a pasted one at once. */
+const TYPED_URL_FETCH_DELAY_MS = 700;
 
 interface CaptureModalProps {
   /** The button it grows out of and goes back into. */
@@ -61,6 +67,34 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const savingRef = useRef(false);
+
+  // A fetched URL saves itself after a wait, unless something in the form was touched.
+  const [autoSaveMs] = useState(readCaptureAutoSaveMs);
+  const [autoSave, setAutoSave] = useState<
+    { status: 'waiting'; key: number } | { status: 'saving' } | { status: 'failed'; message: string } | null
+  >(null);
+  /** A field, the idea tab or a close attempt was used: this dialog then waits for the save button. */
+  const touched = useRef(false);
+  /** The last fetch: the URL asked for, the URL it settled on, and whether it worked. */
+  const lastFetch = useRef<{ target: string; canonical: string | null; ok: boolean } | null>(null);
+  const fetchSeq = useRef(0);
+  const fetchAbort = useRef<AbortController | null>(null);
+  const urlFieldRef = useRef<HTMLInputElement>(null);
+
+  // With a mouse, ready to paste at once (N, then ⌘V). Phones keep their keyboard down until the field is tapped.
+  // In an effect, after useGrowFrom has noted where the focus goes back to.
+  useEffect(() => {
+    if (window.matchMedia('(pointer: fine)').matches) urlFieldRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const isLastFetched = (target: string) =>
+    lastFetch.current !== null && (target === lastFetch.current.target || target === lastFetch.current.canonical);
+
+  const stopAutoSave = useCallback(() => {
+    touched.current = true;
+    setAutoSave((s) => (s?.status === 'waiting' ? null : s));
+  }, []);
 
   const isDirty = Boolean(
     urlInput.trim() ||
@@ -74,11 +108,12 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
   );
 
   const requestClose = useCallback(() => {
+    stopAutoSave();
     if (isDirty && !confirm('入力中の内容が破棄されます。閉じますか？')) {
       return;
     }
     onClose();
-  }, [isDirty, onClose]);
+  }, [isDirty, onClose, stopAutoSave]);
 
   useEffect(() => {
     if (closing) return;
@@ -92,16 +127,25 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [closing, requestClose]);
 
-  const handleFetch = async () => {
-    if (!urlInput.trim()) return;
+  /** Fetches the URL into the form; an older fetch still on its way is dropped. */
+  const runFetch = async (target: string, fallback = allowFxTwitterFallback) => {
+    if (!target) return;
+    const seq = ++fetchSeq.current;
+    fetchAbort.current?.abort();
+    const controller = new AbortController();
+    fetchAbort.current = controller;
+    lastFetch.current = { target, canonical: null, ok: false };
+    setAutoSave(null);
     setFetching(true);
     setFetchError('');
     setFetchInfo(null);
     setFetchedCapture(null);
     try {
-      const res = await api.fetchUrl(urlInput.trim(), 'thread', allowFxTwitterFallback);
+      const res = await api.fetchUrl(target, 'thread', fallback, controller.signal);
+      if (seq !== fetchSeq.current) return;
       const draft = res.data.suggestedDraft;
-      const canonical = draft.url || (res.type === 'x_thread' ? res.data.canonicalUrl : '') || urlInput.trim();
+      const canonical = draft.url || (res.type === 'x_thread' ? res.data.canonicalUrl : '') || target;
+      lastFetch.current = { target, canonical: canonical.trim(), ok: true };
       if (canonical) setUrlInput(canonical);
       if (res.rawMetadata) setFetchedCapture({ url: canonical.trim(), rawMetadata: res.rawMetadata });
       setKind(draft.kind);
@@ -116,21 +160,83 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
         linkedExisting: (res.existingLinkedItems || []).map((i) => ({ id: i.id, title: i.title })),
         notes: res.type === 'x_thread' ? res.data.notes : [],
       });
+      // Not for a URL that is already in the vault: the warning above says so instead.
+      if (autoSaveMs > 0 && !touched.current && !res.existingItem && draft.title?.trim()) {
+        setAutoSave({ status: 'waiting', key: seq });
+      }
     } catch (err) {
+      if (seq !== fetchSeq.current) return;
       setFetchError(err instanceof Error ? err.message : String(err));
     } finally {
-      setFetching(false);
+      if (seq === fetchSeq.current) {
+        fetchAbort.current = null;
+        setFetching(false);
+      }
     }
   };
+  const runFetchRef = useRef(runFetch);
+  runFetchRef.current = runFetch;
 
-  const handleSave = async (e: React.FormEvent) => {
+  /** Drops the fetch on its way, when the URL it was for is no longer in the field. */
+  const cancelFetch = () => {
+    fetchSeq.current += 1;
+    fetchAbort.current?.abort();
+    fetchAbort.current = null;
+    // It brought nothing, so the same URL is fetched again when it comes back.
+    lastFetch.current = null;
+    setFetching(false);
+  };
+
+  const changeUrl = (value: string) => {
+    setUrlInput(value);
+    if (isLastFetched(value.trim())) return;
+    if (fetchAbort.current) cancelFetch();
+    setAutoSave((s) => (s?.status === 'waiting' ? null : s));
+  };
+
+  // A typed URL is fetched once typing pauses; a pasted one is fetched by pasteUrl at once.
+  useEffect(() => {
+    if (tab !== 'url' || closing) return;
+    const target = urlInput.trim();
+    if (!isCompleteHttpUrl(target) || isLastFetched(target)) return;
+    const timer = setTimeout(() => void runFetchRef.current(target), TYPED_URL_FETCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [urlInput, tab, closing]);
+
+  /** Pasting into an empty (or fully selected) field: take the URL out of the text and fetch it. */
+  const pasteUrl = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const field = e.currentTarget;
+    const replacesAll =
+      !field.value.trim() || (field.selectionStart === 0 && field.selectionEnd === field.value.length);
+    if (!replacesAll) return;
+    const url = findHttpUrl(e.clipboardData.getData('text'));
+    if (!url) return;
     e.preventDefault();
+    if (isLastFetched(url) && (lastFetch.current?.ok || fetchAbort.current)) {
+      setUrlInput(url);
+      return;
+    }
+    changeUrl(url);
+    void runFetch(url);
+  };
+
+  /** Enter: fetch now, unless this URL is already fetched or on its way. */
+  const fetchTypedUrl = () => {
+    const target = urlInput.trim();
+    if (!target || (isLastFetched(target) && (lastFetch.current?.ok || fetchAbort.current))) return;
+    void runFetch(target);
+  };
+
+  const save = async (origin: 'button' | 'auto') => {
+    if (savingRef.current) return;
     if (!title.trim()) {
       setSaveError('タイトルを入力してください');
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setSaveError('');
+    setAutoSave(origin === 'auto' ? { status: 'saving' } : null);
     try {
       const tags = tagsText
         .split(/[,、\n]/)
@@ -169,11 +275,32 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
       });
       onSaved(res.item.id);
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      setSaveError(message);
+      if (origin === 'auto') {
+        touched.current = true;
+        setAutoSave({ status: 'failed', message });
+      }
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    void save('button');
+  };
+
+  useEffect(() => {
+    if (autoSave?.status !== 'waiting' || closing) return;
+    const timer = setTimeout(() => void saveRef.current('auto'), autoSaveMs);
+    return () => clearTimeout(timer);
+  }, [autoSave, autoSaveMs, closing]);
+
+  const refetch = fetchInfo !== null && isLastFetched(urlInput.trim());
 
   return (
     <div className="modal-backdrop" ref={scrimRef} inert={closing} onClick={requestClose}>
@@ -210,6 +337,9 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
             type="button"
             className={`seg-btn ${tab === 'idea' ? 'active' : ''}`}
             onClick={() => {
+              stopAutoSave();
+              // A fetch landing now would overwrite the idea being written.
+              if (fetchAbort.current) cancelFetch();
               setTab('idea');
               setKind('idea');
             }}
@@ -221,29 +351,39 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
 
         {tab === 'url' && (
           <div className="field">
-            <label>URL（Xポスト / スレッド / GitHub / Hugging Face / ブログ等）</label>
+            <label htmlFor="capture-url">URL（Xポスト / スレッド / GitHub / Hugging Face / ブログ等）</label>
             <div className="row">
               <input
                 className="input"
                 style={{ flex: 1, minWidth: 180 }}
                 placeholder="https://x.com/... または https://github.com/..."
+                ref={urlFieldRef}
+                id="capture-url"
+                inputMode="url"
                 value={urlInput}
-                onChange={(e) => setUrlInput(e.target.value)}
+                onChange={(e) => changeUrl(e.target.value)}
+                onPaste={pasteUrl}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    void handleFetch();
+                    fetchTypedUrl();
                   }
                 }}
               />
               <button
                 type="button"
-                className="btn btn-primary"
-                onClick={handleFetch}
+                className="btn"
+                onClick={() => void runFetch(urlInput.trim())}
                 disabled={fetching || !urlInput.trim()}
               >
-                {fetching ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}
-                {fetching ? '取得中...' : '自動取得'}
+                {fetching ? (
+                  <Loader2 size={14} className="spin" />
+                ) : refetch ? (
+                  <RotateCw size={14} />
+                ) : (
+                  <Sparkles size={14} />
+                )}
+                {fetching ? '取得中...' : refetch ? '取り直す' : '取得'}
               </button>
             </div>
             <label
@@ -253,7 +393,13 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
               <input
                 type="checkbox"
                 checked={allowFxTwitterFallback}
-                onChange={(e) => setAllowFxTwitterFallback(e.target.checked)}
+                onChange={(e) => {
+                  setAllowFxTwitterFallback(e.target.checked);
+                  // Just failed: try again at once with the fallback.
+                  if (e.target.checked && fetchError && isCompleteHttpUrl(urlInput)) {
+                    void runFetch(urlInput.trim(), true);
+                  }
+                }}
               />
               取得失敗時に fxtwitter フォールバックを許可
             </label>
@@ -288,7 +434,36 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
           </div>
         )}
 
-        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {autoSave && (
+          <div className="capture-autosave" role="status">
+            {autoSave.status === 'waiting' ? (
+              <>
+                <span>{autoSaveMs / 1000} 秒後に保管庫へ保存します</span>
+                <button type="button" className="btn btn-sm" onClick={stopAutoSave}>
+                  止める
+                </button>
+                <span
+                  key={autoSave.key}
+                  className="deck-countdown"
+                  style={{ animationDuration: `${autoSaveMs}ms` }}
+                  aria-hidden="true"
+                />
+              </>
+            ) : autoSave.status === 'saving' ? (
+              <span className="working-text">保存しています…</span>
+            ) : (
+              <span className="deck-failed">自動で保存できませんでした: {autoSave.message}</span>
+            )}
+          </div>
+        )}
+
+        {/* Touching any field here means the user is editing: no auto-save from then on. */}
+        <form
+          onSubmit={handleSave}
+          onFocus={stopAutoSave}
+          onChange={stopAutoSave}
+          style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+        >
           {tab === 'url' && (
             <div className="row">
               <div className="field field-fixed" style={{ width: 150 }}>
@@ -437,7 +612,7 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
             </div>
           )}
 
-          {saveError && <div className="alert alert-err">{saveError}</div>}
+          {saveError && autoSave?.status !== 'failed' && <div className="alert alert-err">{saveError}</div>}
 
           <div className="row" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
             <button type="button" className="btn" onClick={requestClose}>

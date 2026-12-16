@@ -3,6 +3,7 @@ import { Check, Copy, Download, KeyRound, Loader2, Upload } from 'lucide-react';
 import { api, getSavedToken, setSavedToken } from '../api';
 import type { StartView } from '../hooks/useStartView';
 import { copyToClipboard } from '../utils';
+import { CaptureAutoSaveSettings } from './CaptureAutoSaveSettings';
 import { EnrichmentSettings } from './EnrichmentSettings';
 import { ImageSettings } from './ImageSettings';
 import { RecommendSettings } from './RecommendSettings';
@@ -198,6 +199,8 @@ export function SettingsView({ onImported, startView, onChangeStartView }: Setti
       <RecommendSettings copiedId={copiedId} onCopy={(id, text) => void copyText(id, text)} />
 
       <StartViewSettings value={startView} onChange={onChangeStartView} />
+
+      <CaptureAutoSaveSettings />
 
       <div className="info-panel">
         <h3 style={{ margin: 0, fontSize: 16 }}>

@@ -2455,6 +2455,18 @@ button.mini-tag {
   }
 }
 
+/* The capture dialog's wait before a fetched URL saves itself; the bar is .deck-countdown. */
+.capture-autosave {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding-bottom: 4px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
 .home-pick {
   gap: 10px;
   font-size: 12.5px;

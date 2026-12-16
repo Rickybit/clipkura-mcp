@@ -21,6 +21,39 @@ export function safeExternalHref(url: string | null | undefined): string | null 
   }
 }
 
+/** A whole http(s) address with a host name: what the URL field fetches on its own. */
+export function isCompleteHttpUrl(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed || /\s/.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.hostname.includes('.');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The address in pasted text: all of it when it is one URL, else the first
+ * http(s) address in it ("Title https://…" from a share sheet), without the
+ * punctuation or Japanese text right after it.
+ */
+export function findHttpUrl(text: string): string | null {
+  const trimmed = text.trim();
+  if (isCompleteHttpUrl(trimmed)) return trimmed;
+  const match = /https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/i.exec(trimmed);
+  if (!match) return null;
+  let url = match[0];
+  // A closing parenthesis stays when the URL opened one (Wikipedia titles).
+  while (url.length > 0) {
+    const last = url[url.length - 1];
+    const unbalanced = last === ')' && url.split('(').length < url.split(')').length;
+    if (!unbalanced && !".,;:!?'".includes(last)) break;
+    url = url.slice(0, -1);
+  }
+  return isCompleteHttpUrl(url) ? url : null;
+}
+
 /**
  * Copies text to the clipboard with automatic fallback to a hidden textarea +
  * document.execCommand('copy') so copying also works over non-HTTPS Tailscale
