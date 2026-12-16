@@ -19,6 +19,19 @@ import { findHttpUrl, isCompleteHttpUrl } from '../utils';
 /** A typed URL is fetched once typing has paused this long; a pasted one at once. */
 const TYPED_URL_FETCH_DELAY_MS = 700;
 
+const NO_KEYBOARD_INPUT_TYPES = ['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file'];
+
+/**
+ * A field of the form that brings up the on-screen keyboard (or a picker) on
+ * a touch screen, where it may cover the countdown. Not the URL field: right
+ * after pasting, the save is what the user is waiting for.
+ */
+function bringsUpKeyboard(el: Element | null, form: HTMLFormElement | null): boolean {
+  if (!el || !form?.contains(el)) return false;
+  if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true;
+  return el instanceof HTMLInputElement && !NO_KEYBOARD_INPUT_TYPES.includes(el.type);
+}
+
 interface CaptureModalProps {
   /** The button it grows out of and goes back into. */
   from: Element | null;
@@ -73,7 +86,7 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
   const [autoSaveMs] = useState(readCaptureAutoSaveMs);
   const [autoSave, setAutoSave] = useState<
     | { status: 'waiting'; key: number }
-    | { status: 'held' }
+    | { status: 'held'; reason: 'composing' | 'keyboard' }
     | { status: 'saving' }
     | { status: 'failed'; message: string }
     | null
@@ -83,6 +96,9 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
   /** An IME conversion is open: its text is not final, so the wait holds until it is. */
   const composing = useRef(false);
   const waitSeq = useRef(0);
+  /** Fingers, not a mouse: the on-screen keyboard is up while a field of the form has the focus. */
+  const touchScreen = useRef(window.matchMedia('(pointer: coarse)').matches);
+  const formRef = useRef<HTMLFormElement>(null);
   /** The last fetch: the URL asked for, the URL it settled on, and whether it worked. */
   const lastFetch = useRef<{ target: string; canonical: string | null; ok: boolean } | null>(null);
   const fetchSeq = useRef(0);
@@ -98,10 +114,21 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
   const isLastFetched = (target: string) =>
     lastFetch.current !== null && (target === lastFetch.current.target || target === lastFetch.current.canonical);
 
-  /** Any touch of the dialog starts the wait again from the beginning. */
+  /**
+   * Any touch of the dialog starts the wait again from the beginning. It holds
+   * during an IME conversion, and on a touch screen while the keyboard is up
+   * for a field of the form: the countdown may be behind it, so the wait
+   * starts when the keyboard closes.
+   */
   const restartAutoSave = useCallback(() => {
     if (!armed.current) return;
-    setAutoSave(composing.current ? { status: 'held' } : { status: 'waiting', key: ++waitSeq.current });
+    if (composing.current) {
+      setAutoSave({ status: 'held', reason: 'composing' });
+    } else if (touchScreen.current && bringsUpKeyboard(document.activeElement, formRef.current)) {
+      setAutoSave({ status: 'held', reason: 'keyboard' });
+    } else {
+      setAutoSave({ status: 'waiting', key: ++waitSeq.current });
+    }
   }, []);
 
   const disarmAutoSave = useCallback(() => {
@@ -342,6 +369,8 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
           restartAutoSave();
         }}
         onCompositionEnd={endComposition}
+        // The keyboard closes with the field's blur; the focus has moved on by the next task.
+        onBlur={touchScreen.current ? () => window.setTimeout(restartAutoSave, 0) : undefined}
       >
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <h3 style={{ margin: 0, fontSize: 18 }}>ナレッジを追加</h3>
@@ -465,7 +494,7 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
           </div>
         )}
 
-        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <form ref={formRef} onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {tab === 'url' && (
             <div className="row">
               <div className="field field-fixed" style={{ width: 150 }}>
@@ -623,7 +652,9 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
                     <span>
                       {titleMissing
                         ? 'タイトルを入れると、保管庫へ保存します'
-                        : `手を止めて ${autoSaveMs / 1000} 秒たつと、保管庫へ保存します`}
+                        : autoSave.status === 'held' && autoSave.reason === 'keyboard'
+                          ? `キーボードを閉じて ${autoSaveMs / 1000} 秒たつと、保管庫へ保存します`
+                          : `手を止めて ${autoSaveMs / 1000} 秒たつと、保管庫へ保存します`}
                     </span>
                     <button type="button" className="btn btn-sm" onClick={disarmAutoSave}>
                       止める
