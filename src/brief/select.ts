@@ -234,5 +234,9 @@ export function selectBriefItems(input: BriefSelectionInput): BriefSelection {
     }
   }
 
-  return { included, omittedItemIds };
+  return {
+    included,
+    // Items pulled back in as linked sources are no longer omitted.
+    omittedItemIds: omittedItemIds.filter((id) => !includedIds.has(id)),
+  };
 }

@@ -80,11 +80,13 @@ export function ItemImagesPanel({ itemId, hasUrl, title }: { itemId: number; has
   const openTab = async (path: string) => {
     // A new tab from a click keeps the popup blocker quiet; the blob URL is filled in once it resolves.
     const tab = window.open('', '_blank');
+    setError('');
     try {
       const url = await mediaSrc(path);
       if (tab) tab.location.href = url;
-    } catch {
+    } catch (err) {
       tab?.close();
+      setError(err instanceof Error ? err.message : String(err));
     }
   };
 

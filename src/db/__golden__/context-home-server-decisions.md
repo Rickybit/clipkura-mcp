@@ -6,7 +6,7 @@
 - Included Items: 6 / 9 (Budget: maxBodyChars=1200, maxTotalChars=24000)
 - Focus Query: `日本語 口調 推論`
 - Superseded Items Excluded: #42
-- Omitted Item IDs (limit/budget/focus): #28, #23, #26 — call `vault_get_item(id=...)` to inspect
+- Omitted Item IDs (limit/budget/focus): #28, #26 — call `vault_get_item(id=...)` to inspect
 
 ## Overview
 自宅の小さなサーバーで、写真のバックアップ・ローカルLLM・家のダッシュボードを動かす。

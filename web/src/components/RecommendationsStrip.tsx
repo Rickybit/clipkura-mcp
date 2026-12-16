@@ -19,7 +19,7 @@ import { useGlidingPlaces } from '../hooks/useGlidingPlaces';
 import type { RecommendationAction } from '../hooks/useRecommendationDecisions';
 import { useRecommendations } from '../hooks/useRecommendations';
 import { glideHeight, slideAway } from '../motion';
-import { ago, formatDateTime, onActivateKeyDown } from '../utils';
+import { ago, formatDateTime, onActivateKeyDown, safeExternalHref } from '../utils';
 
 const COLLAPSED_KEY = 'clipkura_recommend_collapsed';
 const MAX_RELATED_SHOWN = 2;
@@ -214,6 +214,7 @@ export function RecommendationCard({ rec: r, projects, onOpenItem, onState, onSa
   };
 
   const saved = r.status === 'saved';
+  const safeUrl = safeExternalHref(r.url);
   // Account picks already show the author; their badge says why the account is searched instead.
   const source = r.sourceKind === 'account' ? 'よく保存' : r.sourceValue;
 
@@ -341,9 +342,18 @@ export function RecommendationCard({ rec: r, projects, onOpenItem, onState, onSa
             </button>
           </>
         )}
-        <a className="btn btn-sm btn-icon rec-open" href={r.url} target="_blank" rel="noopener noreferrer" title="X で開く" aria-label="X で開く">
-          <ExternalLink size={13} />
-        </a>
+        {safeUrl && (
+          <a
+            className="btn btn-sm btn-icon rec-open"
+            href={safeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="X で開く"
+            aria-label="X で開く"
+          >
+            <ExternalLink size={13} />
+          </a>
+        )}
       </div>
     </article>
   );

@@ -31,6 +31,11 @@ import { loadPresetsFile } from '../presets/load.js';
 
 const UPDATE_GOLDEN = process.env.UPDATE_GOLDEN === '1';
 
+function isCiEnv(env: NodeJS.ProcessEnv = process.env): boolean {
+  const raw = env.CI?.trim().toLowerCase();
+  return Boolean(raw && raw !== '0' && raw !== 'false');
+}
+
 /**
  * The Node major version the runtime-dependent goldens (briefs and search)
  * were generated with. CI runs them on this major and the rest of the suite
@@ -73,6 +78,9 @@ export function assertGolden(filePath: string, actual: string): void {
   const rel = path.relative(PACKAGE_ROOT, filePath);
 
   if (UPDATE_GOLDEN) {
+    if (isCiEnv()) {
+      throw new Error('Refusing to update golden files in CI (unset UPDATE_GOLDEN).');
+    }
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, text, 'utf8');
     return;

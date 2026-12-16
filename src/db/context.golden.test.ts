@@ -5,6 +5,7 @@
  *   was omitted/superseded/suggested (selection). The Markdown groups items by
  *   role, so cross-role ranking only shows up here.
  */
+import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ProjectContextOptions, ProjectContextPack } from '../types.js';
 import { VaultRepository } from './vault.js';
@@ -100,6 +101,12 @@ test('golden: buildProjectContext selection and Markdown', { skip: runtimeGolden
       await t.test(run.name, () => {
         const pack = run.repo.buildProjectContext(run.slug, run.options);
         if (!pack) throw new Error(`Project ${run.slug} missing from seed`);
+        const includedIds = new Set(pack.includedItems.map((i) => i.id));
+        assert.deepEqual(
+          pack.omittedItemIds.filter((id) => includedIds.has(id)),
+          [],
+          `${run.name}: included and omitted item IDs must be disjoint`
+        );
         selections[run.name] = selectionOf(pack);
         assertGolden(goldenPath(import.meta.url, `context-${run.name}.md`), pack.markdown);
       });

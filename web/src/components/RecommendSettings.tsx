@@ -51,10 +51,24 @@ export function RecommendSettings({ copiedId, onCopy }: RecommendSettingsProps) 
       }
       return;
     }
+    const controller = new AbortController();
     const timer = window.setInterval(() => {
-      void api.getRecommendations().then(setState).catch(() => {});
+      void api.getRecommendations(controller.signal).then(
+        (next) => {
+          if (controller.signal.aborted) return;
+          setState(next);
+          setError('');
+        },
+        (err) => {
+          if (controller.signal.aborted) return;
+          setError(err instanceof Error ? err.message : String(err));
+        }
+      );
     }, 3000);
-    return () => window.clearInterval(timer);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
   }, [state?.running, regenerating, load]);
 
   const act = async (fn: () => Promise<RecommendSourcesState>) => {

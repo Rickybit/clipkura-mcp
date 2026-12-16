@@ -5,14 +5,19 @@
  */
 import type { ItemKind } from '../types.js';
 
+const UNTRUSTED_FENCE_RE = /<<<\s*(?:END_)?UNTRUSTED_VAULT_ITEM/gi;
+
 export function sanitizeSingleLine(value: string): string {
-  return value.replace(/[\r\n]+/g, ' ').trim();
+  return value
+    .replace(/[\r\n]+/g, ' ')
+    .replace(UNTRUSTED_FENCE_RE, '‹‹‹UNTRUSTED_VAULT_ITEM_ESCAPED')
+    .trim();
 }
 
 export function sanitizeUntrustedBody(body: string): string {
   return body
     // Neutralize any attempt to close or forge the untrusted fence
-    .replace(/<<<\s*(?:END_)?UNTRUSTED_VAULT_ITEM/gi, '‹‹‹UNTRUSTED_VAULT_ITEM_ESCAPED')
+    .replace(UNTRUSTED_FENCE_RE, '‹‹‹UNTRUSTED_VAULT_ITEM_ESCAPED')
     // Escape leading markdown headings so untrusted content cannot hijack brief structure
     .replace(/^(\s*)(#{1,6})(\s)/gm, '$1\\$2$3');
 }
