@@ -69,13 +69,20 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
   const [saveError, setSaveError] = useState('');
   const savingRef = useRef(false);
 
-  // A fetched URL saves itself after a wait, unless something in the form was touched.
+  // After a fetch, the item saves itself once the dialog has been left alone for a while.
   const [autoSaveMs] = useState(readCaptureAutoSaveMs);
   const [autoSave, setAutoSave] = useState<
-    { status: 'waiting'; key: number } | { status: 'saving' } | { status: 'failed'; message: string } | null
+    | { status: 'waiting'; key: number }
+    | { status: 'held' }
+    | { status: 'saving' }
+    | { status: 'failed'; message: string }
+    | null
   >(null);
-  /** A field, the idea tab or a close attempt was used: this dialog then waits for the save button. */
-  const touched = useRef(false);
+  /** On after a fetch; off after 止める, the idea tab, a close attempt, another URL or a save. */
+  const armed = useRef(false);
+  /** An IME conversion is open: its text is not final, so the wait holds until it is. */
+  const composing = useRef(false);
+  const waitSeq = useRef(0);
   /** The last fetch: the URL asked for, the URL it settled on, and whether it worked. */
   const lastFetch = useRef<{ target: string; canonical: string | null; ok: boolean } | null>(null);
   const fetchSeq = useRef(0);
@@ -91,9 +98,15 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
   const isLastFetched = (target: string) =>
     lastFetch.current !== null && (target === lastFetch.current.target || target === lastFetch.current.canonical);
 
-  const stopAutoSave = useCallback(() => {
-    touched.current = true;
-    setAutoSave((s) => (s?.status === 'waiting' ? null : s));
+  /** Any touch of the dialog starts the wait again from the beginning. */
+  const restartAutoSave = useCallback(() => {
+    if (!armed.current) return;
+    setAutoSave(composing.current ? { status: 'held' } : { status: 'waiting', key: ++waitSeq.current });
+  }, []);
+
+  const disarmAutoSave = useCallback(() => {
+    armed.current = false;
+    setAutoSave((s) => (s?.status === 'waiting' || s?.status === 'held' ? null : s));
   }, []);
 
   const isDirty = Boolean(
@@ -108,12 +121,12 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
   );
 
   const requestClose = useCallback(() => {
-    stopAutoSave();
+    disarmAutoSave();
     if (isDirty && !confirm('入力中の内容が破棄されます。閉じますか？')) {
       return;
     }
     onClose();
-  }, [isDirty, onClose, stopAutoSave]);
+  }, [isDirty, onClose, disarmAutoSave]);
 
   useEffect(() => {
     if (closing) return;
@@ -135,6 +148,7 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
     const controller = new AbortController();
     fetchAbort.current = controller;
     lastFetch.current = { target, canonical: null, ok: false };
+    armed.current = false;
     setAutoSave(null);
     setFetching(true);
     setFetchError('');
@@ -161,8 +175,9 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
         notes: res.type === 'x_thread' ? res.data.notes : [],
       });
       // Not for a URL that is already in the vault: the warning above says so instead.
-      if (autoSaveMs > 0 && !touched.current && !res.existingItem && draft.title?.trim()) {
-        setAutoSave({ status: 'waiting', key: seq });
+      if (autoSaveMs > 0 && !res.existingItem) {
+        armed.current = true;
+        restartAutoSave();
       }
     } catch (err) {
       if (seq !== fetchSeq.current) return;
@@ -191,7 +206,7 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
     setUrlInput(value);
     if (isLastFetched(value.trim())) return;
     if (fetchAbort.current) cancelFetch();
-    setAutoSave((s) => (s?.status === 'waiting' ? null : s));
+    disarmAutoSave();
   };
 
   // A typed URL is fetched once typing pauses; a pasted one is fetched by pasteUrl at once.
@@ -234,6 +249,7 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
       return;
     }
     savingRef.current = true;
+    armed.current = false;
     setSaving(true);
     setSaveError('');
     setAutoSave(origin === 'auto' ? { status: 'saving' } : null);
@@ -277,10 +293,7 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setSaveError(message);
-      if (origin === 'auto') {
-        touched.current = true;
-        setAutoSave({ status: 'failed', message });
-      }
+      if (origin === 'auto') setAutoSave({ status: 'failed', message });
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -294,11 +307,17 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
     void save('button');
   };
 
+  const titleMissing = !title.trim();
   useEffect(() => {
-    if (autoSave?.status !== 'waiting' || closing) return;
+    if (autoSave?.status !== 'waiting' || closing || titleMissing) return;
     const timer = setTimeout(() => void saveRef.current('auto'), autoSaveMs);
     return () => clearTimeout(timer);
-  }, [autoSave, autoSaveMs, closing]);
+  }, [autoSave, autoSaveMs, closing, titleMissing]);
+
+  const endComposition = () => {
+    composing.current = false;
+    restartAutoSave();
+  };
 
   const refetch = fetchInfo !== null && isLastFetched(urlInput.trim());
 
@@ -311,6 +330,18 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
         aria-modal="true"
         aria-label="ナレッジを追加"
         onClick={(e) => e.stopPropagation()}
+        // Hands on the dialog: the auto-save waits until they have been still for the whole wait.
+        onPointerDown={restartAutoSave}
+        onKeyDown={restartAutoSave}
+        onFocus={restartAutoSave}
+        onChange={restartAutoSave}
+        onScroll={restartAutoSave}
+        onWheel={restartAutoSave}
+        onCompositionStart={() => {
+          composing.current = true;
+          restartAutoSave();
+        }}
+        onCompositionEnd={endComposition}
       >
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <h3 style={{ margin: 0, fontSize: 18 }}>ナレッジを追加</h3>
@@ -337,7 +368,7 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
             type="button"
             className={`seg-btn ${tab === 'idea' ? 'active' : ''}`}
             onClick={() => {
-              stopAutoSave();
+              disarmAutoSave();
               // A fetch landing now would overwrite the idea being written.
               if (fetchAbort.current) cancelFetch();
               setTab('idea');
@@ -434,36 +465,7 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
           </div>
         )}
 
-        {autoSave && (
-          <div className="capture-autosave" role="status">
-            {autoSave.status === 'waiting' ? (
-              <>
-                <span>{autoSaveMs / 1000} 秒後に保管庫へ保存します</span>
-                <button type="button" className="btn btn-sm" onClick={stopAutoSave}>
-                  止める
-                </button>
-                <span
-                  key={autoSave.key}
-                  className="deck-countdown"
-                  style={{ animationDuration: `${autoSaveMs}ms` }}
-                  aria-hidden="true"
-                />
-              </>
-            ) : autoSave.status === 'saving' ? (
-              <span className="working-text">保存しています…</span>
-            ) : (
-              <span className="deck-failed">自動で保存できませんでした: {autoSave.message}</span>
-            )}
-          </div>
-        )}
-
-        {/* Touching any field here means the user is editing: no auto-save from then on. */}
-        <form
-          onSubmit={handleSave}
-          onFocus={stopAutoSave}
-          onChange={stopAutoSave}
-          style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
-        >
+        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {tab === 'url' && (
             <div className="row">
               <div className="field field-fixed" style={{ width: 150 }}>
@@ -612,15 +614,45 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
             </div>
           )}
 
-          {saveError && autoSave?.status !== 'failed' && <div className="alert alert-err">{saveError}</div>}
-
-          <div className="row" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
-            <button type="button" className="btn" onClick={requestClose}>
-              キャンセル
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? '保存中...' : '保管庫へ保存'}
-            </button>
+          {/* Stays at the lower edge while the form scrolls, so the wait is in sight while editing. */}
+          <div className="capture-footer">
+            {autoSave && (
+              <div className="capture-autosave" role="status">
+                {autoSave.status === 'waiting' || autoSave.status === 'held' ? (
+                  <>
+                    <span>
+                      {titleMissing
+                        ? 'タイトルを入れると、保管庫へ保存します'
+                        : `手を止めて ${autoSaveMs / 1000} 秒たつと、保管庫へ保存します`}
+                    </span>
+                    <button type="button" className="btn btn-sm" onClick={disarmAutoSave}>
+                      止める
+                    </button>
+                    {autoSave.status === 'waiting' && !titleMissing && (
+                      <span
+                        key={autoSave.key}
+                        className="deck-countdown"
+                        style={{ animationDuration: `${autoSaveMs}ms` }}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </>
+                ) : autoSave.status === 'saving' ? (
+                  <span className="working-text">保存しています…</span>
+                ) : (
+                  <span className="deck-failed">自動で保存できませんでした: {autoSave.message}</span>
+                )}
+              </div>
+            )}
+            {saveError && autoSave?.status !== 'failed' && <div className="alert alert-err">{saveError}</div>}
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <button type="button" className="btn" onClick={requestClose}>
+                キャンセル
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? '保存中...' : '保管庫へ保存'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

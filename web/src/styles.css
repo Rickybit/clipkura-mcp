@@ -1698,6 +1698,7 @@ button.mini-tag {
 }
 
 .modal-card {
+  --modal-pad: 32px;
   width: min(740px, 100%);
   max-height: 92vh;
   max-height: 92dvh;
@@ -1705,7 +1706,7 @@ button.mini-tag {
   background: var(--surface-4);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-overlay);
-  padding: 32px;
+  padding: var(--modal-pad);
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -2455,6 +2456,22 @@ button.mini-tag {
   }
 }
 
+/*
+ * The capture dialog's buttons stay at the lower edge while the form scrolls,
+ * so the auto-save wait above them is in sight while editing. The footer
+ * takes the dialog's bottom padding, so it is the same in place and stuck.
+ */
+.capture-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: calc(-1 * var(--modal-pad));
+  padding: 12px 0 var(--modal-pad);
+  background: var(--surface-4);
+}
+
 /* The capture dialog's wait before a fetched URL saves itself; the bar is .deck-countdown. */
 .capture-autosave {
   position: relative;
@@ -2770,6 +2787,6 @@ button.mini-tag {
     padding: 20px 16px 40px;
   }
   .modal-card {
-    padding: 20px;
+    --modal-pad: 20px;
   }
 }
