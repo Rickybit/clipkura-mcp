@@ -335,11 +335,24 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
   };
 
   const titleMissing = !title.trim();
+  /** Whole seconds left of the wait that is counting now (key: which wait). */
+  const [secondsLeft, setSecondsLeft] = useState<{ key: number; left: number } | null>(null);
   useEffect(() => {
     if (autoSave?.status !== 'waiting' || closing || titleMissing) return;
-    const timer = setTimeout(() => void saveRef.current('auto'), autoSaveMs);
-    return () => clearTimeout(timer);
+    const { key } = autoSave;
+    const deadline = Date.now() + autoSaveMs;
+    const tick = window.setInterval(() => {
+      setSecondsLeft({ key, left: Math.max(1, Math.ceil((deadline - Date.now()) / 1000)) });
+    }, 200);
+    const timer = window.setTimeout(() => void saveRef.current('auto'), autoSaveMs);
+    return () => {
+      clearInterval(tick);
+      clearTimeout(timer);
+    };
   }, [autoSave, autoSaveMs, closing, titleMissing]);
+  const waitSeconds = autoSaveMs / 1000;
+  const shownSecondsLeft =
+    autoSave?.status === 'waiting' && secondsLeft?.key === autoSave.key ? secondsLeft.left : waitSeconds;
 
   const endComposition = () => {
     composing.current = false;
@@ -649,13 +662,21 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
               <div className="capture-autosave" role="status">
                 {autoSave.status === 'waiting' || autoSave.status === 'held' ? (
                   <>
-                    <span>
-                      {titleMissing
-                        ? 'タイトルを入れると、保管庫へ保存します'
-                        : autoSave.status === 'held' && autoSave.reason === 'keyboard'
-                          ? `キーボードを閉じて ${autoSaveMs / 1000} 秒たつと、保管庫へ保存します`
-                          : `手を止めて ${autoSaveMs / 1000} 秒たつと、保管庫へ保存します`}
-                    </span>
+                    {titleMissing ? (
+                      <span>タイトルを入れると、保管庫へ保存します</span>
+                    ) : autoSave.status === 'held' ? (
+                      <span>
+                        {autoSave.reason === 'keyboard'
+                          ? `キーボードを閉じて ${waitSeconds} 秒たつと、保管庫へ保存します`
+                          : `手を止めて ${waitSeconds} 秒たつと、保管庫へ保存します`}
+                      </span>
+                    ) : (
+                      <>
+                        {/* Counts down on screen; a screen reader hears it once, not every second. */}
+                        <span aria-hidden="true">あと {shownSecondsLeft} 秒で保管庫へ保存します</span>
+                        <span className="sr-only">{waitSeconds} 秒後に保管庫へ保存します</span>
+                      </>
+                    )}
                     <button type="button" className="btn btn-sm" onClick={disarmAutoSave}>
                       止める
                     </button>
