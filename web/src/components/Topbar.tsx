@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import { type Ref, useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import type { SearchMode } from '../../../src/types';
 import type { ThemePreference } from '../hooks/useTheme';
@@ -40,8 +40,12 @@ export function Topbar({
   addButtonRef: Ref<HTMLButtonElement>;
   onOpenCapture: (from: Element) => void;
 }) {
+  // While searching (typing, or a query is in the box), a phone shows the capture button as a bare "+", so the search
+  // box gets its room. Wider screens have room for both and keep the label (styles.css).
+  const [typing, setTyping] = useState(false);
+  const searching = typing || query !== '';
   return (
-    <header className="topbar">
+    <header className={`topbar${searching ? ' is-searching' : ''}`}>
       <div className="search-box">
         <Search size={15} color="var(--ink-tertiary)" />
         <input
@@ -58,6 +62,8 @@ export function Topbar({
           onChange={(e) => onChangeQuery(e.target.value)}
           onCompositionStart={() => onComposingChange(true)}
           onCompositionEnd={() => onComposingChange(false)}
+          onFocus={() => setTyping(true)}
+          onBlur={() => setTyping(false)}
         />
         {query ? (
           <button
@@ -81,6 +87,8 @@ export function Topbar({
                 className={`seg-btn ${searchMode === mode ? 'active' : ''}`}
                 aria-pressed={searchMode === mode}
                 title={title}
+                // The box keeps the focus (and a phone its keyboard), so the bar does not change under the finger.
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => onChangeSearchMode(mode)}
               >
                 {label}
@@ -100,11 +108,14 @@ export function Topbar({
       </button>
       <button
         type="button"
-        className="btn btn-primary"
+        className="btn btn-primary add-btn"
         ref={addButtonRef}
         onClick={(e) => onOpenCapture(e.currentTarget)}
       >
-        <Plus size={15} /> 追加 / URL取得{' '}
+        <Plus size={15} />
+        <span className="add-btn-label">
+          <span>追加 / URL取得</span>
+        </span>
         <span
           className="kbd"
           style={{

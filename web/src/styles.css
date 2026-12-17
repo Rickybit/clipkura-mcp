@@ -631,6 +631,32 @@ code {
   box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--focus-ring);
 }
 
+/* The capture button in the top bar. Its label sits in a one-column grid, so a phone can fold it to a bare "+" while
+   searching (see the phone rules below): the column glides to 0fr with the timing of the drawer, like the sidebar's
+   width, and the search box takes the room as it goes. The label fades out at once, and back in once there is room. */
+.add-btn {
+  gap: 0;
+  transition: background 0.12s, color 0.12s, box-shadow 0.12s, transform var(--dur-fast) var(--ease-out),
+    padding var(--dur-panel) var(--ease-sheet);
+}
+
+.add-btn-label {
+  display: grid;
+  grid-template-columns: 1fr;
+  transition: grid-template-columns var(--dur-panel) var(--ease-sheet), opacity var(--dur-fast) linear 100ms;
+}
+
+.add-btn-label > span {
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 6px;
+  transition: padding var(--dur-panel) var(--ease-sheet);
+}
+
+.add-btn > .kbd {
+  margin-left: 6px;
+}
+
 .btn-danger {
   color: var(--danger-fg);
   background: var(--danger-bg);
@@ -2694,7 +2720,30 @@ button.mini-tag {
 }
 
 /* Reduced motion: short fades stay, movement goes. Only the finger moves a card. */
+/* Phones: while searching, the capture button folds to a bare "+" and the search box takes its room. Tablets and
+   wider keep the label: they have room for both. */
+@media (max-width: 600px) {
+  .topbar.is-searching .add-btn {
+    padding-inline: 10.5px; /* square: as wide as it is tall */
+  }
+  .topbar.is-searching .add-btn-label {
+    grid-template-columns: 0fr;
+    opacity: 0;
+    transition-delay: 0s;
+  }
+  .topbar.is-searching .add-btn-label > span {
+    padding-left: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .add-btn-label,
+  .topbar.is-searching .add-btn-label {
+    transition: opacity var(--dur-fast) linear;
+  }
+  .add-btn-label > span {
+    transition: none;
+  }
   .home-skeleton > span,
   .deck-card.is-returned,
   .deck-card.is-chosen,
