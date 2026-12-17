@@ -49,7 +49,7 @@ For agents without MCP, the CLI command `export-brief` writes the brief to CLAUD
 - **AI search (optional, off by default).** With an embedding server of your own (an OpenAI-compatible API), the search box finds items by meaning, even when no word matches; items that also match the words come first. [embed-server](embed-server/README.md) runs Ruri v3, a model for Japanese, on the GPU of a Jetson, reachable only inside your tailnet.
 - **Recommendations (optional, off by default).** Each morning it searches X with terms made from your tags, projects and the authors you save most, and shows a few posts close to your vault. On the home screen, swipe a card right to save it or left to dismiss it. With AI summaries set up, the AI writes the search terms and picks the posts with reasons.
 - **A home screen.** Today's picks, counts by kind and status, the latest items and your projects on one page. The app can open with the vault instead.
-- **Share pages.** Turn a project or some tags into one read-only HTML file; bodies and memos are included only if you choose. With GitHub Pages set up, you can also share it as an encrypted link that expires.
+- **Share pages.** Turn a project, some tags or the results of a keyword or AI search into one read-only HTML file; bodies and memos are included only if you choose. With GitHub Pages set up, you can also share it as an encrypted link that expires.
 - **Backups.** Full JSON backups and online SQLite snapshots.
 
 ## Quick start

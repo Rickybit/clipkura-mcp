@@ -1,10 +1,10 @@
-import type { ShareLink, ShareLinkStatus } from '../../types.js';
+import type { ShareLink, ShareLinkStatus, ShareSourceType } from '../../types.js';
 import { BaseRepository } from './base.js';
 
 interface ShareRow {
   id: string;
   title: string;
-  source_type: 'project' | 'tags';
+  source_type: ShareSourceType;
   source_label: string;
   item_count: number;
   path: string;
@@ -20,7 +20,7 @@ interface ShareRow {
 export interface NewShareRecord {
   id: string;
   title: string;
-  sourceType: 'project' | 'tags';
+  sourceType: ShareSourceType;
   sourceLabel: string;
   itemCount: number;
   path: string;

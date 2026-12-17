@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 export interface SchemaInitResult {
   previousVersion: number;
@@ -65,6 +65,51 @@ function populateFtsFromItems(db: DatabaseSync): void {
       COALESCE(i.url, '')
     FROM items i;
   `);
+}
+
+/**
+ * The shares table. A share comes from a project, some tags, or (schema v10) a keyword or AI search; the CHECK lists
+ * them, so a new kind of share means rebuilding the table (widenShareSourceTypes).
+ */
+function sharesTableSql(name: string, ifNotExists = ''): string {
+  return `CREATE TABLE ${ifNotExists} ${name} (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      source_type TEXT NOT NULL CHECK (source_type IN ('project', 'tags', 'keyword', 'semantic')),
+      source_label TEXT NOT NULL,
+      item_count INTEGER NOT NULL,
+      path TEXT NOT NULL,
+      url TEXT NOT NULL,
+      key TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('active', 'expired', 'revoked')),
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      removed_at TEXT,
+      last_error TEXT
+    );`;
+}
+
+const SHARE_COLUMNS =
+  'id, title, source_type, source_label, item_count, path, url, key, status, created_at, expires_at, removed_at, last_error';
+
+/** Schema v10: a shares table made before searches could be shared gets the wider CHECK; its rows stay as they are. */
+function widenShareSourceTypes(db: DatabaseSync): void {
+  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'shares'").get() as
+    | { sql: string }
+    | undefined;
+  if (!row || row.sql.includes("'semantic'")) return;
+  db.exec('BEGIN');
+  try {
+    db.exec(sharesTableSql('shares_v10'));
+    db.exec(`INSERT INTO shares_v10 (${SHARE_COLUMNS}) SELECT ${SHARE_COLUMNS} FROM shares`);
+    db.exec('DROP TABLE shares');
+    db.exec('ALTER TABLE shares_v10 RENAME TO shares');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_shares_status_expires ON shares(status, expires_at)');
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
 }
 
 export function initializeSchema(db: DatabaseSync): SchemaInitResult {
@@ -193,21 +238,7 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
 
     -- Share links: encrypted pages published to GitHub Pages until they expire.
     -- The key lives only here and in the link; the published page holds ciphertext.
-    CREATE TABLE IF NOT EXISTS shares (
-      id TEXT PRIMARY KEY,
-      title TEXT NOT NULL,
-      source_type TEXT NOT NULL CHECK (source_type IN ('project', 'tags')),
-      source_label TEXT NOT NULL,
-      item_count INTEGER NOT NULL,
-      path TEXT NOT NULL,
-      url TEXT NOT NULL,
-      key TEXT NOT NULL,
-      status TEXT NOT NULL CHECK (status IN ('active', 'expired', 'revoked')),
-      created_at TEXT NOT NULL,
-      expires_at TEXT NOT NULL,
-      removed_at TEXT,
-      last_error TEXT
-    );
+    ${sharesTableSql('shares', 'IF NOT EXISTS')}
 
     CREATE INDEX IF NOT EXISTS idx_shares_status_expires ON shares(status, expires_at);
 
@@ -376,6 +407,8 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
       }
     }
   }
+
+  widenShareSourceTypes(db);
 
   if (previousVersion < SCHEMA_VERSION) {
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION};`);

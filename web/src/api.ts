@@ -97,7 +97,19 @@ export function mediaSrc(path: string): Promise<string> {
   return pending;
 }
 
-export type ShareSourceInput = { type: 'project'; slug: string } | { type: 'tags'; tags: string[] };
+export type ShareSourceInput =
+  | { type: 'project'; slug: string }
+  | { type: 'tags'; tags: string[] }
+  | {
+      type: 'search';
+      mode: SearchMode;
+      query: string;
+      tags?: string[];
+      kind?: ItemKind;
+      status?: ItemStatus;
+      projectSlug?: string;
+      hasMemo?: boolean;
+    };
 
 export interface ShareOptionsInput {
   includeIdeaBody?: boolean;

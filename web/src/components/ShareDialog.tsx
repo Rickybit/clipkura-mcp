@@ -6,9 +6,18 @@ import { copyToClipboard, formatDateTime } from '../utils';
 
 const LINK_DAYS = [1, 3, 7, 30] as const;
 
+/** The start of the dialog's first sentence: which items go on the page, and for a search, in what order. */
+function whatIsShared(source: ShareSourceInput, label: string): string {
+  if (source.type !== 'search') return `「${label}」のアイテムを、`;
+  const narrowed = Boolean(source.tags?.length || source.kind || source.status || source.projectSlug || source.hasMemo);
+  const how = source.mode === 'semantic' ? 'AI 検索' : 'キーワード検索';
+  const order = source.mode === 'semantic' ? '意味の近い順' : '登録が新しい順';
+  return `「${source.query}」の${how}で見つかったアイテム${narrowed ? '（いまの絞り込みも使います）' : ''}を、${order}に並べて、`;
+}
+
 interface ShareDialogProps {
   source: ShareSourceInput;
-  /** Project name, or the tags, as shown to the user. */
+  /** Project name, the tags, or the search words, as shown to the user. */
   label: string;
   onClose: () => void;
 }
@@ -135,7 +144,7 @@ export function ShareDialog({ source, label, onClose }: ShareDialogProps) {
         </div>
 
         <div style={{ fontSize: 13, color: 'var(--ink-subtle)', lineHeight: 1.6 }}>
-          「{label}」のアイテムを、読むだけのページ（HTML ファイル1つ）にまとめます。タイトル・元のリンク・AI
+          {whatIsShared(source, label)}読むだけのページ（HTML ファイル1つ）にまとめます。タイトル・元のリンク・AI
           要約・タグが入ります。ファイルはメールやチャットでそのまま相手に渡せます。
         </div>
 

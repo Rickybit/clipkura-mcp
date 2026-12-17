@@ -61,7 +61,7 @@ export function ShareLinksSettings({ copiedId, onCopy }: ShareLinksSettingsProps
         5. 共有リンク（GitHub Pages・任意）
       </h3>
       <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
-        プロジェクトやタグの共有ページを、期限付きのリンクとして渡せます。ページは暗号化して GitHub Pages に置かれ、鍵はリンクの{' '}
+        プロジェクト・タグ・検索結果の共有ページを、期限付きのリンクとして渡せます。ページは暗号化して GitHub Pages に置かれ、鍵はリンクの{' '}
         <code>#</code> から後ろにだけ入ります。期限が来ると、このサーバーが自動で消します。
       </div>
 
@@ -79,7 +79,7 @@ export function ShareLinksSettings({ copiedId, onCopy }: ShareLinksSettingsProps
           </div>
           {state.shares.length === 0 ? (
             <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
-              まだリンクはありません。プロジェクトの「共有」か、タグで絞り込んだときの「このタグで共有」から作れます。
+              まだリンクはありません。プロジェクトの「共有」、タグで絞り込んだときの「このタグで共有」、検索したときの「この検索で共有」から作れます。
             </div>
           ) : (
             <div className="share-list">

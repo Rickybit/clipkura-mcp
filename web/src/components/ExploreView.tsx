@@ -16,6 +16,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { ItemKind, ItemStatus, Project, SemanticSearchInfo, TagCount, VaultStats } from '../../../src/types';
 import type { DisplayMode } from '../hooks/useDisplayMode';
 import type { ItemSearch } from '../hooks/useItemSearch';
+import type { ShareSourceInput } from '../api';
 import { ITEM_STATUS_ORDER, KIND_LABELS, KIND_ORDER, SORT_OPTIONS, type ListSort } from '../labels';
 import { ItemCard } from './ItemCard';
 import { ItemListRow } from './ItemListRow';
@@ -66,7 +67,25 @@ export function ExploreView({
   const { items, total, loading, loadingMore, selectedTags, selectedProject, kind } = search;
   // Recommendations belong to the unfiltered vault view; any search or filter hides them.
   const unfiltered = !search.query.trim() && !search.hasActiveFilters;
-  const [sharingTags, setSharingTags] = useState(false);
+  const [sharing, setSharing] = useState<'tags' | 'search' | null>(null);
+
+  // A search can be shared once its results are on screen; an AI search that fell back to keywords cannot.
+  const searchedFor = search.debouncedQuery.trim();
+  const canShareSearch =
+    searchedFor !== '' &&
+    !loading &&
+    items.length > 0 &&
+    !(search.mode === 'semantic' && search.semantic && !search.semantic.used);
+  const searchShareSource: ShareSourceInput = {
+    type: 'search',
+    mode: search.mode,
+    query: searchedFor,
+    tags: selectedTags.length > 0 ? selectedTags : undefined,
+    kind: kind || undefined,
+    status: search.statusFilter || undefined,
+    projectSlug: selectedProject || undefined,
+    hasMemo: search.hasMemoOnly || undefined,
+  };
 
   return (
     <>
@@ -213,7 +232,7 @@ export function ExploreView({
 
       {search.debouncedQuery && search.semantic && <SemanticNote info={search.semantic} />}
 
-      {(selectedTags.length > 0 || selectedProject) && (
+      {(selectedTags.length > 0 || selectedProject || canShareSearch) && (
         <div className="row-wrap" style={{ marginBottom: 14 }}>
           {selectedProject && (
             <span className="proj-badge row" style={{ gap: 5, padding: '3px 9px' }}>
@@ -240,24 +259,39 @@ export function ExploreView({
               #{t} <X size={11} />
             </button>
           ))}
-          {selectedTags.length > 0 && (
+          {canShareSearch ? (
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => setSharingTags(true)}
-              title="このタグのアイテムを読むだけのページにまとめる"
+              onClick={() => setSharing('search')}
+              title="この検索の結果を読むだけのページにまとめる"
             >
-              <Share2 size={13} /> このタグで共有
+              <Share2 size={13} /> この検索で共有
             </button>
+          ) : (
+            selectedTags.length > 0 &&
+            !searchedFor && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setSharing('tags')}
+                title="このタグのアイテムを読むだけのページにまとめる"
+              >
+                <Share2 size={13} /> このタグで共有
+              </button>
+            )
           )}
         </div>
       )}
-      {sharingTags && selectedTags.length > 0 && (
+      {sharing === 'tags' && selectedTags.length > 0 && (
         <ShareDialog
           source={{ type: 'tags', tags: selectedTags }}
           label={selectedTags.map((t) => `#${t}`).join(' ')}
-          onClose={() => setSharingTags(false)}
+          onClose={() => setSharing(null)}
         />
+      )}
+      {sharing === 'search' && searchedFor && (
+        <ShareDialog source={searchShareSource} label={searchedFor} onClose={() => setSharing(null)} />
       )}
 
       {loading ? (

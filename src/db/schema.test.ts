@@ -17,3 +17,44 @@ test('a SQLite without FTS5 is refused with the Node versions that have it', () 
     /has no FTS5, which ClipKura needs for search\. Use Node\.js 22\.16 or later on the 22 line, or 24 or later\./
   );
 });
+
+test('a shares table from before schema v10 takes search shares and keeps its rows', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { SCHEMA_VERSION, initializeSchema } = await import('./schema.js');
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE shares (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      source_type TEXT NOT NULL CHECK (source_type IN ('project', 'tags')),
+      source_label TEXT NOT NULL,
+      item_count INTEGER NOT NULL,
+      path TEXT NOT NULL,
+      url TEXT NOT NULL,
+      key TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('active', 'expired', 'revoked')),
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      removed_at TEXT,
+      last_error TEXT
+    );
+    INSERT INTO shares VALUES ('a1', 'タグ', 'tags', '#QMK', 3, 's/a1/index.html', 'https://x/s/a1/', 'k', 'active',
+      '2026-12-10T00:00:00Z', '2026-12-17T00:00:00Z', NULL, NULL);
+    PRAGMA user_version = 9;
+  `);
+
+  const init = initializeSchema(db);
+  assert.equal(init.previousVersion, 9);
+  assert.equal(SCHEMA_VERSION, 10);
+  const rows = db.prepare('SELECT id, source_type, source_label, status FROM shares').all();
+  assert.deepEqual(JSON.parse(JSON.stringify(rows)), [{ id: 'a1', source_type: 'tags', source_label: '#QMK', status: 'active' }]);
+  db.exec(`INSERT INTO shares VALUES ('b2', '配列', 'semantic', '配列', 1, 'p', 'u', 'k', 'active', 'c', 'e', NULL, NULL)`);
+  assert.throws(() => db.exec(`INSERT INTO shares VALUES ('c3', 'x', 'everything', 'x', 1, 'p', 'u', 'k', 'active', 'c', 'e', NULL, NULL)`));
+  const indexes = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'shares'").all() as Array<{ name: string }>;
+  assert.ok(indexes.some((i) => i.name === 'idx_shares_status_expires'));
+
+  // A second start leaves the widened table alone.
+  initializeSchema(db);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM shares').get() as { n: number }).n, 2);
+  db.close();
+});

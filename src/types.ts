@@ -301,11 +301,14 @@ export interface RecommendSourcesState {
 export type ShareLinkStatus = 'active' | 'expired' | 'revoked';
 
 /** A share published as a link (an encrypted page on GitHub Pages). */
+/** What a share was made from: a project, some tags, or the results of a keyword or AI search. */
+export type ShareSourceType = 'project' | 'tags' | 'keyword' | 'semantic';
+
 export interface ShareLink {
   id: string;
   title: string;
-  sourceType: 'project' | 'tags';
-  /** Project name or the tags, as chosen when sharing. */
+  sourceType: ShareSourceType;
+  /** Project name, the tags, or the search words and tags, as chosen when sharing. */
   sourceLabel: string;
   itemCount: number;
   /** Full link including the key; null once the page is gone. */

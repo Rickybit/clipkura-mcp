@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import type { ShareConfig } from '../config.js';
 import type { VaultRepository } from '../db/vault.js';
-import type { ShareLink, ShareLinksState } from '../types.js';
-import { buildShareBundle, type ShareOptions, type ShareSource } from './bundle.js';
+import type { ShareLink, ShareLinksState, ShareSourceType } from '../types.js';
+import { buildShare, type ShareBundle, type ShareOptions, type ShareSearchDeps, type ShareSource } from './bundle.js';
 import { encryptSharePage } from './encrypted.js';
 import { SharePublishError, type SharePublisher } from './github.js';
 import { renderShareParts } from './render.js';
@@ -13,7 +13,7 @@ export type ShareLinkDays = (typeof SHARE_LINK_DAYS)[number];
 
 export type PublishShareResult =
   | { status: 'ok'; share: ShareLink }
-  | { status: 'not_found' | 'empty' | 'too_many'; message: string }
+  | { status: 'not_found' | 'empty' | 'too_many' | 'unavailable'; message: string }
   | { status: 'publish_failed'; message: string };
 
 /**
@@ -27,9 +27,10 @@ export async function publishShareLink(
   source: ShareSource,
   options: ShareOptions,
   days: ShareLinkDays,
-  now: Date = new Date()
+  now: Date = new Date(),
+  deps: ShareSearchDeps = {}
 ): Promise<PublishShareResult> {
-  const built = buildShareBundle(repo, source, options, now);
+  const built = await buildShare(repo, source, options, deps, now);
   if (built.status !== 'ok') return built;
   const { bundle } = built;
 
@@ -47,9 +48,8 @@ export async function publishShareLink(
   const share = repo.shares.insert({
     id,
     title: bundle.title,
-    sourceType: bundle.source.type,
-    sourceLabel:
-      bundle.source.type === 'project' ? bundle.source.name : bundle.source.tags.map((t) => `#${t}`).join(' '),
+    sourceType: sourceTypeOf(bundle),
+    sourceLabel: sourceLabelOf(bundle),
     itemCount: bundle.itemCount,
     path,
     url: `${config.pagesUrl}${config.dir}/${id}/`,
@@ -157,6 +157,17 @@ export class ShareCleaner {
     })();
     await this.running;
   }
+}
+
+function sourceTypeOf(bundle: ShareBundle): ShareSourceType {
+  return bundle.source.type === 'search' ? bundle.source.mode : bundle.source.type;
+}
+
+function sourceLabelOf(bundle: ShareBundle): string {
+  const { source } = bundle;
+  if (source.type === 'project') return source.name;
+  const tags = source.tags.map((t) => `#${t}`);
+  return source.type === 'tags' ? tags.join(' ') : [source.query, ...tags].join(' ');
 }
 
 function errorMessage(err: unknown): string {

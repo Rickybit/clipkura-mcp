@@ -13,6 +13,16 @@ const KIND_LABELS: Record<ShareItem['kind'], string> = {
   idea: 'アイデア',
 };
 
+const EYEBROWS: Record<'project' | 'tags' | 'keyword' | 'semantic', string> = {
+  project: 'プロジェクト',
+  tags: 'タグ',
+  keyword: 'キーワード検索',
+  semantic: 'AI 検索',
+};
+
+/** How the items of a search share are ordered, for the line under the title. */
+const SEARCH_ORDER_LABELS = { keyword: '登録が新しい順', semantic: '意味の近い順' } as const;
+
 /** Ideas up to this length are shown open; longer bodies fold into <details>. */
 const OPEN_BODY_MAX_CHARS = 600;
 
@@ -55,22 +65,38 @@ ${main}
 export function renderShareParts(bundle: ShareBundle, options: RenderShareOptions = {}): RenderedShare {
   const sections = bundle.sections.filter((s) => s.items.length > 0);
   const showToc = sections.length > 1;
-  const eyebrow = bundle.source.type === 'project' ? 'プロジェクト' : 'タグ';
+  const source = bundle.source;
+  const eyebrow = EYEBROWS[source.type === 'search' ? source.mode : source.type];
 
   const heroExtras: string[] = [];
-  if (bundle.source.type === 'project') {
-    if (bundle.source.description) heroExtras.push(`<p class="lead">${text(bundle.source.description)}</p>`);
-    if (bundle.source.goal) {
-      heroExtras.push(`<p class="goal"><span class="label">目的</span>${text(bundle.source.goal)}</p>`);
+  if (source.type === 'project') {
+    if (source.description) heroExtras.push(`<p class="lead">${text(source.description)}</p>`);
+    if (source.goal) {
+      heroExtras.push(`<p class="goal"><span class="label">目的</span>${text(source.goal)}</p>`);
     }
   } else {
-    heroExtras.push(
-      `<div class="tags">${bundle.source.tags.map((t) => `<span class="tag">#${text(t)}</span>`).join('')}</div>`
-    );
+    if (source.type === 'search') {
+      // The title starts as the search words; once it says something else, the words get a line of their own.
+      if (bundle.title !== source.query) {
+        heroExtras.push(`<p class="goal"><span class="label">検索語</span>${text(source.query)}</p>`);
+      }
+      const narrowed = [
+        source.kind ? KIND_LABELS[source.kind] : null,
+        source.project ? `プロジェクト「${source.project.name}」` : null,
+      ].filter((p): p is string => p !== null);
+      if (narrowed.length > 0) {
+        heroExtras.push(`<p class="goal"><span class="label">絞り込み</span>${text(narrowed.join(' · '))}</p>`);
+      }
+    }
+    if (source.tags.length > 0) {
+      heroExtras.push(`<div class="tags">${source.tags.map((t) => `<span class="tag">#${text(t)}</span>`).join('')}</div>`);
+    }
   }
   if (bundle.note) heroExtras.push(`<blockquote class="note">${text(bundle.note)}</blockquote>`);
 
-  const metaParts = [`${bundle.itemCount} 件`, `${formatDate(bundle.generatedAt)} 作成`];
+  const metaParts = [`${bundle.itemCount} 件`];
+  if (source.type === 'search') metaParts.push(SEARCH_ORDER_LABELS[source.mode]);
+  metaParts.push(`${formatDate(bundle.generatedAt)} 作成`);
   if (options.expiresAt) metaParts.push(`${formatDate(options.expiresAt)} まで公開`);
 
   const toc = showToc
@@ -136,14 +162,15 @@ function renderItem(item: ShareItem): string {
 
 /** File name for downloads: ASCII only, e.g. clipkura-share-keyboard-20261209.html */
 export function shareFilename(bundle: ShareBundle): string {
-  const raw = bundle.source.type === 'project' ? bundle.source.slug : bundle.source.tags.join('-');
+  const { source } = bundle;
+  const raw = source.type === 'project' ? source.slug : source.type === 'tags' ? source.tags.join('-') : source.query;
   const name = raw
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 40);
   const date = bundle.generatedAt.slice(0, 10).replace(/-/g, '');
-  return `clipkura-share-${name || (bundle.source.type === 'project' ? 'project' : 'tags')}-${date}.html`;
+  return `clipkura-share-${name || source.type}-${date}.html`;
 }
 
 export function text(value: string): string {
