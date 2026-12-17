@@ -28,7 +28,7 @@ Tools for collecting material, for giving an AI a memory and for recording decis
 | Keep only ADRs (architecture decision records) in a repository | [AdrMcp](https://github.com/Atypical-Consulting/AdrMcp) |
 | Tie collected material to decisions and hand both to an AI as a project brief | ClipKura |
 
-ClipKura is neither a bookmark manager nor an agent memory. It sits between the two. A browser extension, PDF import and vector search are out of scope on purpose.
+ClipKura is neither a bookmark manager nor an agent memory. It sits between the two. A browser extension and PDF import are out of scope on purpose.
 
 ## How you use it (example)
 
@@ -46,6 +46,7 @@ For agents without MCP, the CLI command `export-brief` writes the brief to CLAUD
 - **Fetches what you clip.** X posts and threads without an account or API key, GitHub repositories, Hugging Face model cards and ordinary web pages. Their photos and page images are saved locally and shown in the web UI.
 - **Briefs for agents.** Project briefs pin your decisions, rank items by a focus you write in plain words, stay within a character budget and fence off untrusted text.
 - **AI summaries (optional, off by default).** With a Sakura AI Engine token (the same one [sakura-subagent-mcp](https://github.com/Rickybit/sakura-subagent-mcp) uses) or an OpenAI API key, each item gets a short summary, tags and project suggestions. It can also propose new projects from the items in your vault. Adding an item to a project or creating a project always waits for your approval; tags are added right away unless you set `ENRICH_AUTO_APPLY_TAGS=false`.
+- **AI search (optional, off by default).** With an embedding server of your own (an OpenAI-compatible API), the search box finds items by meaning, even when no word matches; items that also match the words come first. [embed-server](embed-server/README.md) runs Ruri v3, a model for Japanese, on the GPU of a Jetson, reachable only inside your tailnet.
 - **Recommendations (optional, off by default).** Each morning it searches X with terms made from your tags, projects and the authors you save most, and shows a few posts close to your vault. On the home screen, swipe a card right to save it or left to dismiss it. With AI summaries set up, the AI writes the search terms and picks the posts with reasons.
 - **A home screen.** Today's picks, counts by kind and status, the latest items and your projects on one page. The app can open with the vault instead.
 - **Share pages.** Turn a project or some tags into one read-only HTML file; bodies and memos are included only if you choose. With GitHub Pages set up, you can also share it as an encrypted link that expires.
@@ -102,6 +103,7 @@ Replace `/path/to/clipkura-mcp` with the absolute path of this repository. To co
 - [Running it on a home server](docs/server.md): Docker, Tailscale, environment variables, backups
 - [CLI](docs/cli.md): fetching, searching, exporting briefs, snapshots
 - [Features in detail](docs/features.md)
+- [Embedding server](embed-server/README.md): setting up the server for AI search on a Jetson
 - [Development](docs/development.md): development mode, tests, golden files, CI
 
 ## About fetching posts from X

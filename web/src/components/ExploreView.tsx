@@ -300,7 +300,7 @@ function SemanticNote({ info }: { info: SemanticSearchInfo }) {
   let text: string;
   if (info.used) {
     text = '意味の近い順に並べています。';
-    if (info.pending) text += `準備中の ${info.pending.toLocaleString('ja-JP')} 件は、まだキーワードでしか見つかりません。`;
+    if (info.pending) text += `準備中の ${info.pending.toLocaleString('ja-JP')} 件はまだキーワードでしか見つかりません。`;
   } else if (info.reason === 'unavailable') {
     text = 'AI 検索のサーバーにつながらなかったので、キーワードで探しました。';
   } else if (info.reason === 'disabled') {

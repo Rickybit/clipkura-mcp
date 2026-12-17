@@ -35,7 +35,7 @@ export function AiSearchSettings({ copiedId, onCopy }: AiSearchSettingsProps) {
         10. AI 検索（任意）
       </h3>
       <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
-        検索欄で「AI」を選ぶと、書いた言葉と意味の近いアイテムを、近い順に並べます。言葉が一致しなくても見つかり、キーワードでも当たるものは上に来ます。アイテムの文章は、設定した埋め込みサーバーに送って数値の並び（ベクトル）にし、このサーバーの DB にしまいます。
+        検索欄で「AI」を選ぶと、書いた言葉と意味の近いアイテムを、近い順に並べます。アイテムに同じ言葉が入っていなくても見つかり、キーワードでも当たるものは上に来ます。アイテムの文章は設定した埋め込みサーバーに送って数値の並び（ベクトル）にし、そのベクトルをこのサーバーの DB にしまいます。
       </div>
 
       {error && <div className="alert alert-err">状態を取得できませんでした: {error}</div>}
@@ -55,7 +55,7 @@ export function AiSearchSettings({ copiedId, onCopy }: AiSearchSettingsProps) {
           </div>
           {status.lastError && (
             <div className="alert alert-warn">
-              埋め込みサーバーにつながりません（{status.lastError}）。つながりしだい、準備中のアイテムの続きを作ります。
+              埋め込みサーバーにつながりません（{status.lastError}）。つながりしだい、準備中のアイテムのベクトルを続けて作ります。
             </div>
           )}
         </>
@@ -70,8 +70,8 @@ export function AiSearchSettings({ copiedId, onCopy }: AiSearchSettingsProps) {
             </div>
           ) : (
             <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
-              今は無効です（初期設定）。使うには、埋め込みサーバーを立ててから、次の3行をサーバーの <code>.env</code>{' '}
-              に書いて再起動します。埋め込みサーバーの立て方は、リポジトリの <code>embed-server/README.md</code> にあります。
+              今は無効です（初期設定）。使うには、埋め込みサーバーを立ててから、次の3行をこのサーバーの <code>.env</code>{' '}
+              に書いて再起動します。埋め込みサーバーの立て方はリポジトリの <code>embed-server/README.md</code> にあります。
             </div>
           )}
           <div className="enrich-option">

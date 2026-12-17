@@ -7,7 +7,7 @@ import { ThemeIcon } from './ThemeIcon';
 
 const SEARCH_MODES: Array<{ mode: SearchMode; label: string; title: string }> = [
   { mode: 'keyword', label: 'キーワード', title: '書いた言葉が入っているものを探します' },
-  { mode: 'semantic', label: 'AI', title: '言葉の意味が近いものを、近い順に探します' },
+  { mode: 'semantic', label: 'AI', title: '書いた言葉と意味の近いものを、近い順に探します' },
 ];
 
 /** Search box, theme button and the capture button. */
