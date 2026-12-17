@@ -16,13 +16,15 @@ import type { LucideIcon } from 'lucide-react';
 import type { ItemKind, ItemStatus, Project, SemanticSearchInfo, TagCount, VaultStats } from '../../../src/types';
 import type { DisplayMode } from '../hooks/useDisplayMode';
 import type { ItemSearch } from '../hooks/useItemSearch';
+import { useLingering } from '../hooks/useLingering';
 import type { ShareSourceInput } from '../api';
 import { ITEM_STATUS_ORDER, KIND_LABELS, KIND_ORDER, SORT_OPTIONS, type ListSort } from '../labels';
+import { LEAVE_MS } from '../motion';
 import { ItemCard } from './ItemCard';
 import { ItemListRow } from './ItemListRow';
 import { RecommendationsStrip } from './RecommendationsStrip';
 import { SampleNotice } from './SampleNotice';
-import { ShareDialog } from './ShareDialog';
+import { ShareDialog, type ShareRequest } from './ShareDialog';
 import { SlidingThumb } from './SlidingThumb';
 import { TagChips } from './TagChips';
 
@@ -67,7 +69,11 @@ export function ExploreView({
   const { items, total, loading, loadingMore, selectedTags, selectedProject, kind } = search;
   // Recommendations belong to the unfiltered vault view; any search or filter hides them.
   const unfiltered = !search.query.trim() && !search.hasActiveFilters;
-  const [sharing, setSharing] = useState<'tags' | 'search' | null>(null);
+  /** The open share dialog, which is still there for a moment after it was closed. */
+  const [sharing, setSharing] = useState<ShareRequest | null>(null);
+  const shareOnPage = useLingering(sharing, LEAVE_MS);
+  const openShare = (source: ShareSourceInput, label: string, from: Element) =>
+    setSharing((open) => open ?? { id: Date.now(), source, label, from });
 
   // A search can be shared once its results are on screen; an AI search that fell back to keywords cannot.
   const searchedFor = search.debouncedQuery.trim();
@@ -263,7 +269,7 @@ export function ExploreView({
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => setSharing('search')}
+              onClick={(e) => openShare(searchShareSource, searchedFor, e.currentTarget)}
               title="この検索の結果を読むだけのページにまとめる"
             >
               <Share2 size={13} /> この検索で共有
@@ -274,7 +280,9 @@ export function ExploreView({
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={() => setSharing('tags')}
+                onClick={(e) =>
+                  openShare({ type: 'tags', tags: selectedTags }, selectedTags.map((t) => `#${t}`).join(' '), e.currentTarget)
+                }
                 title="このタグのアイテムを読むだけのページにまとめる"
               >
                 <Share2 size={13} /> このタグで共有
@@ -283,15 +291,15 @@ export function ExploreView({
           )}
         </div>
       )}
-      {sharing === 'tags' && selectedTags.length > 0 && (
+      {shareOnPage && (
         <ShareDialog
-          source={{ type: 'tags', tags: selectedTags }}
-          label={selectedTags.map((t) => `#${t}`).join(' ')}
+          key={shareOnPage.id}
+          source={shareOnPage.source}
+          label={shareOnPage.label}
+          from={shareOnPage.from}
+          closing={sharing === null}
           onClose={() => setSharing(null)}
         />
-      )}
-      {sharing === 'search' && searchedFor && (
-        <ShareDialog source={searchShareSource} label={searchedFor} onClose={() => setSharing(null)} />
       )}
 
       {loading ? (

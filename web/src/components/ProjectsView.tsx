@@ -14,10 +14,12 @@ import {
 } from 'lucide-react';
 import type { Project, ProjectContextPack, ProjectDetail, ProjectItemRole } from '../../../src/types';
 import { api } from '../api';
+import { useLingering } from '../hooks/useLingering';
 import { ROLE_SECTION_LABELS, ROLE_SECTION_ORDER } from '../labels';
+import { LEAVE_MS } from '../motion';
 import { copyToClipboard, kindLabel, onActivateKeyDown } from '../utils';
 import { ProjectProposals } from './ProjectProposals';
-import { ShareDialog } from './ShareDialog';
+import { ShareDialog, type ShareRequest } from './ShareDialog';
 
 interface ProjectsViewProps {
   projects: Project[];
@@ -34,7 +36,9 @@ export function ProjectsView({
   onSelectItem,
 }: ProjectsViewProps) {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSlug);
-  const [sharing, setSharing] = useState(false);
+  /** The open share dialog, which is still there for a moment after it was closed. */
+  const [sharing, setSharing] = useState<ShareRequest | null>(null);
+  const shareOnPage = useLingering(sharing, LEAVE_MS);
   const [detail, setDetail] = useState<ProjectDetail | null>(null);
   const [brief, setBrief] = useState<ProjectContextPack | null>(null);
   const [focusQuery, setFocusQuery] = useState('');
@@ -231,11 +235,14 @@ export function ProjectsView({
 
         {error && <div className="alert alert-err">{error}</div>}
 
-        {sharing && (
+        {shareOnPage && (
           <ShareDialog
-            source={{ type: 'project', slug: detail.slug }}
-            label={detail.name}
-            onClose={() => setSharing(false)}
+            key={shareOnPage.id}
+            source={shareOnPage.source}
+            label={shareOnPage.label}
+            from={shareOnPage.from}
+            closing={sharing === null}
+            onClose={() => setSharing(null)}
           />
         )}
         <div className="info-panel">
@@ -251,7 +258,11 @@ export function ProjectsView({
                 type="button"
                 className="btn btn-sm"
                 disabled={busy || detail.items.length === 0}
-                onClick={() => setSharing(true)}
+                onClick={(e) => {
+                  const from = e.currentTarget;
+                  const source = { type: 'project', slug: detail.slug } as const;
+                  setSharing((open) => open ?? { id: Date.now(), source, label: detail.name, from });
+                }}
                 title="このプロジェクトを読むだけのページにまとめる"
               >
                 <Share2 size={13} /> 共有

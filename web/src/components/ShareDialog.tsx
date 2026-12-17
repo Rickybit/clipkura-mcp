@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Download, Eye, Link2, Loader2, Share2, X } from 'lucide-react';
 import type { ShareLink } from '../../../src/types';
 import { api, type ShareSourceInput } from '../api';
+import { useGlidingHeight } from '../hooks/useGlidingHeight';
+import { useGrowFrom } from '../hooks/useGrowFrom';
+import { reducedMotion } from '../motion';
 import { copyToClipboard, formatDateTime } from '../utils';
 
 const LINK_DAYS = [1, 3, 7, 30] as const;
@@ -16,18 +19,37 @@ function whatIsShared(source: ShareSourceInput, label: string): string {
   return `「${source.query}」の${how}で見つかったアイテムを、${order}に並べて、${page}${narrowed ? 'いまの絞り込みも使います。' : ''}`;
 }
 
+/** An open share dialog: what it shares, and the button it grows out of. Kept as it was when the button was pressed. */
+export interface ShareRequest {
+  id: number;
+  source: ShareSourceInput;
+  /** Project name, the tags, or the search words, as shown to the user. */
+  label: string;
+  from: Element | null;
+}
+
 interface ShareDialogProps {
   source: ShareSourceInput;
   /** Project name, the tags, or the search words, as shown to the user. */
   label: string;
+  /** The button it grows out of and goes back into. */
+  from: Element | null;
+  /** Already closed, only on its way back: it takes no more input. */
+  closing: boolean;
   onClose: () => void;
 }
 
 /**
- * Builds a read-only page from a project or some tags: as a file to hand over,
+ * Builds a read-only page from a project, some tags or a search: as a file to hand over,
  * or, when the server has GitHub Pages set up, as an encrypted time-limited link.
  */
-export function ShareDialog({ source, label, onClose }: ShareDialogProps) {
+export function ShareDialog({ source, label, from, closing, onClose }: ShareDialogProps) {
+  const scrimRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const linkRef = useRef<HTMLDivElement>(null);
+  useGrowFrom(closing, { box: () => cardRef.current, scrim: () => scrimRef.current, origin: () => from });
+
   const [includeIdeaBody, setIncludeIdeaBody] = useState(true);
   const [includeImportedBody, setIncludeImportedBody] = useState(false);
   const [includeMemo, setIncludeMemo] = useState(false);
@@ -42,6 +64,19 @@ export function ShareDialog({ source, label, onClose }: ShareDialogProps) {
   const [published, setPublished] = useState<ShareLink | null>(null);
   const [copied, setCopied] = useState(false);
 
+  // What comes and goes inside (the link settings once known, an error, the preview, a new link) grows or folds the dialog.
+  const { settled } = useGlidingHeight(cardRef, [linksEnabled, error, preview !== null, published?.id].join('|'), closing);
+  /** Once the dialog has its new height, what just came is brought into sight, also when it lies below the fold. */
+  const bringIntoSight = (el: HTMLElement | null) =>
+    void settled().then(() => el?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }));
+  // Only when a preview or a link came, not on every render.
+  useEffect(() => {
+    if (preview) bringIntoSight(previewRef.current);
+  }, [preview]);
+  useEffect(() => {
+    if (published) bringIntoSight(linkRef.current);
+  }, [published]);
+
   useEffect(() => {
     const controller = new AbortController();
     api
@@ -54,12 +89,13 @@ export function ShareDialog({ source, label, onClose }: ShareDialogProps) {
   }, []);
 
   useEffect(() => {
+    if (closing) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [closing, onClose]);
 
   // Options changed: the preview no longer matches.
   useEffect(() => setPreview(null), [includeIdeaBody, includeImportedBody, includeMemo, title, note]);
@@ -126,8 +162,9 @@ export function ShareDialog({ source, label, onClose }: ShareDialogProps) {
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" ref={scrimRef} inert={closing} onClick={onClose}>
       <div
+        ref={cardRef}
         className="modal-card share-card"
         role="dialog"
         aria-modal="true"
@@ -234,7 +271,7 @@ export function ShareDialog({ source, label, onClose }: ShareDialogProps) {
                 </button>
               </div>
               {published?.link && (
-                <div className="alert alert-ok" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div ref={linkRef} className="alert alert-ok" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <div>
                     リンクを作りました（{published.itemCount} 件、{formatDateTime(published.expiresAt)} まで）。GitHub Pages
                     に反映されて開けるようになるまで、1〜2分かかります。
@@ -262,7 +299,7 @@ export function ShareDialog({ source, label, onClose }: ShareDialogProps) {
         </div>
 
         {preview && (
-          <div className="share-preview">
+          <div ref={previewRef} className="share-preview">
             <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)' }}>プレビュー（{preview.itemCount} 件）</div>
             {/* No scripts in the page; links may open in a new tab. */}
             <iframe
