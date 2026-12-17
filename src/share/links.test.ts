@@ -16,8 +16,15 @@ import { publishShareLink, removeExpiredShareLinks, revokeShareLink } from './li
 
 // --- The page in the browser ---------------------------------------------------
 
-/** Runs the page's own script against a minimal DOM; resolves with what it showed. */
-async function openInBrowser(html: string, hash: string): Promise<{ title: string; main: string; status: string }> {
+/**
+ * Runs the page's own script against a minimal DOM; resolves with what it showed.
+ * `now` is the moment the page is opened (default: the real clock).
+ */
+async function openInBrowser(
+  html: string,
+  hash: string,
+  now?: Date
+): Promise<{ title: string; main: string; status: string }> {
   const payload = /<script type="application\/json" id="payload">([^<]*)<\/script>/.exec(html)?.[1];
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
   const expires = /data-expires="([^"]+)"/.exec(html)?.[1] ?? null;
@@ -37,6 +44,7 @@ async function openInBrowser(html: string, hash: string): Promise<{ title: strin
     atob,
     TextDecoder,
     Uint8Array,
+    ...(now ? { Date: { parse: Date.parse, now: () => now.getTime() } } : {}),
   });
   for (let i = 0; i < 100 && !main.innerHTML && !status.textContent; i += 1) {
     await new Promise((r) => setTimeout(r, 10));
@@ -231,7 +239,8 @@ test('publishing stores the page on GitHub and the link with its key locally', a
 
   const html = pub.files.get(`s/${share.id}/index.html`) ?? '';
   assert.doesNotMatch(html, /親指キー|自作キーボード/);
-  const opened = await openInBrowser(html, `#${key}`);
+  // Opened the day it was published, so the test does not depend on today's date.
+  const opened = await openInBrowser(html, `#${key}`, NOW);
   assert.match(opened.main, /親指キー/);
   assert.match(opened.main, /2026\/12\/17 まで公開/);
 
