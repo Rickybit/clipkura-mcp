@@ -114,18 +114,18 @@ function parseIntEnv(raw: string | undefined, fallback: number, min: number, max
  * The endpoint must be https, or plain http on a loopback host (a local model
  * server such as Ollama). Anything else would send the API key in clear text.
  */
-export function validateEnrichmentBaseUrl(raw: string): string | null {
+export function validateEnrichmentBaseUrl(raw: string, name = 'ENRICH_API_BASE_URL'): string | null {
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
-    return 'ENRICH_API_BASE_URL is not a valid URL';
+    return `${name} is not a valid URL`;
   }
-  if (url.username || url.password) return 'ENRICH_API_BASE_URL must not contain credentials';
+  if (url.username || url.password) return `${name} must not contain credentials`;
   if (url.protocol === 'https:') return null;
   const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
   if (url.protocol === 'http:' && (host === '127.0.0.1' || host === 'localhost' || host === '::1')) return null;
-  return 'ENRICH_API_BASE_URL must use https (plain http is allowed only for 127.0.0.1 / localhost)';
+  return `${name} must use https (plain http is allowed only for 127.0.0.1 / localhost)`;
 }
 
 export function getEnrichmentConfig(env: NodeJS.ProcessEnv = process.env): EnrichmentConfig {
@@ -175,6 +175,62 @@ export function getEnrichmentConfig(env: NodeJS.ProcessEnv = process.env): Enric
     maxInputChars: parseIntEnv(env.ENRICH_MAX_INPUT_CHARS, 12000, 500, 200000),
     maxTokens: parseIntEnv(env.ENRICH_MAX_TOKENS, 8192, 256, 32000),
     timeoutMs: parseIntEnv(env.ENRICH_TIMEOUT_SECONDS, 180, 10, 600) * 1000,
+  };
+}
+
+/** Settings for AI search: an OpenAI-compatible embeddings endpoint (EMBED_*). */
+export interface EmbeddingConfig {
+  enabled: boolean;
+  /** Why AI search is off although EMBED_ENABLED=true (missing or bad settings); null otherwise. */
+  disabledReason: string | null;
+  /** Up to and including /v1, e.g. https://embed.example.ts.net/v1 */
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  /** Put before a search query and before an item's text; what the model was trained with (Ruri v3: 検索クエリ: / 検索文書: ). */
+  queryPrefix: string;
+  documentPrefix: string;
+  /** The longest item text sent (characters, prefix not counted). */
+  maxInputChars: number;
+  /** Items per request while the vault is being embedded. */
+  batchSize: number;
+  timeoutMs: number;
+  pollIntervalMs: number;
+}
+
+export const DEFAULT_EMBED_MODEL = 'cl-nagoya/ruri-v3-310m';
+
+/** The prefixes a model family was trained with; models without any get none. */
+export function defaultEmbeddingPrefixes(model: string): { query: string; document: string } {
+  const m = model.toLowerCase();
+  if (m.includes('ruri-v3')) return { query: '検索クエリ: ', document: '検索文書: ' };
+  if (m.includes('ruri')) return { query: 'クエリ: ', document: '文章: ' };
+  if (m.includes('e5')) return { query: 'query: ', document: 'passage: ' };
+  return { query: '', document: '' };
+}
+
+export function getEmbeddingConfig(env: NodeJS.ProcessEnv = process.env): EmbeddingConfig {
+  const wanted = parseBoolEnv(env.EMBED_ENABLED, false);
+  const baseUrl = (env.EMBED_API_BASE_URL?.trim() || '').replace(/\/+$/, '');
+  const model = env.EMBED_MODEL?.trim() || DEFAULT_EMBED_MODEL;
+  const prefixes = defaultEmbeddingPrefixes(model);
+  let disabledReason: string | null = null;
+  if (wanted) {
+    disabledReason = baseUrl ? validateEnrichmentBaseUrl(baseUrl, 'EMBED_API_BASE_URL') : 'missing EMBED_API_BASE_URL';
+  }
+  return {
+    enabled: wanted && disabledReason === null,
+    disabledReason,
+    baseUrl,
+    apiKey: env.EMBED_API_KEY?.trim() || '',
+    model,
+    // An empty value set on purpose turns the prefix off, so only an unset one falls back to the model's.
+    queryPrefix: env.EMBED_QUERY_PREFIX ?? prefixes.query,
+    documentPrefix: env.EMBED_DOCUMENT_PREFIX ?? prefixes.document,
+    maxInputChars: parseIntEnv(env.EMBED_MAX_INPUT_CHARS, 1500, 200, 8000),
+    batchSize: parseIntEnv(env.EMBED_BATCH_SIZE, 16, 1, 64),
+    timeoutMs: parseIntEnv(env.EMBED_TIMEOUT_MS, 30_000, 2_000, 300_000),
+    pollIntervalMs: parseIntEnv(env.EMBED_POLL_INTERVAL_MS, 30_000, 1_000, 3_600_000),
   };
 }
 
@@ -298,6 +354,7 @@ export interface AppConfig {
   /** Flag brief decisions not reviewed for this many days (BRIEF_DECISION_STALE_DAYS, default 90, 0 = off). */
   briefDecisionStaleDays: number;
   enrichment: EnrichmentConfig;
+  embedding: EmbeddingConfig;
   share: ShareConfig;
   recommend: RecommendConfig;
 }
@@ -329,6 +386,7 @@ export function getConfig(): AppConfig {
     fetchImages,
     briefDecisionStaleDays,
     enrichment: getEnrichmentConfig(),
+    embedding: getEmbeddingConfig(),
     share: getShareConfig(),
     recommend: getRecommendConfig(),
   };

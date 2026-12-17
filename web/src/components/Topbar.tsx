@@ -1,7 +1,14 @@
 import type { Ref } from 'react';
 import { Plus, Search, X } from 'lucide-react';
+import type { SearchMode } from '../../../src/types';
 import type { ThemePreference } from '../hooks/useTheme';
+import { SlidingThumb } from './SlidingThumb';
 import { ThemeIcon } from './ThemeIcon';
+
+const SEARCH_MODES: Array<{ mode: SearchMode; label: string; title: string }> = [
+  { mode: 'keyword', label: 'キーワード', title: '書いた言葉が入っているものを探します' },
+  { mode: 'semantic', label: 'AI', title: '言葉の意味が近いものを、近い順に探します' },
+];
 
 /** Search box, theme button and the capture button. */
 export function Topbar({
@@ -13,9 +20,17 @@ export function Topbar({
   onCycleTheme,
   addButtonRef,
   onOpenCapture,
+  searchMode,
+  onChangeSearchMode,
+  onComposingChange,
 }: {
   searchInputRef: Ref<HTMLInputElement>;
   query: string;
+  searchMode: SearchMode;
+  /** Absent when the server has no AI search: then there is no choice to show. */
+  onChangeSearchMode?: (mode: SearchMode) => void;
+  /** Japanese input conversion started or ended. */
+  onComposingChange: (composing: boolean) => void;
   /** Typing in the box (switches to the vault tab). */
   onChangeQuery: (query: string) => void;
   /** The × button: empties the box and stays on the current tab. */
@@ -31,10 +46,18 @@ export function Topbar({
         <Search size={15} color="var(--ink-tertiary)" />
         <input
           ref={searchInputRef}
-          placeholder="キーワード検索（例：家庭菜園 水やり、献立、ZMK、GGUF）"
-          aria-label="キーワード検索"
+          placeholder={
+            !onChangeSearchMode
+              ? 'キーワード検索（例：家庭菜園 水やり、献立、ZMK、GGUF）'
+              : searchMode === 'semantic'
+                ? '例：キーボードを自作するときの配列の話'
+                : '例：家庭菜園 水やり、献立、ZMK、GGUF'
+          }
+          aria-label={searchMode === 'semantic' ? 'AI 検索' : 'キーワード検索'}
           value={query}
           onChange={(e) => onChangeQuery(e.target.value)}
+          onCompositionStart={() => onComposingChange(true)}
+          onCompositionEnd={() => onComposingChange(false)}
         />
         {query ? (
           <button
@@ -47,6 +70,23 @@ export function Topbar({
           </button>
         ) : (
           <span className="kbd">⌘K</span>
+        )}
+        {onChangeSearchMode && (
+          <div className="seg-group search-mode" role="group" aria-label="検索のしかた">
+            <SlidingThumb />
+            {SEARCH_MODES.map(({ mode, label, title }) => (
+              <button
+                key={mode}
+                type="button"
+                className={`seg-btn ${searchMode === mode ? 'active' : ''}`}
+                aria-pressed={searchMode === mode}
+                title={title}
+                onClick={() => onChangeSearchMode(mode)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         )}
       </div>
       <button

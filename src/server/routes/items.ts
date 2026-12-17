@@ -1,5 +1,6 @@
 /** Item CRUD, search and links between items. */
 import type { Hono } from 'hono';
+import { keywordInsteadOfSemantic } from '../../embedding/search.js';
 import { saveItem } from '../../services/save-item.js';
 import { updateItem } from '../../services/update-item.js';
 import type { ItemKind, ItemStatus, LinkRelation } from '../../types.js';
@@ -13,10 +14,14 @@ import {
 import { MAX_JSON_BODY_BYTES, parseBodyWithSchema, parsePositiveIntParam } from '../http.js';
 import type { RouteContext } from './context.js';
 
-export function registerItemsRoutes(app: Hono, { repo }: RouteContext): void {
+export function registerItemsRoutes(app: Hono, { repo, deps }: RouteContext): void {
   // --- Items CRUD & Search ---------------------------------------------------
-  app.get('/api/items', (c) => {
+  app.get('/api/items', async (c) => {
     const query = c.req.query('q') || c.req.query('query') || undefined;
+    const mode = c.req.query('mode') || 'keyword';
+    if (mode !== 'keyword' && mode !== 'semantic') {
+      return c.json({ error: `Invalid mode: ${mode} (keyword or semantic)` }, 400);
+    }
     const rawKind = c.req.query('kind') || undefined;
     const rawStatus = c.req.query('status') || undefined;
 
@@ -58,7 +63,7 @@ export function registerItemsRoutes(app: Hono, { repo }: RouteContext): void {
     const limit = Math.min(Math.max(Number.parseInt(c.req.query('limit') || '40', 10) || 40, 1), 200);
     const offset = Math.max(Number.parseInt(c.req.query('offset') || '0', 10) || 0, 0);
 
-    const result = repo.searchItems({
+    const params = {
       query,
       kind,
       status,
@@ -72,8 +77,14 @@ export function registerItemsRoutes(app: Hono, { repo }: RouteContext): void {
       sort,
       limit,
       offset,
-    });
-    return c.json(result);
+    };
+    if (mode === 'semantic') {
+      const result = deps.semantic
+        ? await deps.semantic.search(params, c.req.raw.signal)
+        : keywordInsteadOfSemantic(repo, params);
+      return c.json(result);
+    }
+    return c.json(repo.searchItems(params));
   });
 
   app.get('/api/items/:id', (c) => {
@@ -87,6 +98,7 @@ export function registerItemsRoutes(app: Hono, { repo }: RouteContext): void {
   app.post('/api/items', async (c) => {
     const body = await parseBodyWithSchema(c, CreateItemBodySchema, MAX_JSON_BODY_BYTES);
     const outcome = saveItem(repo, body);
+    deps.embeddingWorker?.nudge();
 
     if (outcome.status === 'duplicate_exists') {
       return c.json(
@@ -111,6 +123,7 @@ export function registerItemsRoutes(app: Hono, { repo }: RouteContext): void {
 
     const patch = await parseBodyWithSchema(c, UpdateItemBodySchema, MAX_JSON_BODY_BYTES);
     const outcome = updateItem(repo, id, patch);
+    deps.embeddingWorker?.nudge();
     if (outcome.status === 'url_conflict') {
       return c.json(
         { error: 'An item with this URL already exists', existingItem: outcome.existingItem },

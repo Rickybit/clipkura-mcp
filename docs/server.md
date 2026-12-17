@@ -49,6 +49,15 @@ tailscale serve --bg 3847
 | `ENRICH_MAX_INPUT_CHARS` | `12000` | AI に渡す本文の最大文字数 |
 | `ENRICH_MAX_TOKENS` | `8192` | 1回の応答の最大トークン数（推論モデルは考える分も含む） |
 | `ENRICH_TIMEOUT_SECONDS` | `180` | 1回の呼び出しのタイムアウト |
+| `EMBED_ENABLED` | `false` | AI 検索（[機能の詳細](features.md#ai-検索任意初期設定はオフ)）。有効にするとアイテムの文章と AI 検索の検索語が埋め込みサーバーに送られます |
+| `EMBED_API_BASE_URL` | (空) | 埋め込みサーバーの URL（`/v1` まで。例: `https://embed.<tailnet>.ts.net/v1`）。https のみ（`127.0.0.1` / `localhost` は http も可） |
+| `EMBED_API_KEY` | (空) | 埋め込みサーバーのトークン（[embed-server](../embed-server/README.md) の `EMBED_API_TOKEN` と同じ値） |
+| `EMBED_MODEL` | `cl-nagoya/ruri-v3-310m` | モデル名。サーバーが別のモデルで答えたときは、そのモデルでベクトルを作り直します |
+| `EMBED_QUERY_PREFIX` / `EMBED_DOCUMENT_PREFIX` | (モデルによる) | 検索語とアイテムの文章の前に付ける語。Ruri v3 は `検索クエリ: ` / `検索文書: `、e5 は `query: ` / `passage: `、それ以外は付けない |
+| `EMBED_MAX_INPUT_CHARS` | `1500` | 1件のアイテムから送る最大文字数 |
+| `EMBED_BATCH_SIZE` | `16` | ベクトルを作るとき、1回に送るアイテムの数 |
+| `EMBED_TIMEOUT_MS` | `30000` | ベクトルを作る呼び出しのタイムアウト（検索語は10秒） |
+| `EMBED_POLL_INTERVAL_MS` | `30000` | ベクトルのないアイテムを確かめる間隔 |
 | `RECOMMEND_ENABLED` | `false` | 毎日 X の投稿を検索して、保管庫に近いものを「今日のおすすめ」に出す（[機能の詳細](features.md#x-のおすすめ任意初期設定はオフ)）。検索語とアカウント名が Yahoo! JAPAN に送られます |
 | `RECOMMEND_TIME` | `07:00` | 毎日の実行時刻（サーバーの時刻）。その時刻にサーバーが止まっていた日は、起動したときに実行 |
 | `RECOMMEND_COUNT` | `5` | 1回に出す件数（うち1件は「意外枠」） |

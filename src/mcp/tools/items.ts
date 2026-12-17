@@ -1,6 +1,7 @@
 /** Saving, updating, deleting, searching and reading items. */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { keywordInsteadOfSemantic } from '../../embedding/search.js';
 import { saveItem } from '../../services/save-item.js';
 import { updateItem } from '../../services/update-item.js';
 import type { ItemKind, ItemStatus } from '../../types.js';
@@ -14,7 +15,7 @@ import {
 } from '../../validation/schemas.js';
 import type { McpContext } from '../context.js';
 
-export function registerItemTools(server: McpServer, { repo }: McpContext): void {
+export function registerItemTools(server: McpServer, { repo, deps }: McpContext): void {
   // 2. Save item (+ optional paired idea, rawMetadata & incremental auto-linking)
   server.registerTool(
     'vault_save_item',
@@ -241,7 +242,7 @@ export function registerItemTools(server: McpServer, { repo }: McpContext): void
     {
       title: 'Search Vault Items',
       description:
-        'Full-text Japanese/English search across saved tweets, articles, and ideas with BM25 relevance ranking, match-centered FTS5 snippets, and filters by kind, tags, project, status, author, date range, or updatedSince.',
+        'Full-text Japanese/English search across saved tweets, articles, and ideas with BM25 relevance ranking, match-centered FTS5 snippets, and filters by kind, tags, project, status, author, date range, or updatedSince. With mode "semantic" (AI search, when the server has it on), the query may be a loose description in plain words; items are ranked by closeness in meaning, with keyword hits moved up, and the result says if it fell back to keywords.',
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -249,7 +250,14 @@ export function registerItemTools(server: McpServer, { repo }: McpContext): void
         openWorldHint: false,
       },
       inputSchema: {
-        query: z.string().optional().describe('Search keywords (Japanese or English, space-separated)'),
+        query: z
+          .string()
+          .optional()
+          .describe('Search keywords (Japanese or English, space-separated); in semantic mode, a description in plain words'),
+        mode: z
+          .enum(['keyword', 'semantic'])
+          .optional()
+          .describe('keyword (default): full-text match. semantic: AI search by meaning (falls back to keyword when off or unreachable)'),
         kind: ItemKindSchema.optional(),
         status: ItemStatusSchema.optional(),
         tags: z.array(z.string()).optional().describe('Require all specified tags'),
@@ -266,9 +274,16 @@ export function registerItemTools(server: McpServer, { repo }: McpContext): void
         limit: z.number().int().min(1).max(100).optional(),
       },
     },
-    async (params) => {
-      const result = repo.searchItems({ ...params, limit: params.limit ?? 20 });
+    async ({ mode, ...params }) => {
+      const searchParams = { ...params, limit: params.limit ?? 20 };
+      const result =
+        mode === 'semantic'
+          ? deps.semantic
+            ? await deps.semantic.search(searchParams)
+            : keywordInsteadOfSemantic(repo, searchParams)
+          : repo.searchItems(searchParams);
       const compact = {
+        ...(result.semantic ? { semantic: result.semantic } : {}),
         total: result.total,
         returned: result.items.length,
         items: result.items.map((i) => ({

@@ -4,6 +4,9 @@ import { getConfig, type AppConfig } from '../config.js';
 import { openDatabase } from '../db/schema.js';
 import { VaultRepository } from '../db/vault.js';
 import { createChatClient } from '../enrichment/client.js';
+import { createEmbeddingClient } from '../embedding/client.js';
+import { SemanticSearch } from '../embedding/search.js';
+import { EmbeddingWorker } from '../embedding/worker.js';
 import { EnrichmentWorker } from '../enrichment/worker.js';
 import { MediaWorker } from '../media/worker.js';
 import { Recommender } from '../recommend/service.js';
@@ -67,7 +70,11 @@ function main() {
   });
   // One recommender for the daily schedule and the REST routes, so runs never overlap.
   const recommender = new Recommender(repo, config);
-  const app = createApp(repo, config, { recommender });
+  // AI search: one client for the vector maker and the searches, which share the cached vectors.
+  const embed = config.embedding.enabled ? createEmbeddingClient(config.embedding) : null;
+  const embeddingWorker = embed ? new EmbeddingWorker(repo, embed, config.embedding) : null;
+  const semantic = embed ? new SemanticSearch(repo, embed, config.embedding) : null;
+  const app = createApp(repo, config, { recommender, semantic, embeddingWorker });
 
   // The long-lived server is the process that drains the AI enrichment queue;
   // the stdio MCP server and the CLI only add to it.
@@ -137,6 +144,15 @@ function main() {
               : 'Disabled'
         }`
       );
+      console.log(
+        `  AI search: ${
+          config.embedding.enabled
+            ? `Enabled (${config.embedding.model} via ${new URL(config.embedding.baseUrl).host})`
+            : config.embedding.disabledReason
+              ? `Disabled (${config.embedding.disabledReason})`
+              : 'Disabled (EMBED_ENABLED=false)'
+        }`
+      );
       console.log(`  Images: ${config.fetchImages ? `Enabled (saved under ${config.mediaDir})` : 'Disabled (FETCH_IMAGES=false)'}`);
       console.log(
         `  Share links: ${
@@ -161,13 +177,14 @@ function main() {
       worker?.start();
       recommender.start();
       mediaWorker?.start();
+      embeddingWorker?.start();
       shareCleaner?.start();
     }
   );
 
   const shutdown = () => {
     server.close();
-    void Promise.all([worker?.stop(), mediaWorker?.stop(), shareCleaner?.stop(), recommender.stop()]).finally(() => {
+    void Promise.all([worker?.stop(), mediaWorker?.stop(), embeddingWorker?.stop(), shareCleaner?.stop(), recommender.stop()]).finally(() => {
       try {
         db.close();
       } catch {

@@ -1,0 +1,45 @@
+# ClipKura's embedding server on a Jetson, reachable only inside the tailnet, as a machine of its own named "embed".
+# No port is published on the Jetson itself: only the tailscale container reaches the server, over Docker's network.
+# There is no Funnel: nothing here is open to the internet.
+name: clipkura-embed
+services:
+  embed:
+    build: .
+    image: clipkura-embed:local
+    runtime: nvidia
+    environment:
+      EMBED_API_TOKEN: ${EMBED_API_TOKEN:?set EMBED_API_TOKEN in .env}
+      EMBED_MODEL: ${EMBED_MODEL:-cl-nagoya/ruri-v3-310m}
+    volumes:
+      - ./models:/models              # the model, downloaded once from Hugging Face
+    user: "1000:1000"
+    group_add: ["44"]                 # video: the Jetson's GPU devices belong to it
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+  tailscale:
+    image: tailscale/tailscale:v1.106.5@sha256:9119cc18a8d35d208f30dab95072c4311516c05f2419bc58b6f380008d10b387
+    hostname: embed
+    user: "1000:1000"
+    environment:
+      TS_HOSTNAME: embed
+      TS_STATE_DIR: /state            # its key to the tailnet; login.sh makes it
+      TS_AUTH_ONCE: "true"
+      TS_USERSPACE: "true"
+      TS_ACCEPT_DNS: "false"
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_SOCKET: /tmp/tailscaled.sock
+    volumes:
+      - ./state:/state
+      - ./config:/config:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on: [embed]
+    restart: unless-stopped

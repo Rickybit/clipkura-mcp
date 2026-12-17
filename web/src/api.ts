@@ -1,5 +1,6 @@
 import type {
   CaptureFetchResult,
+  EmbeddingStatus,
   EnrichmentQueueStats,
   ItemEnrichment,
   ItemImage,
@@ -23,6 +24,7 @@ import type {
   RecommendSourcesState,
   SearchItemsParams,
   SearchItemsResult,
+  SearchMode,
   TagCount,
   VaultItemDetail,
   VaultStats,
@@ -108,6 +110,7 @@ export interface ShareOptionsInput {
 export const api = {
   getStats: () => apiFetch<VaultStats>('/api/stats'),
   getTags: () => apiFetch<{ tags: TagCount[] }>('/api/tags'),
+  getEmbeddingStatus: (signal?: AbortSignal) => apiFetch<EmbeddingStatus>('/api/embeddings/status', { signal }),
 
   searchItems: (
     params: {
@@ -120,11 +123,14 @@ export const api = {
       sort?: SearchItemsParams['sort'];
       limit?: number;
       offset?: number;
+      /** semantic: AI search, by meaning (falls back to keywords when the server cannot). */
+      mode?: SearchMode;
     },
     signal?: AbortSignal
   ) => {
     const qs = new URLSearchParams();
     if (params.q) qs.set('q', params.q);
+    if (params.mode === 'semantic' && params.q) qs.set('mode', 'semantic');
     if (params.kind) qs.set('kind', params.kind);
     if (params.status) qs.set('status', params.status);
     if (params.project) qs.set('project', params.project);

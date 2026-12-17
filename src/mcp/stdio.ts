@@ -3,6 +3,8 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { getConfig } from '../config.js';
 import { openDatabase } from '../db/schema.js';
 import { VaultRepository } from '../db/vault.js';
+import { createEmbeddingClient } from '../embedding/client.js';
+import { SemanticSearch } from '../embedding/search.js';
 import { loadPresets } from '../presets/load.js';
 import { createVaultMcpServer } from './server.js';
 
@@ -20,7 +22,11 @@ async function main() {
     autoEnrich: config.enrichment.enabled,
     autoFetchImages: config.fetchImages,
   });
-  const server = createVaultMcpServer(repo, config);
+  // AI search works here too; the vectors themselves are made by the REST server's worker.
+  const semantic = config.embedding.enabled
+    ? new SemanticSearch(repo, createEmbeddingClient(config.embedding), config.embedding)
+    : null;
+  const server = createVaultMcpServer(repo, config, { semantic });
   const transport = new StdioServerTransport();
 
   await server.connect(transport);

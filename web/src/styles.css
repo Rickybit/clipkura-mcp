@@ -549,17 +549,34 @@ code {
   box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
+.search-box > svg {
+  flex-shrink: 0;
+}
+
 .search-box input {
   border: none;
   outline: none;
   background: transparent;
   width: 100%;
+  min-width: 0;
   font-size: 13.5px;
   color: var(--ink);
 }
 
 .search-box input::placeholder {
   color: var(--ink-tertiary);
+}
+
+/* Keyword or AI search, at the end of the search box: a smaller tab group, so the box keeps its height. */
+.search-box .search-mode {
+  flex-shrink: 0;
+  padding: 2px;
+  margin: -5px -10px -5px 0;
+}
+
+.search-box .search-mode .seg-btn {
+  padding: 3px 10px;
+  font-size: 12px;
 }
 
 .btn {
@@ -685,6 +702,13 @@ code {
 
 .filter-total {
   margin-right: 4px;
+  font-size: 12.5px;
+  color: var(--ink-subtle);
+}
+
+/* Above the results of an AI search: how they are ordered, or why keywords were used. */
+.search-note {
+  margin: 0 0 14px;
   font-size: 12.5px;
   color: var(--ink-subtle);
 }
@@ -2782,6 +2806,9 @@ button.mini-tag {
   .select-input,
   .search-box input {
     font-size: 16px;
+  }
+  .search-box .search-mode .seg-btn {
+    padding: 3px 8px;
   }
   .row {
     flex-wrap: wrap;

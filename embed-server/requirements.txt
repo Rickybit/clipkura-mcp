@@ -1,0 +1,8 @@
+# Ruri v3 is built on ModernBERT, which needs transformers 4.48 or later; server.py names the weight type `dtype`,
+# which needs 4.56.
+transformers>=4.56,<5
+sentence-transformers>=3.4,<6
+# Ruri v3's tokenizer is built from its SentencePiece model when it loads; 0.2.3 has the fix for OSV-2026-646.
+# That sentencepiece reads its model with protobuf 7, newer than the 6 in the base image.
+sentencepiece>=0.2.3,<0.3
+protobuf>=7.36.1,<8

@@ -9,6 +9,7 @@ import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
 import { Topbar } from './components/Topbar';
 import { useDisplayMode } from './hooks/useDisplayMode';
+import { useAiSearchStatus } from './hooks/useAiSearchStatus';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { useItemSearch } from './hooks/useItemSearch';
 import { useLingering } from './hooks/useLingering';
@@ -51,7 +52,8 @@ export function App() {
   });
 
   const meta = useVaultMeta(setError);
-  const search = useItemSearch(setError);
+  const aiSearch = useAiSearchStatus();
+  const search = useItemSearch(setError, aiSearch?.enabled ?? false);
   const { stats, tags, projects } = meta;
 
   const changeView = (next: TabView) => {
@@ -121,6 +123,9 @@ export function App() {
             if (view !== 'explore') setView('explore');
           }}
           onClearQuery={() => search.setQuery('')}
+          searchMode={search.mode}
+          onChangeSearchMode={aiSearch?.enabled ? search.setMode : undefined}
+          onComposingChange={search.setComposing}
           themePref={themePref}
           onCycleTheme={cycleTheme}
           addButtonRef={addButtonRef}

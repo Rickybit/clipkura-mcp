@@ -401,6 +401,38 @@ export interface SearchItemsParams {
 export interface SearchItemsResult {
   items: VaultItem[];
   total: number;
+  /** Present when AI search was asked for (mode=semantic). */
+  semantic?: SemanticSearchInfo;
+}
+
+/** keyword: full-text match (the default). semantic: AI search, ranked by closeness in meaning. */
+export type SearchMode = 'keyword' | 'semantic';
+
+/** GET /api/embeddings/status: whether AI search is on, and how far the vectors are. */
+export interface EmbeddingStatus {
+  enabled: boolean;
+  /** Why it is off although EMBED_ENABLED=true; null otherwise. */
+  disabledReason: string | null;
+  /** The model the embedding server runs (as it last said), or null when off. */
+  model: string | null;
+  /** Items with an up-to-date vector / still waiting for one / all items. */
+  embedded: number;
+  pending: number;
+  total: number;
+  /** The last failure to reach the embedding server, cleared when it answers again. */
+  lastError: string | null;
+  lastSuccessAt: string | null;
+}
+
+export interface SemanticSearchInfo {
+  /** true when the results are ranked by meaning; false when the search fell back to keywords. */
+  used: boolean;
+  model?: string;
+  /** Items still without an up-to-date vector: until they get one, only keywords find them. */
+  pending?: number;
+  /** Why it fell back: AI search is off on this server, or the embedding server did not answer. */
+  reason?: 'disabled' | 'unavailable';
+  message?: string;
 }
 
 export interface TagCount {

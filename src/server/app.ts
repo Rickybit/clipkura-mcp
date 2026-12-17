@@ -1,10 +1,13 @@
 import { Hono } from 'hono';
 import type { AppConfig } from '../config.js';
 import type { VaultRepository } from '../db/vault.js';
+import { createEmbeddingClient } from '../embedding/client.js';
+import { SemanticSearch } from '../embedding/search.js';
 import { handleError } from './http.js';
 import { installSecurity } from './middleware/security.js';
 import { registerBackupRoutes } from './routes/backup.js';
 import { registerCaptureRoutes } from './routes/capture.js';
+import { registerEmbeddingRoutes } from './routes/embeddings.js';
 import { registerEnrichmentRoutes } from './routes/enrichment.js';
 import { registerImageRoutes } from './routes/images.js';
 import { registerShareRoutes } from './routes/share.js';
@@ -22,7 +25,13 @@ export { isLoopbackHost, verifyApiToken } from './middleware/security.js';
 
 export function createApp(repo: VaultRepository, config: AppConfig, deps: AppDeps = {}): Hono {
   const app = new Hono();
-  const ctx: RouteContext = { repo, config, deps };
+  const semantic =
+    deps.semantic !== undefined
+      ? deps.semantic
+      : config.embedding.enabled
+        ? new SemanticSearch(repo, deps.embed ?? createEmbeddingClient(config.embedding), config.embedding)
+        : null;
+  const ctx: RouteContext = { repo, config, deps: { ...deps, semantic } };
 
   installSecurity(app, config);
   app.onError(handleError);
@@ -31,6 +40,7 @@ export function createApp(repo: VaultRepository, config: AppConfig, deps: AppDep
   registerMetaRoutes(app, ctx);
   registerItemsRoutes(app, ctx);
   registerEnrichmentRoutes(app, ctx);
+  registerEmbeddingRoutes(app, ctx);
   registerImageRoutes(app, ctx);
   registerProjectsRoutes(app, ctx);
   registerProposalRoutes(app, ctx);

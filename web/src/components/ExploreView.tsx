@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import type { ItemKind, ItemStatus, Project, TagCount, VaultStats } from '../../../src/types';
+import type { ItemKind, ItemStatus, Project, SemanticSearchInfo, TagCount, VaultStats } from '../../../src/types';
 import type { DisplayMode } from '../hooks/useDisplayMode';
 import type { ItemSearch } from '../hooks/useItemSearch';
 import { ITEM_STATUS_ORDER, KIND_LABELS, KIND_ORDER, SORT_OPTIONS, type ListSort } from '../labels';
@@ -211,6 +211,8 @@ export function ExploreView({
         </div>
       </div>
 
+      {search.debouncedQuery && search.semantic && <SemanticNote info={search.semantic} />}
+
       {(selectedTags.length > 0 || selectedProject) && (
         <div className="row-wrap" style={{ marginBottom: 14 }}>
           {selectedProject && (
@@ -290,5 +292,25 @@ export function ExploreView({
         </div>
       )}
     </>
+  );
+}
+
+/** One line above the results of an AI search: how they are ordered, or why keywords were used instead. */
+function SemanticNote({ info }: { info: SemanticSearchInfo }) {
+  let text: string;
+  if (info.used) {
+    text = '意味の近い順に並べています。';
+    if (info.pending) text += `準備中の ${info.pending.toLocaleString('ja-JP')} 件は、まだキーワードでしか見つかりません。`;
+  } else if (info.reason === 'unavailable') {
+    text = 'AI 検索のサーバーにつながらなかったので、キーワードで探しました。';
+  } else if (info.reason === 'disabled') {
+    text = 'このサーバーでは AI 検索が有効になっていないので、キーワードで探しました。';
+  } else {
+    return null;
+  }
+  return (
+    <p className="search-note" role="status">
+      {text}
+    </p>
   );
 }

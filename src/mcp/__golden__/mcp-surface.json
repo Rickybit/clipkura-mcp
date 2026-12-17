@@ -645,13 +645,21 @@
     {
       "name": "vault_search",
       "title": "Search Vault Items",
-      "description": "Full-text Japanese/English search across saved tweets, articles, and ideas with BM25 relevance ranking, match-centered FTS5 snippets, and filters by kind, tags, project, status, author, date range, or updatedSince.",
+      "description": "Full-text Japanese/English search across saved tweets, articles, and ideas with BM25 relevance ranking, match-centered FTS5 snippets, and filters by kind, tags, project, status, author, date range, or updatedSince. With mode \"semantic\" (AI search, when the server has it on), the query may be a loose description in plain words; items are ranked by closeness in meaning, with keyword hits moved up, and the result says if it fell back to keywords.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "query": {
-            "description": "Search keywords (Japanese or English, space-separated)",
+            "description": "Search keywords (Japanese or English, space-separated); in semantic mode, a description in plain words",
             "type": "string"
+          },
+          "mode": {
+            "description": "keyword (default): full-text match. semantic: AI search by meaning (falls back to keyword when off or unreachable)",
+            "type": "string",
+            "enum": [
+              "keyword",
+              "semantic"
+            ]
           },
           "kind": {
             "type": "string",

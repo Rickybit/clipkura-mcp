@@ -11,6 +11,8 @@ import { BaseRepository } from './base.js';
  */
 export interface ItemSearchStrategy {
   searchItems(params?: SearchItemsParams): SearchItemsResult;
+  /** Ids of the items that pass the filters of params (the query is ignored); null when there are no filters. */
+  filterItemIds(params: SearchItemsParams): Set<number> | null;
 }
 
 /** Full-text (FTS5 trigram) and LIKE search over items. */
@@ -211,6 +213,15 @@ export class SearchRepository extends BaseRepository implements ItemSearchStrate
 
     this.hydrateItems(items);
     return { items, total };
+  }
+
+  filterItemIds(params: SearchItemsParams): Set<number> | null {
+    const { clauses, args } = this.buildFilterClauses(params);
+    if (clauses.length === 0) return null;
+    const rows = this.db.prepare(`SELECT i.id FROM items i WHERE ${clauses.join(' AND ')}`).all(...args) as Array<{
+      id: number;
+    }>;
+    return new Set(rows.map((r) => Number(r.id)));
   }
 
   searchItems(params: SearchItemsParams = {}): SearchItemsResult {

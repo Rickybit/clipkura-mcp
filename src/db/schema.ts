@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 export interface SchemaInitResult {
   previousVersion: number;
@@ -306,6 +306,18 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
 
     CREATE INDEX IF NOT EXISTS idx_recommendations_status ON recommendations(status, id);
     CREATE INDEX IF NOT EXISTS idx_recommendations_run ON recommendations(run_id);
+
+    -- Vectors for AI search (schema v9), one per item. text_hash is the hash of
+    -- the text the vector was made from: when the item's text changes, or the
+    -- model does, the vector is made again. vector holds float32 values.
+    CREATE TABLE IF NOT EXISTS item_embeddings (
+      item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+      model TEXT NOT NULL,
+      text_hash TEXT NOT NULL,
+      dims INTEGER NOT NULL,
+      vector BLOB NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   let ftsRebuilt = false;

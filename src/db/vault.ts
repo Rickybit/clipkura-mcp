@@ -26,6 +26,7 @@ import { VaultDb } from './connection.js';
 import { BackupRepository, type ImportResult } from './repos/backup.js';
 import { ProjectBootstrapper } from './repos/bootstrap.js';
 import { DecisionRepository } from './repos/decisions.js';
+import { EmbeddingRepository } from './repos/embeddings.js';
 import { EnrichmentRepository } from './repos/enrichment.js';
 import { MediaRepository } from './repos/media.js';
 import { ShareRepository } from './repos/shares.js';
@@ -61,6 +62,7 @@ export class VaultRepository {
   readonly bootstrapper: ProjectBootstrapper;
   readonly backup: BackupRepository;
   readonly enrichment: EnrichmentRepository;
+  readonly embeddings: EmbeddingRepository;
   readonly media: MediaRepository;
   readonly shares: ShareRepository;
   readonly proposals: ProposalRepository;
@@ -91,6 +93,7 @@ export class VaultRepository {
     this.bootstrapper = new ProjectBootstrapper(vdb, this.projects, this.presets);
     this.backup = new BackupRepository(vdb, this.items, this.links, this.bootstrapper, this.stats);
     this.enrichment = new EnrichmentRepository(vdb, this.items, this.projects);
+    this.embeddings = new EmbeddingRepository(vdb);
     this.media = new MediaRepository(vdb);
     this.shares = new ShareRepository(vdb);
     this.proposals = new ProposalRepository(vdb, this.projects);
@@ -152,6 +155,14 @@ export class VaultRepository {
 
   searchItems(params: SearchItemsParams = {}): SearchItemsResult {
     return this.search.searchItems(params);
+  }
+
+  filterItemIds(params: SearchItemsParams): Set<number> | null {
+    return this.search.filterItemIds(params);
+  }
+
+  getItemsByIds(ids: number[]): Map<number, VaultItem> {
+    return this.items.getItemsByIds(ids);
   }
 
   linkItems(
