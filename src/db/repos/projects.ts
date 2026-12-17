@@ -1,4 +1,5 @@
 import type { Project, ProjectDetail, ProjectItemRole, ProjectStatus } from '../../types.js';
+import { isProjectIconName, type ProjectIconName } from '../../core/projectIcons.js';
 import { slugify } from '../../core/text.js';
 import type { RawItemRow, RawProjectRow } from '../rows.js';
 import { BaseRepository } from './base.js';
@@ -111,9 +112,12 @@ export class ProjectRepository extends BaseRepository {
     }
 
     if (existing) {
+      // An icon picked from the old name goes with it; the next round picks one for the new name.
       this.db
         .prepare(
-          `UPDATE projects SET name = ?, description = ?, goal = ?, constraints = ?, status = ?, updated_at = ? WHERE slug = ?`
+          `UPDATE projects SET name = ?, description = ?, goal = ?, constraints = ?, status = ?, updated_at = ?,
+             icon = CASE WHEN icon_source = 'auto' AND name <> ? THEN NULL ELSE icon END
+           WHERE slug = ?`
         )
         .run(
           trimmedName,
@@ -122,6 +126,7 @@ export class ProjectRepository extends BaseRepository {
           input.constraints ?? existing.constraints,
           input.status ?? existing.status,
           now,
+          trimmedName,
           slug
         );
     } else {
@@ -144,6 +149,52 @@ export class ProjectRepository extends BaseRepository {
 
     const row = this.db.prepare('SELECT * FROM projects WHERE slug = ?').get(slug) as unknown as RawProjectRow;
     return this.mapProjectRow(row);
+  }
+
+  /** A project without its items, or null when there is none with this slug. */
+  findProject(slug: string): Project | null {
+    const row = this.db.prepare('SELECT * FROM projects WHERE slug = ?').get(slug) as RawProjectRow | undefined;
+    return row ? this.mapProjectRow(row) : null;
+  }
+
+  /**
+   * The user's choice of icon for a project, or null to have it follow the name again (the next round picks one).
+   * Returns the project, or null when there is none with this slug.
+   */
+  setProjectIcon(slug: string, icon: ProjectIconName | null): Project | null {
+    const res = this.db
+      .prepare('UPDATE projects SET icon = ?, icon_source = ? WHERE slug = ?')
+      .run(icon, icon ? 'user' : 'auto', slug);
+    return Number(res.changes) === 0 ? null : this.findProject(slug);
+  }
+
+  /**
+   * Every project with the icon it has now (null for none, or for a name no longer in the list), oldest first: the
+   * order in which projects without one get theirs, so that an older project keeps the better match.
+   */
+  listProjectIcons(): Array<{ id: number; name: string; icon: ProjectIconName | null; storedIcon: string | null }> {
+    const rows = this.db.prepare('SELECT id, name, icon FROM projects ORDER BY id ASC').all() as Array<{
+      id: number;
+      name: string;
+      icon: string | null;
+    }>;
+    return rows.map((r) => ({
+      id: Number(r.id),
+      name: r.name,
+      icon: isProjectIconName(r.icon) ? r.icon : null,
+      storedIcon: r.icon,
+    }));
+  }
+
+  /**
+   * Saves an icon picked from a project's name. Does nothing (and returns false) when the project changed since it
+   * was read: renamed, given an icon by the user, or deleted.
+   */
+  savePickedIcon(id: number, name: string, storedIcon: string | null, icon: ProjectIconName): boolean {
+    const res = this.db
+      .prepare("UPDATE projects SET icon = ?, icon_source = 'auto' WHERE id = ? AND name = ? AND icon IS ?")
+      .run(icon, id, name, storedIcon);
+    return Number(res.changes) > 0;
   }
 
   deleteProject(slug: string): boolean {

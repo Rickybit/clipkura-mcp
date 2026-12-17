@@ -13,11 +13,13 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import type { Project, ProjectContextPack, ProjectDetail, ProjectItemRole } from '../../../src/types';
+import type { ProjectIconName } from '../../../src/core/projectIcons';
 import { api } from '../api';
 import { useLingering } from '../hooks/useLingering';
 import { ROLE_SECTION_LABELS, ROLE_SECTION_ORDER } from '../labels';
 import { LEAVE_MS } from '../motion';
 import { copyToClipboard, kindLabel, onActivateKeyDown } from '../utils';
+import { PROJECT_ICON_ORDER, PROJECT_ICONS, projectIconLabel } from '../projectIcons';
 import { ProjectProposals } from './ProjectProposals';
 import { ShareDialog, type ShareRequest } from './ShareDialog';
 
@@ -57,6 +59,8 @@ export function ProjectsView({
   const [editGoal, setEditGoal] = useState('');
   const [editConstraints, setEditConstraints] = useState('');
   const [editDesc, setEditDesc] = useState('');
+  /** The icon the user chose; null while it follows the name. */
+  const [editIcon, setEditIcon] = useState<ProjectIconName | null>(null);
 
   const loadSeqRef = useRef(0);
 
@@ -72,6 +76,7 @@ export function ProjectsView({
       setEditDesc(p.description);
       setEditGoal(p.goal);
       setEditConstraints(p.constraints);
+      setEditIcon(chosenIcon(p));
     } catch (err) {
       if (seq !== loadSeqRef.current) return;
       setError(`プロジェクトの読み込みに失敗しました: ${err instanceof Error ? err.message : String(err)}`);
@@ -162,6 +167,8 @@ export function ProjectsView({
         goal: editGoal,
         constraints: editConstraints,
         status: detail.status,
+        // Sent only when changed: going back to automatic picks the icon again.
+        ...(editIcon !== chosenIcon(detail) ? { icon: editIcon } : {}),
       });
       setEditingMeta(false);
       onRefreshProjects();
@@ -271,9 +278,12 @@ export function ProjectsView({
                 type="button"
                 className="btn btn-sm"
                 disabled={busy}
-                onClick={() => setEditingMeta((v) => !v)}
+                onClick={() => {
+                  if (editingMeta) setEditIcon(chosenIcon(detail));
+                  setEditingMeta((v) => !v);
+                }}
               >
-                {editingMeta ? 'キャンセル' : 'ゴール・制約を編集'}
+                {editingMeta ? 'キャンセル' : '編集'}
               </button>
               <button
                 type="button"
@@ -290,6 +300,16 @@ export function ProjectsView({
 
           {editingMeta ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="field">
+                <span className="field-label" id="project-icon-label">
+                  サイドバーのアイコン
+                </span>
+                <IconPicker
+                  value={editIcon}
+                  autoIcon={detail.iconSource === 'auto' ? detail.icon : null}
+                  onChange={setEditIcon}
+                />
+              </div>
               <div className="field">
                 <label>概要</label>
                 <input className="input" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} />
@@ -560,6 +580,74 @@ export function ProjectsView({
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** The icon the user chose for a project; null while it follows the name. */
+function chosenIcon(project: Project): ProjectIconName | null {
+  return project.iconSource === 'user' ? project.icon : null;
+}
+
+/**
+ * Choice of a project's sidebar icon: automatic (picked from the name, shown when there is one) or one of the list.
+ * Arrow keys move between the choices, as in any group of radio buttons.
+ */
+function IconPicker({
+  value,
+  autoIcon,
+  onChange,
+}: {
+  value: ProjectIconName | null;
+  autoIcon: ProjectIconName | null;
+  onChange: (icon: ProjectIconName | null) => void;
+}) {
+  const choices: Array<ProjectIconName | null> = [null, ...PROJECT_ICON_ORDER];
+  const AutoIcon = autoIcon ? PROJECT_ICONS[autoIcon] : null;
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = choices[(choices.indexOf(value) + step + choices.length) % choices.length];
+    onChange(next);
+    const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+    buttons[choices.indexOf(next)]?.focus();
+  };
+
+  return (
+    <div className="icon-picker" role="radiogroup" aria-labelledby="project-icon-label" onKeyDown={onKeyDown}>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={value === null}
+        tabIndex={value === null ? 0 : -1}
+        className={`icon-choice icon-choice-auto ${value === null ? 'selected' : ''}`}
+        title="プロジェクト名から選ぶ"
+        onClick={() => onChange(null)}
+      >
+        {AutoIcon && <AutoIcon size={15} aria-hidden="true" />}
+        自動
+      </button>
+      {PROJECT_ICON_ORDER.map((name) => {
+        const Icon = PROJECT_ICONS[name];
+        const label = projectIconLabel(name);
+        return (
+          <button
+            key={name}
+            type="button"
+            role="radio"
+            aria-checked={value === name}
+            aria-label={label}
+            tabIndex={value === name ? 0 : -1}
+            className={`icon-choice ${value === name ? 'selected' : ''}`}
+            title={label}
+            onClick={() => onChange(name)}
+          >
+            <Icon size={16} aria-hidden="true" />
+          </button>
+        );
+      })}
     </div>
   );
 }

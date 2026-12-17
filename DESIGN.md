@@ -147,7 +147,7 @@ spacing:
 - **Japanese + Latin clarity**: Headings use `-0.02em` tracking; Japanese body copy maintains `1.65` line-height for effortless reading of technical summaries.
 - **Monospace metadata**: Item IDs (`#136`), dates (`2026-12-07`), project slugs (`keyboard`), keyboard shortcuts (`⌘K`, `N`), and AI Context Briefs render in monospace.
 - **Kind indicators**: A colored dot before the plain word distinguishes `tweet` (sky), `article` (emerald), and `idea` (amber) without overpowering card titles.
-- **Project marks**: a project in the sidebar has a `20px` square with its first letter, white on one of six muted colors (`--project-1` to `--project-6`, above 4.5:1, the same in both themes). The color follows the project's ID, so it never changes. They tell projects apart in the closed sidebar; nothing else uses these colors.
+- **Project marks**: a project in the sidebar has a `20px` square with its icon, white on one of six muted colors (`--project-1` to `--project-6`, above 4.5:1, the same in both themes). The icon comes from the list in `src/core/projectIcons.ts`: the embedding model picks the one closest to the project's name and avoids one another project has, or the user chooses one under 編集 on the project's page. Until there is one (AI search off, or the server not reached yet) the square shows the first letter. The color follows the project's ID, so it never changes. They tell projects apart in the closed sidebar; nothing else uses these colors. The picker shows the same icons in plain ink, the chosen one tinted like a selected tag.
 - **Memo callouts**: Personal action memos (`自作キーボードの参考に`, `後でやる`) sit on a faint warm tint (`warn-bg`) instead of a bright solid yellow fill.
 
 ## 4. Interaction & Keyboard Ergonomics

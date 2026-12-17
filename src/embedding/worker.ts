@@ -1,12 +1,14 @@
 /**
  * Keeps the vectors for AI search up to date: on a timer, finds items whose text (or the model) changed since their
  * vector was made, and sends them to the embedding server in batches. Runs inside the REST server; items saved by the
- * stdio MCP or the CLI are picked up at the next round. When the server cannot be reached, it waits longer each time
- * (up to 15 minutes) and logs only when that state changes.
+ * stdio MCP or the CLI are picked up at the next round. Each round also picks the icon of every project that has none
+ * (src/embedding/projectIcons.ts). When the server cannot be reached, it waits longer each time (up to 15 minutes) and
+ * logs only when that state changes.
  */
 import type { EmbeddingConfig } from '../config.js';
 import type { VaultRepository } from '../db/vault.js';
 import type { EmbedFn } from './client.js';
+import { ProjectIconPicker } from './projectIcons.js';
 import { buildEmbeddingText, hashEmbeddingText } from './text.js';
 
 const MAX_BACKOFF_MS = 15 * 60 * 1000;
@@ -37,10 +39,17 @@ export type RoundOutcome =
   | { status: 'done'; embedded: number }
   | { status: 'failed'; embedded: number; error: string };
 
-type WorkerConfig = Pick<EmbeddingConfig, 'model' | 'documentPrefix' | 'maxInputChars' | 'batchSize' | 'pollIntervalMs'>;
+type WorkerConfig = Pick<
+  EmbeddingConfig,
+  'model' | 'documentPrefix' | 'topicPrefix' | 'maxInputChars' | 'batchSize' | 'pollIntervalMs'
+>;
 
 /** The text each item would be sent with, and which items need a new vector for this model. */
-export function findPending(repo: VaultRepository, config: WorkerConfig, model: string): { pending: PendingItem[]; total: number } {
+export function findPending(
+  repo: VaultRepository,
+  config: Pick<EmbeddingConfig, 'documentPrefix' | 'maxInputChars'>,
+  model: string
+): { pending: PendingItem[]; total: number } {
   const candidates = repo.embeddings.listCandidates();
   const pending: PendingItem[] = [];
   for (const c of candidates) {
@@ -64,6 +73,7 @@ export class EmbeddingWorker {
   private modelConfirmed = false;
   private lastError: string | null = null;
   private lastSuccessAt: string | null = null;
+  private readonly icons: ProjectIconPicker;
 
   constructor(
     private readonly repo: VaultRepository,
@@ -72,6 +82,7 @@ export class EmbeddingWorker {
     private readonly logFn: (message: string) => void = console.log
   ) {
     this.model = config.model;
+    this.icons = new ProjectIconPicker(repo, embed, config);
   }
 
   private log(message: string): void {
@@ -113,8 +124,42 @@ export class EmbeddingWorker {
     return { embedded: total - pending.length, pending: pending.length, total };
   }
 
-  /** Embeds every item that needs it, batch by batch. Never throws: a failure ends the round and sets the wait. */
+  /**
+   * Picks the icon of every project that has none, for a project just saved: waits at most maxWaitMs, and the rest
+   * goes on in the background. Skipped while waiting after a failure (a later round picks them). Never throws.
+   */
+  async pickProjectIcons(maxWaitMs: number): Promise<void> {
+    if (this.stopped || Date.now() < this.retryAt) return;
+    let timer: NodeJS.Timeout | undefined;
+    const waited = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, maxWaitMs);
+      timer.unref?.();
+    });
+    await Promise.race([this.pickIcons(), waited]);
+    clearTimeout(timer);
+  }
+
+  /** Embeds every item that needs it, then picks the missing project icons. Never throws (see embedItems). */
   async runRound(): Promise<RoundOutcome> {
+    const outcome = await this.embedItems();
+    if (outcome.status !== 'failed' && !this.stopped) await this.pickIcons();
+    return outcome;
+  }
+
+  private async pickIcons(): Promise<void> {
+    try {
+      const picked = await this.icons.pickMissing();
+      if (picked > 0) {
+        this.log(`picked the icon of ${picked} project(s)`);
+        this.succeeded();
+      }
+    } catch (err) {
+      this.failed(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  /** Embeds every item that needs it, batch by batch. Never throws: a failure ends the round and sets the wait. */
+  private async embedItems(): Promise<RoundOutcome> {
     if (!this.modelConfirmed) {
       // Ask once which model the server runs: if it is not the configured one, every vector must be made again.
       try {

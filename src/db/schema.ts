@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 export interface SchemaInitResult {
   previousVersion: number;
@@ -112,6 +112,30 @@ function widenShareSourceTypes(db: DatabaseSync): void {
   }
 }
 
+/**
+ * Schema v11: the icon in a project's sidebar mark. icon is a name from src/core/projectIcons.ts, or NULL while none
+ * has been picked (the mark shows the first letter); icon_source says whether the embedding model picked it from the
+ * name or the user chose it.
+ */
+const PROJECT_ICON_COLUMNS = [
+  'icon TEXT',
+  "icon_source TEXT NOT NULL DEFAULT 'auto' CHECK (icon_source IN ('auto', 'user'))",
+];
+
+/** Schema v11: a projects table from before icons gets the two columns; its projects get an icon at the next round. */
+function addProjectIconColumns(db: DatabaseSync): void {
+  const columns = new Set((db.prepare('PRAGMA table_info(projects)').all() as Array<{ name: string }>).map((c) => c.name));
+  if (columns.has('icon')) return;
+  db.exec('BEGIN');
+  try {
+    for (const column of PROJECT_ICON_COLUMNS) db.exec(`ALTER TABLE projects ADD COLUMN ${column}`);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
 export function initializeSchema(db: DatabaseSync): SchemaInitResult {
   const versionRow = db.prepare('PRAGMA user_version').get() as { user_version: number } | undefined;
   const previousVersion = Number(versionRow?.user_version ?? 0);
@@ -181,7 +205,8 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
       constraints TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'planning', 'paused', 'done')),
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      ${PROJECT_ICON_COLUMNS.join(',\n      ')}
     );
 
     CREATE TABLE IF NOT EXISTS project_items (
@@ -409,6 +434,7 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
   }
 
   widenShareSourceTypes(db);
+  addProjectIconColumns(db);
 
   if (previousVersion < SCHEMA_VERSION) {
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION};`);

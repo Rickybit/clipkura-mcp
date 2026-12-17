@@ -15,7 +15,10 @@ import {
 } from '../http.js';
 import type { RouteContext } from './context.js';
 
-export function registerProjectsRoutes(app: Hono, { repo, config }: RouteContext): void {
+/** How long saving a project waits for its icon to be picked from the name; a slower pick lands at the next refresh. */
+const ICON_WAIT_MS = 4000;
+
+export function registerProjectsRoutes(app: Hono, { repo, config, deps }: RouteContext): void {
   // --- Projects --------------------------------------------------------------
   app.get('/api/projects', (c) => {
     return c.json({ projects: repo.listProjects() });
@@ -23,7 +26,7 @@ export function registerProjectsRoutes(app: Hono, { repo, config }: RouteContext
 
   app.post('/api/projects', async (c) => {
     const body = await parseBodyWithSchema(c, UpsertProjectBodySchema, MAX_JSON_BODY_BYTES);
-    const project = repo.upsertProject({
+    let project = repo.upsertProject({
       slug: body.slug,
       name: body.name,
       description: body.description,
@@ -31,6 +34,11 @@ export function registerProjectsRoutes(app: Hono, { repo, config }: RouteContext
       constraints: body.constraints,
       status: body.status as ProjectStatus | undefined,
     });
+    if (body.icon !== undefined) project = repo.projects.setProjectIcon(project.slug, body.icon) ?? project;
+    if (project.icon === null && deps.embeddingWorker) {
+      await deps.embeddingWorker.pickProjectIcons(ICON_WAIT_MS);
+      project = repo.projects.findProject(project.slug) ?? project;
+    }
     return c.json(project, 201);
   });
 

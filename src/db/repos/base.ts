@@ -1,3 +1,4 @@
+import { isProjectIconName } from '../../core/projectIcons.js';
 import type { Project, ProjectAssignmentSummary, ProjectItemRole, VaultItem } from '../../types.js';
 import type { RawItemRow, RawProjectRow } from '../rows.js';
 import { toItemImages } from './media-images.js';
@@ -47,6 +48,9 @@ export abstract class BaseRepository {
       goal: row.goal,
       constraints: row.constraints,
       status: row.status,
+      // A name a later version dropped from the list counts as none: the next round picks another.
+      icon: isProjectIconName(row.icon) ? row.icon : null,
+      iconSource: row.icon_source === 'user' ? 'user' : 'auto',
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };

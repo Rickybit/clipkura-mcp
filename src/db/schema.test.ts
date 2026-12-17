@@ -45,7 +45,7 @@ test('a shares table from before schema v10 takes search shares and keeps its ro
 
   const init = initializeSchema(db);
   assert.equal(init.previousVersion, 9);
-  assert.equal(SCHEMA_VERSION, 10);
+  assert.ok(SCHEMA_VERSION >= 10);
   const rows = db.prepare('SELECT id, source_type, source_label, status FROM shares').all();
   assert.deepEqual(JSON.parse(JSON.stringify(rows)), [{ id: 'a1', source_type: 'tags', source_label: '#QMK', status: 'active' }]);
   db.exec(`INSERT INTO shares VALUES ('b2', '配列', 'semantic', '配列', 1, 'p', 'u', 'k', 'active', 'c', 'e', NULL, NULL)`);
@@ -56,5 +56,39 @@ test('a shares table from before schema v10 takes search shares and keeps its ro
   // A second start leaves the widened table alone.
   initializeSchema(db);
   assert.equal((db.prepare('SELECT COUNT(*) AS n FROM shares').get() as { n: number }).n, 2);
+  db.close();
+});
+
+test('a projects table from before schema v11 gets icon columns; its projects have none yet and follow their name', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { initializeSchema } = await import('./schema.js');
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE projects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      goal TEXT NOT NULL DEFAULT '',
+      constraints TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'planning', 'paused', 'done')),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    INSERT INTO projects (slug, name, created_at, updated_at) VALUES ('keyboard', '自作キーボード', 'c', 'u');
+    PRAGMA user_version = 10;
+  `);
+
+  assert.equal(initializeSchema(db).previousVersion, 10);
+  const row = db.prepare('SELECT slug, icon, icon_source FROM projects').get();
+  assert.deepEqual(JSON.parse(JSON.stringify(row)), { slug: 'keyboard', icon: null, icon_source: 'auto' });
+  assert.throws(() => db.exec("UPDATE projects SET icon_source = 'model'"));
+
+  // A second start leaves the columns alone.
+  db.exec("UPDATE projects SET icon = 'keyboard', icon_source = 'user'");
+  initializeSchema(db);
+  const again = db.prepare('SELECT icon, icon_source FROM projects').get();
+  assert.deepEqual(JSON.parse(JSON.stringify(again)), { icon: 'keyboard', icon_source: 'user' });
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 11);
   db.close();
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PROJECT_ICON_NAMES, type ProjectIconName } from '../core/projectIcons.js';
 import { isSafeHttpUrl } from '../core/url.js';
 
 export const ItemKindSchema = z.enum(['tweet', 'article', 'idea']);
@@ -129,6 +130,8 @@ export const UpsertProjectBodySchema = z
     goal: z.string().optional(),
     constraints: z.string().optional(),
     status: ProjectStatusSchema.optional(),
+    /** An icon the user chose, or null to have it follow the name again; left out, the icon stays as it is. */
+    icon: z.enum(PROJECT_ICON_NAMES as [ProjectIconName, ...ProjectIconName[]]).nullable().optional(),
   })
   .strip();
 

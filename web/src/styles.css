@@ -421,7 +421,7 @@ code {
   white-space: nowrap;
 }
 
-/* The first letter of a project, which is all that is left of it in the closed sidebar. */
+/* A project's icon (its first letter until one is picked), which is all that is left of it in the closed sidebar. */
 .project-mark {
   display: grid;
   place-items: center;
@@ -434,6 +434,11 @@ code {
   font-size: 11px;
   font-weight: 650;
   line-height: 1;
+}
+
+.project-mark > svg {
+  fill: currentColor;
+  fill-opacity: 0.2;
 }
 
 /* Runs to the sides of the panel, so focus rings are not cut off. */
@@ -1870,10 +1875,60 @@ button.mini-tag {
   gap: 8px;
 }
 
-.field label {
+.field label,
+.field-label {
   font-size: 12px;
   font-weight: 500;
   color: var(--ink-subtle);
+}
+
+/* The sidebar icon of a project: automatic, or one of the list. Chosen like a tag. */
+.icon-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.icon-choice {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-subtle);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.icon-choice:hover {
+  background: var(--surface-3);
+  color: var(--ink);
+}
+
+.icon-choice.selected {
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+}
+
+.icon-choice > svg {
+  fill: currentColor;
+  fill-opacity: 0.2;
+}
+
+.icon-choice-auto {
+  display: inline-flex;
+  gap: 6px;
+  width: auto;
+  padding: 0 10px;
+  background: var(--surface-3);
+  font-size: 12px;
+}
+
+.icon-choice:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .input,

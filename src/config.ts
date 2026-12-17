@@ -190,6 +190,8 @@ export interface EmbeddingConfig {
   /** Put before a search query and before an item's text; what the model was trained with (Ruri v3: 検索クエリ: / 検索文書: ). */
   queryPrefix: string;
   documentPrefix: string;
+  /** Put before both texts when one is sorted into a topic: a project's name and the words of each icon (Ruri v3: トピック: ). */
+  topicPrefix: string;
   /** The longest item text sent (characters, prefix not counted). */
   maxInputChars: number;
   /** Items per request while the vault is being embedded. */
@@ -201,12 +203,13 @@ export interface EmbeddingConfig {
 export const DEFAULT_EMBED_MODEL = 'cl-nagoya/ruri-v3-310m';
 
 /** The prefixes a model family was trained with; models without any get none. */
-export function defaultEmbeddingPrefixes(model: string): { query: string; document: string } {
+export function defaultEmbeddingPrefixes(model: string): { query: string; document: string; topic: string } {
   const m = model.toLowerCase();
-  if (m.includes('ruri-v3')) return { query: '検索クエリ: ', document: '検索文書: ' };
-  if (m.includes('ruri')) return { query: 'クエリ: ', document: '文章: ' };
-  if (m.includes('e5')) return { query: 'query: ', document: 'passage: ' };
-  return { query: '', document: '' };
+  if (m.includes('ruri-v3')) return { query: '検索クエリ: ', document: '検索文書: ', topic: 'トピック: ' };
+  if (m.includes('ruri')) return { query: 'クエリ: ', document: '文章: ', topic: '' };
+  // e5 uses query: on both sides of a comparison that is not a search.
+  if (m.includes('e5')) return { query: 'query: ', document: 'passage: ', topic: 'query: ' };
+  return { query: '', document: '', topic: '' };
 }
 
 export function getEmbeddingConfig(env: NodeJS.ProcessEnv = process.env): EmbeddingConfig {
@@ -227,6 +230,7 @@ export function getEmbeddingConfig(env: NodeJS.ProcessEnv = process.env): Embedd
     // An empty value set on purpose turns the prefix off, so only an unset one falls back to the model's.
     queryPrefix: env.EMBED_QUERY_PREFIX ?? prefixes.query,
     documentPrefix: env.EMBED_DOCUMENT_PREFIX ?? prefixes.document,
+    topicPrefix: env.EMBED_TOPIC_PREFIX ?? prefixes.topic,
     maxInputChars: parseIntEnv(env.EMBED_MAX_INPUT_CHARS, 1500, 200, 8000),
     batchSize: parseIntEnv(env.EMBED_BATCH_SIZE, 16, 1, 64),
     timeoutMs: parseIntEnv(env.EMBED_TIMEOUT_MS, 30_000, 2_000, 300_000),

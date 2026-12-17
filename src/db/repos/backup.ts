@@ -11,6 +11,7 @@ import type {
   ProjectItemRole,
 } from '../../types.js';
 import { extractXStatusId, normalizeUrl } from '../../core/url.js';
+import { isProjectIconName } from '../../core/projectIcons.js';
 import type { RawItemRow, RawProjectRow } from '../rows.js';
 import { BaseRepository } from './base.js';
 import type { VaultDb } from '../connection.js';
@@ -150,8 +151,8 @@ export class BackupRepository extends BaseRepository {
 
         // 1. Restore projects
         const insertProj = this.db.prepare(
-          `INSERT INTO projects (slug, name, description, goal, constraints, status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO projects (slug, name, description, goal, constraints, status, icon, icon_source, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
         const findProjBySlug = this.db.prepare('SELECT id FROM projects WHERE slug = ?');
 
@@ -159,6 +160,8 @@ export class BackupRepository extends BaseRepository {
           const existingProj = findProjBySlug.get(p.slug) as { id: number } | undefined;
           if (!existingProj) {
             const now = new Date().toISOString();
+            // An icon the user chose comes back as theirs; any other is picked again from the name.
+            const icon = isProjectIconName(p.icon) ? p.icon : null;
             insertProj.run(
               p.slug,
               p.name,
@@ -166,6 +169,8 @@ export class BackupRepository extends BaseRepository {
               p.goal ?? '',
               p.constraints ?? '',
               p.status ?? 'active',
+              icon,
+              icon ? 'user' : 'auto',
               p.createdAt || now,
               p.updatedAt || now
             );
@@ -306,6 +311,7 @@ export class BackupRepository extends BaseRepository {
       goal: row.goal,
       constraints: row.constraints,
       status: row.status,
+      ...(row.icon_source === 'user' && isProjectIconName(row.icon) ? { icon: row.icon } : {}),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));

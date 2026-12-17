@@ -227,6 +227,8 @@ export const api = {
     goal?: string;
     constraints?: string;
     status?: ProjectStatus;
+    /** An icon the user chose, or null to have it follow the name again; left out, it stays as it is. */
+    icon?: Project['icon'];
   }) =>
     apiFetch<Project>('/api/projects', {
       method: 'POST',

@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { Project, TagCount } from '../../../src/types';
 import { useLingering } from '../hooks/useLingering';
 import { TAB_LABELS, type TabView } from '../labels';
+import { ProjectMark } from '../projectIcons';
 import { SlidingThumb } from './SlidingThumb';
 import { TagChips } from './TagChips';
 
@@ -15,8 +16,6 @@ const NAV_ICONS: Record<TabView, LucideIcon> = {
 /** The settings have their own place at the lower end. */
 const MAIN_TABS = (Object.keys(TAB_LABELS) as TabView[]).filter((tab) => tab !== 'settings');
 
-/** How many --project-N colors styles.css has. */
-const PROJECT_COLORS = 6;
 /** How long the sidebar takes to close (--dur-leave). */
 const CLOSE_MS = 240;
 
@@ -109,13 +108,7 @@ export function Sidebar({
                   title={open ? undefined : p.name}
                   onClick={() => onToggleProject(p.slug)}
                 >
-                  <span
-                    className="project-mark"
-                    style={{ background: `var(--project-${(p.id % PROJECT_COLORS) + 1})` }}
-                    aria-hidden="true"
-                  >
-                    {[...p.name][0]}
-                  </span>
+                  <ProjectMark project={p} />
                   <span className="nav-label">{p.name}</span>
                   <span className="pill-count">{p.itemCount ?? 0}</span>
                 </button>

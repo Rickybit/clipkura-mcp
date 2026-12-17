@@ -1,3 +1,4 @@
+import type { ProjectIconName, ProjectIconSource } from './core/projectIcons.js';
 import type { FetchedTarget } from './fetchers/types.js';
 
 export type ItemKind = 'tweet' | 'article' | 'idea';
@@ -338,6 +339,10 @@ export interface Project {
   goal: string;
   constraints: string;
   status: ProjectStatus;
+  /** The icon of the project's sidebar mark; null until one is picked (the mark shows the first letter). */
+  icon: ProjectIconName | null;
+  /** Whether the icon follows the name (picked by the embedding model) or was chosen by the user. */
+  iconSource: ProjectIconSource;
   createdAt: string;
   updatedAt: string;
   itemCount?: number;
@@ -505,6 +510,8 @@ export interface FullBackupProject {
   goal: string;
   constraints: string;
   status: ProjectStatus;
+  /** An icon the user chose (one picked from the name is picked again after a restore). */
+  icon?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -562,7 +569,8 @@ export interface DecisionStaleInfo {
 }
 
 export interface ProjectContextPack {
-  project: Project;
+  /** The icon is for the app's sidebar; an agent reading the pack has no use for it. */
+  project: Omit<Project, 'icon' | 'iconSource'>;
   focus: string | null;
   generatedAt: string;
   totalProjectItems: number;

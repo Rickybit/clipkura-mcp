@@ -25,6 +25,8 @@ export interface RawProjectRow {
   goal: string;
   constraints: string;
   status: ProjectStatus;
+  icon: string | null;
+  icon_source: string;
   created_at: string;
   updated_at: string;
 }
