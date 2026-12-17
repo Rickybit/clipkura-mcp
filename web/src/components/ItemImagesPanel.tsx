@@ -86,7 +86,8 @@ export function ItemImagesPanel({ itemId, hasUrl, title }: { itemId: number; has
       if (tab) tab.location.href = url;
     } catch (err) {
       tab?.close();
-      setError(err instanceof Error ? err.message : String(err));
+      // mediaSrc throws a bare "HTTP 404" or the browser's "Failed to fetch"; say what failed, like the fetch status does.
+      setError(`画像を開けませんでした（${err instanceof Error ? err.message : String(err)}）`);
     }
   };
 
