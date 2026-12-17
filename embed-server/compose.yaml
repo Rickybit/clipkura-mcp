@@ -23,10 +23,10 @@ services:
 
   tailscale:
     image: tailscale/tailscale:v1.106.5@sha256:9119cc18a8d35d208f30dab95072c4311516c05f2419bc58b6f380008d10b387
-    hostname: embed
+    # No "hostname: embed" here: inside Docker's network that name must lead to the embed service, not to this container.
     user: "1000:1000"
     environment:
-      TS_HOSTNAME: embed
+      TS_HOSTNAME: embed              # the machine's name in the tailnet
       TS_STATE_DIR: /state            # its key to the tailnet; login.sh makes it
       TS_AUTH_ONCE: "true"
       TS_USERSPACE: "true"
