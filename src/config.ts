@@ -60,6 +60,8 @@ interface ProviderPreset {
   tokenParam: 'max_tokens' | 'max_completion_tokens';
   /** null: leave the provider's default. */
   temperature: number | null;
+  /** Fields that make the model answer without thinking first (used for long answers); null: no known way. */
+  noThinking: Record<string, string> | null;
 }
 
 /**
@@ -74,6 +76,8 @@ export const ENRICHMENT_PROVIDERS: Record<Exclude<EnrichmentProvider, 'custom'>,
     model: 'preview/DeepSeek-V4.1-Flash-1017',
     tokenParam: 'max_tokens',
     temperature: 0.2,
+    // Thinking is on by default and counts against max_tokens; the manual (chat-models) turns it off this way.
+    noThinking: { reasoning_effort: 'none' },
   },
   // OpenAI documents max_tokens as deprecated and not usable with reasoning models.
   openai: {
@@ -82,6 +86,7 @@ export const ENRICHMENT_PROVIDERS: Record<Exclude<EnrichmentProvider, 'custom'>,
     model: 'gpt-6-luna',
     tokenParam: 'max_completion_tokens',
     temperature: null,
+    noThinking: null,
   },
 };
 
@@ -96,6 +101,8 @@ export interface EnrichmentConfig {
   /** Name of the output-limit field in the request body. */
   tokenParam: 'max_tokens' | 'max_completion_tokens';
   temperature: number | null;
+  /** From the provider preset: how to ask for an answer without thinking first (see ProviderPreset). */
+  noThinking: Record<string, string> | null;
   /** Add the tags the model proposes right away instead of waiting for approval (ENRICH_AUTO_APPLY_TAGS, default on). */
   autoApplyTags: boolean;
   pollIntervalMs: number;
@@ -170,6 +177,8 @@ export function getEnrichmentConfig(env: NodeJS.ProcessEnv = process.env): Enric
     model,
     tokenParam: preset?.tokenParam ?? 'max_tokens',
     temperature: preset ? preset.temperature : null,
+    // Only for the preset's own model: another one may take other values (or none at all).
+    noThinking: preset && model === preset.model ? preset.noThinking : null,
     autoApplyTags: parseBoolEnv(env.ENRICH_AUTO_APPLY_TAGS, true),
     pollIntervalMs: parseIntEnv(env.ENRICH_POLL_INTERVAL_SECONDS, 10, 2, 3600) * 1000,
     maxInputChars: parseIntEnv(env.ENRICH_MAX_INPUT_CHARS, 12000, 500, 200000),

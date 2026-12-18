@@ -10,8 +10,20 @@ export interface ChatMessage {
   content: string;
 }
 
+/** What one call may change from the ENRICH_* settings. */
+export interface ChatOptions {
+  /** Output limit for this call instead of ENRICH_MAX_TOKENS. */
+  maxTokens?: number;
+  timeoutMs?: number;
+  /**
+   * false: ask the model to answer without thinking first, where the provider says how (ProviderPreset.noThinking).
+   * A reasoning model counts its thinking against the output limit, so a long answer can run out before it starts.
+   */
+  thinking?: boolean;
+}
+
 /** Sends messages and returns the assistant's text. Throws on any failure. */
-export type ChatFn = (messages: ChatMessage[]) => Promise<string>;
+export type ChatFn = (messages: ChatMessage[], options?: ChatOptions) => Promise<string>;
 
 export class EnrichmentApiError extends Error {}
 
@@ -25,16 +37,19 @@ function redact(text: string, secret: string): string {
 
 export function createChatClient(
   config: Pick<EnrichmentConfig, 'baseUrl' | 'apiKey' | 'model' | 'maxTokens' | 'timeoutMs'> &
-    Partial<Pick<EnrichmentConfig, 'tokenParam' | 'temperature'>>,
+    Partial<Pick<EnrichmentConfig, 'tokenParam' | 'temperature' | 'noThinking'>>,
   fetchImpl: typeof fetch = fetch
 ): ChatFn {
   const endpoint = `${config.baseUrl}/chat/completions`;
   // Providers differ here: OpenAI wants max_completion_tokens, and some models
   // reject any temperature but their default, so it is only sent when set.
-  const limits: Record<string, number> = { [config.tokenParam ?? 'max_tokens']: config.maxTokens };
-  if (config.temperature !== undefined && config.temperature !== null) limits.temperature = config.temperature;
+  const tokenParam = config.tokenParam ?? 'max_tokens';
+  const temperature =
+    config.temperature !== undefined && config.temperature !== null ? { temperature: config.temperature } : {};
 
-  return async (messages) => {
+  return async (messages, options = {}) => {
+    const maxTokens = options.maxTokens ?? config.maxTokens;
+    const noThinking = options.thinking === false && config.noThinking ? config.noThinking : {};
     let res: Response;
     try {
       res = await fetchImpl(endpoint, {
@@ -47,12 +62,14 @@ export function createChatClient(
         body: JSON.stringify({
           model: config.model,
           messages,
-          ...limits,
+          [tokenParam]: maxTokens,
+          ...temperature,
+          ...noThinking,
           stream: false,
         }),
         // A redirect could carry the key to another host; the endpoint is fixed, so refuse.
         redirect: 'error',
-        signal: AbortSignal.timeout(config.timeoutMs),
+        signal: AbortSignal.timeout(options.timeoutMs ?? config.timeoutMs),
       });
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
@@ -85,7 +102,9 @@ export function createChatClient(
     const content = choice?.message?.content;
     if (typeof content !== 'string' || !content.trim()) {
       if (choice?.finish_reason === 'length') {
-        throw new EnrichmentApiError('the model ran out of tokens before answering (raise ENRICH_MAX_TOKENS)');
+        throw new EnrichmentApiError(
+          `the model ran out of tokens before answering (limit ${maxTokens}; raise ENRICH_MAX_TOKENS)`
+        );
       }
       throw new EnrichmentApiError('response has no message content');
     }

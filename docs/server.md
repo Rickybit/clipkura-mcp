@@ -47,8 +47,8 @@ tailscale serve --bg 3847
 | `SHARE_PAGES_URL` | (自動) | サイトの URL。`https://<owner>.github.io/<repository>/` 以外（独自ドメインなど）のときだけ |
 | `ENRICH_POLL_INTERVAL_SECONDS` | `10` | 処理待ちのアイテムを確認する間隔 |
 | `ENRICH_MAX_INPUT_CHARS` | `12000` | AI に渡す本文の最大文字数 |
-| `ENRICH_MAX_TOKENS` | `8192` | 1回の応答の最大トークン数（推論モデルは考える分も含む） |
-| `ENRICH_TIMEOUT_SECONDS` | `180` | 1回の呼び出しのタイムアウト |
+| `ENRICH_MAX_TOKENS` | `8192` | 1回の応答の最大トークン数（推論モデルは考える分も含む）。今あるアイテムから AIのプロジェクトを作るときは、この値が 16000 より小さくても 16000 を使います |
+| `ENRICH_TIMEOUT_SECONDS` | `180` | 1回の呼び出しのタイムアウト。今あるアイテムから AIのプロジェクトを作るときは、この値が 300 より短くても 300 秒待ちます |
 | `EMBED_ENABLED` | `false` | AI 検索（[機能の詳細](features.md#ai-検索任意初期設定はオフ)）。有効にするとアイテムの文章、AI 検索の検索語、プロジェクト名（サイドバーのアイコンを選ぶため）が埋め込みサーバーに送られます |
 | `EMBED_API_BASE_URL` | (空) | 埋め込みサーバーの URL（`/v1` まで。例: `https://embed.<tailnet>.ts.net/v1`）。https のみ（`127.0.0.1` / `localhost` は http も可） |
 | `EMBED_API_KEY` | (空) | 埋め込みサーバーのトークン（[embed-server](../embed-server/README.md) の `EMBED_API_TOKEN` と同じ値） |

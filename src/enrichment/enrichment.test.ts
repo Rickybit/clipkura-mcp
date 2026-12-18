@@ -751,10 +751,46 @@ test('each provider gets the output limit and temperature fields it accepts', as
   assert.equal(sakura.temperature, 0.2);
   assert.equal('max_completion_tokens' in sakura, false);
 
+  assert.equal('reasoning_effort' in sakura, false, 'one item is summarized with thinking on');
+
   assert.equal(openai.model, 'gpt-6-luna');
   assert.equal(openai.max_completion_tokens, 8192);
   assert.equal('max_tokens' in openai, false, 'OpenAI documents max_tokens as deprecated');
   assert.equal('temperature' in openai, false, 'left to the provider default');
+});
+
+test('a call can raise its limits and ask Sakura to answer without thinking', async () => {
+  const bodies: Array<Record<string, unknown>> = [];
+  await withServer(
+    async (req, res) => {
+      bodies.push(JSON.parse(await readBody(req)));
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }));
+    },
+    async (baseUrl) => {
+      const options = { maxTokens: 16000, timeoutMs: 300_000, thinking: false };
+      const sakura = getEnrichmentConfig({ ENRICH_ENABLED: 'true', ENRICH_PROVIDER: 'sakura', ENRICH_API_KEY: 'k' });
+      await createChatClient({ ...sakura, baseUrl })([{ role: 'user', content: 'hi' }], options);
+      const openai = getEnrichmentConfig({ ENRICH_ENABLED: 'true', ENRICH_PROVIDER: 'openai', ENRICH_API_KEY: 'k' });
+      await createChatClient({ ...openai, baseUrl })([{ role: 'user', content: 'hi' }], options);
+      // Another Sakura model may not take the same value, so nothing is added for it.
+      const other = getEnrichmentConfig({
+        ENRICH_ENABLED: 'true',
+        ENRICH_PROVIDER: 'sakura',
+        ENRICH_API_KEY: 'k',
+        ENRICH_MODEL: 'gpt-oss-120b',
+      });
+      await createChatClient({ ...other, baseUrl })([{ role: 'user', content: 'hi' }], options);
+    }
+  );
+  const [sakura, openai, other] = bodies;
+  assert.equal(sakura.max_tokens, 16000);
+  assert.equal(sakura.reasoning_effort, 'none');
+  assert.equal(sakura.temperature, 0.2);
+  assert.equal(openai.max_completion_tokens, 16000);
+  assert.equal('reasoning_effort' in openai, false, 'no known way for this model; left as it is');
+  assert.equal(other.max_tokens, 16000);
+  assert.equal('reasoning_effort' in other, false);
 });
 
 test('the chat client reports HTTP errors without the key, and refuses redirects', async () => {
@@ -789,7 +825,7 @@ test('the chat client explains an answer cut off by the token limit', async () =
       res.end(JSON.stringify({ choices: [{ message: { content: '' }, finish_reason: 'length' }] }));
     },
     async (baseUrl) => {
-      await assert.rejects(createChatClient(clientConfig(baseUrl))([]), /ENRICH_MAX_TOKENS/);
+      await assert.rejects(createChatClient(clientConfig(baseUrl))([]), /limit 1000; raise ENRICH_MAX_TOKENS/);
     }
   );
 });

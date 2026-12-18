@@ -6,7 +6,7 @@ import { openDatabase } from '../db/schema.js';
 import { VaultRepository } from '../db/vault.js';
 import { createChatClient } from '../enrichment/client.js';
 import { EnrichmentWorker } from '../enrichment/worker.js';
-import { buildAiProjects } from '../enrichment/aiProjectBuild.js';
+import { buildAiProjects, buildChatOptions } from '../enrichment/aiProjectBuild.js';
 import { createEmbeddingClient } from '../embedding/client.js';
 import { ProjectNameMatcher } from '../embedding/projectNames.js';
 import { AI_PROJECT_MIN_ITEMS } from '../core/aiProjects.js';
@@ -378,7 +378,9 @@ async function main() {
           process.exit(2);
         }
         console.log(`Asking ${config.enrichment.model} to group the vault into AI projects...`);
-        const result = await buildAiProjects(repo, createChatClient(config.enrichment));
+        const result = await buildAiProjects(repo, createChatClient(config.enrichment), {
+          chat: buildChatOptions(config.enrichment),
+        });
         console.log(
           `Read ${result.candidateCount} item(s); made ${result.created} AI project(s) and put ${result.assigned} item(s) in them.`
         );

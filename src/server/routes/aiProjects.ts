@@ -9,7 +9,12 @@
 import type { Hono } from 'hono';
 import { AI_PROJECT_MIN_ITEMS } from '../../core/aiProjects.js';
 import { createChatClient, type ChatFn } from '../../enrichment/client.js';
-import { buildAiProjects, MIN_BUILD_CANDIDATES, NotEnoughItemsError } from '../../enrichment/aiProjectBuild.js';
+import {
+  buildAiProjects,
+  buildChatOptions,
+  MIN_BUILD_CANDIDATES,
+  NotEnoughItemsError,
+} from '../../enrichment/aiProjectBuild.js';
 import type { AiProjectBuildJob, AiProjectsState } from '../../types.js';
 import type { RouteContext } from './context.js';
 
@@ -56,7 +61,7 @@ export function registerAiProjectRoutes(app: Hono, { repo, config, deps }: Route
       assigned: null,
     };
     const run = job;
-    void buildAiProjects(repo, chat)
+    void buildAiProjects(repo, chat, { chat: buildChatOptions(config.enrichment) })
       .then((result) => {
         console.log(`[ai-projects] build read ${result.candidateCount} item(s), made ${result.created} project(s), put in ${result.assigned} item(s)`);
         job = { ...run, status: 'done', finishedAt: new Date().toISOString(), ...result };

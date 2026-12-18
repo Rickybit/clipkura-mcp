@@ -7,9 +7,17 @@ import { VaultRepository } from '../db/vault.js';
 import { createApp } from '../server/app.js';
 import { createTestConfig } from '../testing/golden.js';
 import type { AiProjectsState, Project } from '../types.js';
-import type { ChatFn, ChatMessage } from './client.js';
+import type { ChatFn, ChatMessage, ChatOptions } from './client.js';
 import { EnrichmentParseError } from './prompt.js';
-import { buildAiProjectMessages, buildAiProjects, NotEnoughItemsError, parseAiProjectOutput } from './aiProjectBuild.js';
+import {
+  BUILD_MIN_MAX_TOKENS,
+  BUILD_MIN_TIMEOUT_MS,
+  buildAiProjectMessages,
+  buildAiProjects,
+  buildChatOptions,
+  NotEnoughItemsError,
+  parseAiProjectOutput,
+} from './aiProjectBuild.js';
 
 const MODEL = 'test-model';
 
@@ -123,8 +131,10 @@ test('a build makes AI projects with their items, and adds to one of the same na
   const { repo, a, b, c, d, kbItem } = setup();
   const existing = repo.aiProjects.create({ name: 'ストレージ', slug: 'storage', description: '' });
   const seen: ChatMessage[][] = [];
-  const chat: ChatFn = async (messages) => {
+  const seenOptions: Array<ChatOptions | undefined> = [];
+  const chat: ChatFn = async (messages, options) => {
     seen.push(messages);
+    seenOptions.push(options);
     return answer({
       projects: [
         {
@@ -141,6 +151,7 @@ test('a build makes AI projects with their items, and adds to one of the same na
   const result = await buildAiProjects(repo, chat);
   assert.deepEqual(result, { candidateCount: 5, created: 1, assigned: 4 });
   assert.equal(seen.length, 1);
+  assert.equal(seenOptions[0]?.thinking, false, 'a build asks for an answer without thinking first');
 
   const lab = repo.getProject('home-lab')!;
   assert.equal(lab.origin, 'ai');
@@ -184,6 +195,19 @@ test('a build with too few items or a failing model makes nothing', async () => 
   assert.deepEqual(full.aiProjects.list(), []);
 });
 
+test('a build gets at least 16000 tokens and 5 minutes, more when the settings say so', () => {
+  assert.deepEqual(buildChatOptions({ maxTokens: 8192, timeoutMs: 180_000 }), {
+    maxTokens: BUILD_MIN_MAX_TOKENS,
+    timeoutMs: BUILD_MIN_TIMEOUT_MS,
+    thinking: false,
+  });
+  assert.deepEqual(buildChatOptions({ maxTokens: 32000, timeoutMs: 600_000 }), {
+    maxTokens: 32000,
+    timeoutMs: 600_000,
+    thinking: false,
+  });
+});
+
 // --- REST --------------------------------------------------------------------
 
 const enabledConfig = () =>
@@ -211,8 +235,10 @@ test('REST: build in the background, then adopt an AI project', async () => {
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
+  let options: ChatOptions | undefined;
   const app = createApp(repo, enabledConfig(), {
-    chat: async () => {
+    chat: async (_messages, given) => {
+      options = given;
       await gate;
       return answer({
         projects: [
@@ -242,6 +268,7 @@ test('REST: build in the background, then adopt an AI project', async () => {
   assert.equal(done.job.created, 2);
   assert.equal(done.job.assigned, 4);
   assert.equal(done.job.candidateCount, 5);
+  assert.deepEqual(options, { maxTokens: BUILD_MIN_MAX_TOKENS, timeoutMs: BUILD_MIN_TIMEOUT_MS, thinking: false });
 
   const listed = (await (await app.request('/api/projects')).json()) as { projects: Project[] };
   assert.deepEqual(

@@ -12,7 +12,8 @@ import type { AiProjectCandidate, AiProjectGroup, AiProjectSummary } from '../db
 import { projectNameKey } from '../db/repos/aiProjects.js';
 import type { VaultRepository } from '../db/vault.js';
 import type { ProjectItemRole } from '../types.js';
-import type { ChatFn, ChatMessage } from './client.js';
+import type { EnrichmentConfig } from '../config.js';
+import type { ChatFn, ChatMessage, ChatOptions } from './client.js';
 import {
   cleanLine,
   cleanSlug,
@@ -29,6 +30,24 @@ export const MAX_BUILD_CANDIDATES = 300;
 export const BUILD_INPUT_BUDGET_CHARS = 40_000;
 /** Fewer candidates than this and a run is pointless. */
 export const MIN_BUILD_CANDIDATES = 4;
+
+/**
+ * The answer places up to 300 items, so it is far longer than one item's summary: the build gets at least this
+ * output limit and time, and asks the model not to think first where the provider allows it. With thinking on,
+ * DeepSeek on Sakura spent the whole 8192 of ENRICH_MAX_TOKENS thinking and answered nothing; Sakura allows
+ * max_tokens up to 32000 and about 5 minutes a request.
+ */
+export const BUILD_MIN_MAX_TOKENS = 16_000;
+export const BUILD_MIN_TIMEOUT_MS = 300_000;
+
+/** The chat options of a build, from the ENRICH_* settings (both limits only ever go up). */
+export function buildChatOptions(config: Pick<EnrichmentConfig, 'maxTokens' | 'timeoutMs'>): ChatOptions {
+  return {
+    maxTokens: Math.max(config.maxTokens, BUILD_MIN_MAX_TOKENS),
+    timeoutMs: Math.max(config.timeoutMs, BUILD_MIN_TIMEOUT_MS),
+    thinking: false,
+  };
+}
 
 const MAX_GROUPS = 15;
 const MIN_ITEMS_PER_GROUP = 2;
@@ -200,7 +219,7 @@ export interface AiProjectBuildResult {
 export async function buildAiProjects(
   repo: VaultRepository,
   chat: ChatFn,
-  options: { budgetChars?: number } = {}
+  options: { budgetChars?: number; chat?: ChatOptions } = {}
 ): Promise<AiProjectBuildResult> {
   const candidates = repo.aiProjects.listBuildCandidates(MAX_BUILD_CANDIDATES);
   if (candidates.length < MIN_BUILD_CANDIDATES) throw new NotEnoughItemsError(candidates.length);
@@ -211,7 +230,7 @@ export async function buildAiProjects(
     dismissedNames: repo.aiProjects.listDismissedNames(),
     budgetChars: options.budgetChars,
   });
-  const answer = await chat(messages);
+  const answer = await chat(messages, options.chat ?? { thinking: false });
   const groups = parseAiProjectOutput(answer, {
     candidateIds: new Set(included.map((c) => c.item.id)),
     // Projects deleted while the model was working count too.
