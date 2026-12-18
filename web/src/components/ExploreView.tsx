@@ -154,7 +154,7 @@ export function ExploreView({
 
       <div className="filter-bar">
         <div className="filter-group">
-          <div className="seg-group">
+          <div className="seg-group seg-fill">
             <SlidingThumb />
             <button
               type="button"

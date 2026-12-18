@@ -140,6 +140,7 @@ spacing:
 - **Scrim**: it only dims, without a blur. A blurred page would be drawn again for every frame of what moves above it, which showed as stutter. Behind a photo it is darker (`--scrim-photo`) and the same in both themes.
 - **Spacing** moves in steps of `4px`: `16px` between cards, `20px` inside a card, `24px` inside a panel, `32px` at the sides of the page.
 - **Corners** have three radii, and the inner one is always smaller than the outer one: `16px` for panels and cards, `10px` for controls and cards inside a panel, `6px` for chips and thumbs. Dots, small count and source badges, and the swipe stamps are fully round.
+- **Narrow screens**: nothing widens the page. A long URL or word breaks inside its card or the drawer (Safari does not break a URL at its slashes), a long memo in a list row ends with an ellipsis, and a tab group with words (`.seg-fill`) fills the width on one line and scrolls sideways when it still cannot fit.
 - **Sidebar**: a panel of its own, `12px` from the edge of the window. The button at its upper right closes it to a strip as wide as its icons (`72px` instead of `264px` with the margin) and opens it again. Open or closed, every icon stays on the same vertical line, and the strip still switches views and filters by project, with the names as tooltips. The brand and the button stay at the top and the settings at the bottom; only what is between them scrolls. Icons in it have a faint fill. Narrow windows (`880px` and less) have the tab bar instead.
 
 ## 3. Typography & Micro-Semantics

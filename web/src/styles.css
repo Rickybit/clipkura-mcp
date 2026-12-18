@@ -183,6 +183,8 @@ body {
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* Safari does not break a long URL at its slashes: a word longer than its line breaks instead of running off. */
+  overflow-wrap: break-word;
 }
 
 /* Custom subtle scrollbars */
@@ -881,6 +883,9 @@ code {
 }
 
 .item-card {
+  /* A long URL or word breaks inside the card instead of widening the column (and the page on a phone). */
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: var(--surface-1);
   border-radius: var(--radius-lg);
   padding: 20px;
@@ -1113,6 +1118,8 @@ code {
 }
 
 .mini-tag {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: 11px;
   padding: 1px 7px;
   border-radius: var(--radius-sm);
@@ -1181,13 +1188,17 @@ button.mini-tag {
 }
 
 .list-row-memo {
+  /* A long memo gives way with an ellipsis, leaving the title room. */
+  min-width: 0;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 11px;
   padding: 1px 7px;
   border-radius: var(--radius-sm);
   background: var(--warn-bg);
   color: var(--warn-fg);
   white-space: nowrap;
-  flex-shrink: 0;
 }
 
 .list-row-right {
@@ -1262,6 +1273,7 @@ button.mini-tag {
 }
 
 .drawer-panel {
+  overflow-wrap: anywhere;
   animation: drawer-in var(--dur-panel) var(--ease-sheet);
   width: min(700px, 100vw);
   height: 100vh;
@@ -1280,6 +1292,10 @@ button.mini-tag {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+}
+
+.drawer-header > :first-child {
+  min-width: 0;
 }
 
 .detail-body {
@@ -2005,6 +2021,8 @@ button.mini-tag {
 }
 
 .project-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: var(--surface-1);
   border-radius: var(--radius-lg);
   padding: 24px;
@@ -2809,6 +2827,26 @@ button.mini-tag {
 /* Phones: while searching, the capture button folds to a bare "+" and the search box takes its room. Tablets and
    wider keep the label: they have room for both. */
 @media (max-width: 600px) {
+  /* A tab group with words (kinds in the vault, the two project lists) fills the width on one line. When it still
+     cannot fit, it scrolls sideways instead of breaking its labels into single characters or widening the page. */
+  .seg-fill {
+    display: flex;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .seg-fill::-webkit-scrollbar {
+    display: none;
+  }
+  .seg-fill > .seg-btn {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  .seg-fill > .seg-btn > svg {
+    display: none;
+  }
   .topbar.is-searching .add-btn {
     padding-inline: 10.5px; /* square: as wide as it is tall */
   }
@@ -2926,7 +2964,7 @@ button.mini-tag {
   }
   .cards-grid,
   .project-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .list-row {
     grid-template-columns: 70px minmax(0, 1fr);

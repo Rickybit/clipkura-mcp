@@ -664,7 +664,7 @@ export function ProjectsView({
         )}
       </div>
 
-      <div className="seg-group projects-tabs" role="tablist" aria-label="プロジェクトの一覧">
+      <div className="seg-group seg-fill projects-tabs" role="tablist" aria-label="プロジェクトの一覧">
         <SlidingThumb />
         <button
           type="button"
