@@ -24,8 +24,24 @@ import { ProjectProposals } from './ProjectProposals';
 import { ShareDialog, type ShareRequest } from './ShareDialog';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 
+/**
+ * Asks before leaving the projects tab while its edit form has edits not saved; `leave` runs once they are saved or
+ * dropped, `onStay` when the user goes back to them. Set while there are such edits, null otherwise.
+ */
+export type LeaveGuard = (leave: () => void, options: { from: Element | null; onStay?: () => void }) => void;
+
+interface LeaveRequest {
+  from: Element | null;
+  /** 戻る (to the list) or 移動 (to another tab). */
+  leaveWord: string;
+  leave: () => void;
+  onStay?: () => void;
+}
+
 interface ProjectsViewProps {
   projects: Project[];
+  /** Gets the guard while there are edits not saved, and null once there are none. */
+  onLeaveGuardChange?: (guard: LeaveGuard | null) => void;
   /** Project to open first (chosen on the home tab); the list when null. */
   initialSlug?: string | null;
   onRefreshProjects: () => void;
@@ -34,6 +50,7 @@ interface ProjectsViewProps {
 
 export function ProjectsView({
   projects,
+  onLeaveGuardChange,
   initialSlug = null,
   onRefreshProjects,
   onSelectItem,
@@ -43,7 +60,7 @@ export function ProjectsView({
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
   const shareOnPage = useLingering(sharing, LEAVE_MS);
   /** Asking whether to save before going back to the list, which is still there for a moment after it was closed. */
-  const [leaving, setLeaving] = useState<{ id: number; name: string; from: Element } | null>(null);
+  const [leaving, setLeaving] = useState<(LeaveRequest & { id: number; name: string }) | null>(null);
   const leaveOnPage = useLingering(leaving, LEAVE_MS);
   const [leaveSaving, setLeaveSaving] = useState(false);
   const [leaveError, setLeaveError] = useState('');
@@ -217,17 +234,31 @@ export function ProjectsView({
     }
   };
 
+  const askBeforeLeaving = (request: LeaveRequest) => {
+    if (!detail) return;
+    setLeaveError('');
+    setLeaving((open) => open ?? { ...request, id: Date.now(), name: detail.name });
+  };
+
+  // The tabs, the sidebar and the search box ask through the app, which leaves this tab once answered.
+  const askRef = useRef(askBeforeLeaving);
+  askRef.current = askBeforeLeaving;
+  useEffect(() => {
+    if (!onLeaveGuardChange) return;
+    onLeaveGuardChange(
+      unsaved ? (leave, { from, onStay }) => askRef.current({ from, leaveWord: '移動', leave, onStay }) : null
+    );
+    return () => onLeaveGuardChange(null);
+  }, [unsaved, onLeaveGuardChange]);
+
   /** Back to the list: asks first when the form has edits that are not saved. */
   const handleBackToList = (from: Element) => {
-    if (!unsaved || !detail) {
-      setSelectedSlug(null);
-      return;
-    }
-    setLeaveError('');
-    setLeaving((open) => open ?? { id: Date.now(), name: detail.name, from });
+    if (!unsaved) setSelectedSlug(null);
+    else askBeforeLeaving({ from, leaveWord: '戻る', leave: () => setSelectedSlug(null) });
   };
 
   const saveAndLeave = async () => {
+    const request = leaving;
     setLeaveSaving(true);
     const failed = await handleSaveMeta();
     setLeaveSaving(false);
@@ -236,26 +267,34 @@ export function ProjectsView({
       return;
     }
     setLeaving(null);
-    setSelectedSlug(null);
+    request?.leave();
   };
 
   const discardAndLeave = () => {
+    const request = leaving;
     setLeaving(null);
     cancelEdit();
-    setSelectedSlug(null);
+    request?.leave();
+  };
+
+  const stay = () => {
+    const request = leaving;
+    setLeaving(null);
+    request?.onStay?.();
   };
 
   const leaveDialog = leaveOnPage && (
     <UnsavedChangesDialog
       key={leaveOnPage.id}
       name={leaveOnPage.name}
+      leaveWord={leaveOnPage.leaveWord}
       from={leaveOnPage.from}
       closing={leaving === null}
       saving={leaveSaving}
       error={leaveError}
       onSave={() => void saveAndLeave()}
       onDiscard={discardAndLeave}
-      onStay={() => setLeaving(null)}
+      onStay={stay}
     />
   );
   /** The dialog sits at the same place on both pages, so it can close once the list is back. */

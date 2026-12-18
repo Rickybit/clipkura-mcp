@@ -5,6 +5,8 @@ import { useGrowFrom } from '../hooks/useGrowFrom';
 interface UnsavedChangesDialogProps {
   /** The project whose edits are not saved yet. */
   name: string;
+  /** What the answers say leaving is: 戻る (to the list) or 移動 (to another tab). */
+  leaveWord: string;
   /** The button that was pressed to leave: the dialog grows out of it and goes back into it. */
   from: Element | null;
   /** Going back into `from`; still on the page for that long (useLingering). */
@@ -20,6 +22,7 @@ interface UnsavedChangesDialogProps {
 /** Asked when the user leaves a project's page with edits that are not saved: save them, drop them, or stay. */
 export function UnsavedChangesDialog({
   name,
+  leaveWord,
   from,
   closing,
   saving,
@@ -66,14 +69,14 @@ export function UnsavedChangesDialog({
         {error && <div className="alert alert-err">{error}</div>}
         <div className="confirm-actions">
           <button type="button" className="btn" disabled={saving} onClick={onDiscard}>
-            保存せずに戻る
+            保存せずに{leaveWord}
           </button>
           <div className="row" style={{ gap: 8 }}>
             <button type="button" className="btn" disabled={saving} onClick={onStay}>
               編集を続ける
             </button>
             <button ref={saveRef} type="button" className="btn btn-save" disabled={saving} onClick={onSave}>
-              {saving ? <Loader2 size={14} className="spin" /> : <Check size={14} />} 保存して戻る
+              {saving ? <Loader2 size={14} className="spin" /> : <Check size={14} />} 保存して{leaveWord}
             </button>
           </div>
         </div>

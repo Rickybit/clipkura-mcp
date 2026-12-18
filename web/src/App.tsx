@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { CaptureModal } from './components/CaptureModal';
 import { ExploreView } from './components/ExploreView';
 import { HomeView, type ItemFilter } from './components/HomeView';
 import { ItemDetailDrawer } from './components/ItemDetailDrawer';
 import { MobileNavBar } from './components/MobileNavBar';
-import { ProjectsView } from './components/ProjectsView';
+import { ProjectsView, type LeaveGuard } from './components/ProjectsView';
 import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
 import { Topbar } from './components/Topbar';
@@ -42,11 +42,27 @@ export function App() {
   const [revision, setRevision] = useState(0);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
+  /** Set by the projects tab while its edit form has edits not saved. */
+  const leaveGuard = useRef<LeaveGuard | null>(null);
+  const setLeaveGuard = useCallback((guard: LeaveGuard | null) => {
+    leaveGuard.current = guard;
+  }, []);
+  /** Runs `go`, which leaves the tab on screen, once the projects tab has asked about edits not saved. */
+  const leaveTab = (go: () => void, from: Element | null = null, onStay?: () => void) => {
+    const guard = leaveGuard.current;
+    if (guard) guard(go, { from, onStay });
+    else go();
+  };
+
   useGlobalShortcuts({
     focusSearch: (select) => {
-      setView('explore');
-      searchInputRef.current?.focus();
-      if (select) searchInputRef.current?.select();
+      const go = () => {
+        setView('explore');
+        searchInputRef.current?.focus();
+        if (select) searchInputRef.current?.select();
+      };
+      if (view === 'explore') go();
+      else leaveTab(go, searchInputRef.current);
     },
     openCapture: () => openCapture(addButtonRef.current),
   });
@@ -56,9 +72,14 @@ export function App() {
   const search = useItemSearch(setError, aiSearch?.enabled ?? false);
   const { stats, tags, projects } = meta;
 
-  const changeView = (next: TabView) => {
-    setProjectToOpen(null);
-    setView(next);
+  const changeView = (next: TabView, from?: Element) => {
+    const go = () => {
+      setProjectToOpen(null);
+      setView(next);
+    };
+    // The projects tab again is no way out of an edit.
+    if (next === view) go();
+    else leaveTab(go, from);
   };
 
   const openProject = (slug: string) => {
@@ -74,14 +95,18 @@ export function App() {
     setView('explore');
   };
 
-  const toggleTag = (tag: string) => {
-    setView('explore');
-    search.toggleTag(tag);
+  const toggleTag = (tag: string, from?: Element) => {
+    leaveTab(() => {
+      setView('explore');
+      search.toggleTag(tag);
+    }, from);
   };
 
-  const toggleProject = (slug: string) => {
-    setView('explore');
-    search.setSelectedProject((cur) => (cur === slug ? '' : slug));
+  const toggleProject = (slug: string, from?: Element) => {
+    leaveTab(() => {
+      setView('explore');
+      search.setSelectedProject((cur) => (cur === slug ? '' : slug));
+    }, from);
   };
 
   const refreshAll = () => {
@@ -119,8 +144,12 @@ export function App() {
           searchInputRef={searchInputRef}
           query={search.query}
           onChangeQuery={(q) => {
+            // The box keeps what is typed (an input method needs that); staying with the edits puts it back.
+            const before = search.query;
             search.setQuery(q);
-            if (view !== 'explore') setView('explore');
+            if (view !== 'explore') {
+              leaveTab(() => setView('explore'), searchInputRef.current, () => search.setQuery(before));
+            }
           }}
           onClearQuery={() => search.setQuery('')}
           searchMode={search.mode}
@@ -174,6 +203,7 @@ export function App() {
           {view === 'projects' && (
             <ProjectsView
               projects={projects}
+              onLeaveGuardChange={setLeaveGuard}
               initialSlug={projectToOpen}
               onRefreshProjects={refreshAll}
               onSelectItem={(id) => setActiveItemId(id)}

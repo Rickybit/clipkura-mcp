@@ -14,7 +14,7 @@ export function MobileNavBar({
   onCycleTheme,
 }: {
   view: TabView;
-  onChangeView: (view: TabView) => void;
+  onChangeView: (view: TabView, from?: Element) => void;
   themePref: ThemePreference;
   onCycleTheme: () => void;
 }) {
@@ -27,7 +27,7 @@ export function MobileNavBar({
             key={tab}
             type="button"
             className={`seg-btn ${view === tab ? 'active' : ''}`}
-            onClick={() => onChangeView(tab)}
+            onClick={(e) => onChangeView(tab, e.currentTarget)}
           >
             {TAB_LABELS[tab]}
           </button>

@@ -10,7 +10,7 @@ export function TagChips({
   tags: TagCount[];
   limit: number;
   selectedTags: string[];
-  onToggleTag: (tag: string) => void;
+  onToggleTag: (tag: string, from?: Element) => void;
 }) {
   return (
     <>
@@ -19,7 +19,7 @@ export function TagChips({
           type="button"
           key={t.tag}
           className={`tag-chip ${selectedTags.includes(t.tag) ? 'selected' : ''}`}
-          onClick={() => onToggleTag(t.tag)}
+          onClick={(e) => onToggleTag(t.tag, e.currentTarget)}
         >
           {t.tag}
           <span className="cnt">{t.count}</span>

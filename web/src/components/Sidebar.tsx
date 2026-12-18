@@ -24,13 +24,14 @@ interface SidebarProps {
   open: boolean;
   onToggle: () => void;
   view: TabView;
-  onChangeView: (view: TabView) => void;
+  /** `from` is the pressed button, for what may open out of it. */
+  onChangeView: (view: TabView, from?: Element) => void;
   projects: Project[];
   selectedProject: string;
-  onToggleProject: (slug: string) => void;
+  onToggleProject: (slug: string, from?: Element) => void;
   tags: TagCount[];
   selectedTags: string[];
-  onToggleTag: (tag: string) => void;
+  onToggleTag: (tag: string, from?: Element) => void;
 }
 
 /** Desktop sidebar: brand, views, project filters and frequent tags. */
@@ -57,7 +58,7 @@ export function Sidebar({
         type="button"
         className={`nav-btn ${view === tab ? 'active' : ''}`}
         title={open ? undefined : TAB_LABELS[tab]}
-        onClick={() => onChangeView(tab)}
+        onClick={(e) => onChangeView(tab, e.currentTarget)}
       >
         <Icon size={16} aria-hidden="true" />
         <span className="nav-label">{TAB_LABELS[tab]}</span>
@@ -106,7 +107,7 @@ export function Sidebar({
                   key={p.slug}
                   className={`nav-btn ${view === 'explore' && selectedProject === p.slug ? 'active' : ''}`}
                   title={open ? undefined : p.name}
-                  onClick={() => onToggleProject(p.slug)}
+                  onClick={(e) => onToggleProject(p.slug, e.currentTarget)}
                 >
                   <ProjectMark project={p} />
                   <span className="nav-label">{p.name}</span>
