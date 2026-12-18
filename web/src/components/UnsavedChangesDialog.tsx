@@ -66,7 +66,7 @@ export function UnsavedChangesDialog({
           変更を保存しますか？
         </h3>
         <p id="unsaved-text" style={{ margin: 0, fontSize: 13.5, color: 'var(--ink-subtle)', lineHeight: 1.65 }}>
-          「{name}」の編集は、まだ保存されていません。
+          「{name}」で編集した内容はまだ保存されていません。
         </p>
         {error && <div className="alert alert-err">{error}</div>}
         <div className="confirm-actions">
