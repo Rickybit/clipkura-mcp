@@ -4,6 +4,7 @@ import type { Project, TagCount } from '../../../src/types';
 import { useLingering } from '../hooks/useLingering';
 import { TAB_LABELS, type TabView } from '../labels';
 import { ProjectMark } from '../projectIcons';
+import { splitProjects } from '../projectLists';
 import { SlidingThumb } from './SlidingThumb';
 import { TagChips } from './TagChips';
 
@@ -49,6 +50,22 @@ export function Sidebar({
 }: SidebarProps) {
   const showTags = useLingering(open || null, CLOSE_MS);
   const toggleLabel = open ? 'メニューを閉じる' : 'メニューを開く';
+  // AI projects still growing stay in the projects tab.
+  const { mine, ai } = splitProjects(projects);
+
+  const projectButton = (p: Project) => (
+    <button
+      type="button"
+      key={p.slug}
+      className={`nav-btn ${view === 'explore' && selectedProject === p.slug ? 'active' : ''}`}
+      title={open ? undefined : p.name}
+      onClick={(e) => onToggleProject(p.slug, e.currentTarget)}
+    >
+      <ProjectMark project={p} />
+      <span className="nav-label">{p.name}</span>
+      <span className="pill-count">{p.itemCount ?? 0}</span>
+    </button>
+  );
 
   const tabButton = (tab: TabView) => {
     const Icon = NAV_ICONS[tab];
@@ -100,22 +117,15 @@ export function Sidebar({
         <div className="sidebar-scroll">
           <div>
             <div className="sidebar-section-title">プロジェクトで絞り込む</div>
-            <div className="nav-list">
-              {projects.map((p) => (
-                <button
-                  type="button"
-                  key={p.slug}
-                  className={`nav-btn ${view === 'explore' && selectedProject === p.slug ? 'active' : ''}`}
-                  title={open ? undefined : p.name}
-                  onClick={(e) => onToggleProject(p.slug, e.currentTarget)}
-                >
-                  <ProjectMark project={p} />
-                  <span className="nav-label">{p.name}</span>
-                  <span className="pill-count">{p.itemCount ?? 0}</span>
-                </button>
-              ))}
-            </div>
+            <div className="nav-list">{mine.map(projectButton)}</div>
           </div>
+
+          {ai.length > 0 && (
+            <div>
+              <div className="sidebar-section-title">AIのプロジェクト</div>
+              <div className="nav-list">{ai.map(projectButton)}</div>
+            </div>
+          )}
 
           {showTags && (
             <div inert={!open}>

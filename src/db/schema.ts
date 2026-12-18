@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 export interface SchemaInitResult {
   previousVersion: number;
@@ -136,6 +136,32 @@ function addProjectIconColumns(db: DatabaseSync): void {
   }
 }
 
+/** Schema v12: whether the user made a project or the AI did (src/core/aiProjects.ts). */
+const PROJECT_ORIGIN_COLUMN = "origin TEXT NOT NULL DEFAULT 'user' CHECK (origin IN ('user', 'ai'))";
+
+/** Schema v12: a projects table from before AI projects gets the column; every project in it is the user's. */
+function addProjectOriginColumn(db: DatabaseSync): void {
+  const columns = new Set((db.prepare('PRAGMA table_info(projects)').all() as Array<{ name: string }>).map((c) => c.name));
+  if (columns.has('origin')) return;
+  db.exec(`ALTER TABLE projects ADD COLUMN ${PROJECT_ORIGIN_COLUMN}`);
+}
+
+/**
+ * Schema v12: the AI no longer proposes projects; it makes its own. Project suggestions still waiting on items, and
+ * proposals still waiting in the projects tab, are dropped. Decided ones stay as a record.
+ */
+function dropWaitingProjectProposals(db: DatabaseSync): void {
+  db.exec('BEGIN');
+  try {
+    db.exec("DELETE FROM enrichment_suggestions WHERE kind = 'project' AND status = 'pending'");
+    db.exec("DELETE FROM project_proposals WHERE status = 'pending'");
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
 export function initializeSchema(db: DatabaseSync): SchemaInitResult {
   const versionRow = db.prepare('PRAGMA user_version').get() as { user_version: number } | undefined;
   const previousVersion = Number(versionRow?.user_version ?? 0);
@@ -206,7 +232,8 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
       status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'planning', 'paused', 'done')),
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
-      ${PROJECT_ICON_COLUMNS.join(',\n      ')}
+      ${PROJECT_ICON_COLUMNS.join(',\n      ')},
+      ${PROJECT_ORIGIN_COLUMN}
     );
 
     CREATE TABLE IF NOT EXISTS project_items (
@@ -244,7 +271,8 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
     CREATE INDEX IF NOT EXISTS idx_item_enrichments_queue ON item_enrichments(status, requested_at);
 
     -- Project/tag changes the AI proposes. Nothing is applied until accepted;
-    -- dismissed rows are kept so the same proposal is not made again.
+    -- dismissed rows are kept so the same proposal is not made again. Since
+    -- schema v12 only tags are proposed (the AI fills its own projects).
     CREATE TABLE IF NOT EXISTS enrichment_suggestions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
@@ -284,9 +312,10 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
 
     CREATE INDEX IF NOT EXISTS idx_item_media_queue ON item_media(status, requested_at);
 
-    -- New projects the AI proposes from the vault's items (schema v7). Nothing
-    -- is created until accepted; dismissed rows are kept so the same idea is
-    -- not proposed again. items is JSON: [{ "itemId": 1, "role": "reference" }].
+    -- New projects the AI proposed from the vault's items (schema v7). Nothing
+    -- was created until accepted. items is JSON: [{ "itemId": 1, "role": "reference" }].
+    -- No longer written: since schema v12 the AI makes its own projects
+    -- (origin = 'ai'). Kept as a record of what was accepted or dismissed.
     CREATE TABLE IF NOT EXISTS project_proposals (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
@@ -374,6 +403,22 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
       vector BLOB NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    -- What the user undid of the AI's projects (schema v12), so the AI does not
+    -- do it again: an item taken out of one of its projects is not put back,
+    -- and the name of one deleted is not made again.
+    CREATE TABLE IF NOT EXISTS ai_project_removals (
+      project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      removed_at TEXT NOT NULL,
+      PRIMARY KEY (project_id, item_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS ai_project_dismissals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      dismissed_at TEXT NOT NULL
+    );
   `);
 
   let ftsRebuilt = false;
@@ -435,6 +480,8 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
 
   widenShareSourceTypes(db);
   addProjectIconColumns(db);
+  addProjectOriginColumn(db);
+  if (previousVersion > 0 && previousVersion < 12) dropWaitingProjectProposals(db);
 
   if (previousVersion < SCHEMA_VERSION) {
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION};`);

@@ -6,6 +6,7 @@ import { VaultRepository } from '../db/vault.js';
 import { createChatClient } from '../enrichment/client.js';
 import { createEmbeddingClient } from '../embedding/client.js';
 import { SemanticSearch } from '../embedding/search.js';
+import { ProjectNameMatcher } from '../embedding/projectNames.js';
 import { EmbeddingWorker } from '../embedding/worker.js';
 import { EnrichmentWorker } from '../enrichment/worker.js';
 import { MediaWorker } from '../media/worker.js';
@@ -84,6 +85,7 @@ function main() {
         maxInputChars: config.enrichment.maxInputChars,
         pollIntervalMs: config.enrichment.pollIntervalMs,
         autoApplyTags: config.enrichment.autoApplyTags,
+        matchName: embed ? new ProjectNameMatcher(embed, config.embedding).closest : undefined,
       })
     : null;
   const mediaWorker = config.fetchImages

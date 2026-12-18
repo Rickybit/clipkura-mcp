@@ -151,6 +151,8 @@ interface RecommendationCardProps {
 
 /** One pick with its reason and the save / dismiss actions (the vault strip and the home tab). */
 export function RecommendationCard({ rec: r, projects, onOpenItem, onState, onSaved, deck }: RecommendationCardProps) {
+  // The AI puts saved posts into its own projects; this offers the user's.
+  const myProjects = projects.filter((p) => p.origin !== 'ai');
   const [ownProjectSlug, setOwnProjectSlug] = useState('');
   const projectSlug = deck?.projectSlug ?? ownProjectSlug;
   const setProjectSlug = deck?.onProjectSlug ?? setOwnProjectSlug;
@@ -312,7 +314,7 @@ export function RecommendationCard({ rec: r, projects, onOpenItem, onState, onSa
             >
               {busy === 'save' ? <Loader2 size={13} className="spin" /> : <Check size={13} />} 保存
             </button>
-            {projects.length > 0 && (
+            {myProjects.length > 0 && (
               <select
                 className="select-input rec-project"
                 value={projectSlug}
@@ -322,7 +324,7 @@ export function RecommendationCard({ rec: r, projects, onOpenItem, onState, onSa
                 title="保存と同時に追加するプロジェクト"
               >
                 <option value="">プロジェクトなし</option>
-                {projects.map((p) => (
+                {myProjects.map((p) => (
                   <option key={p.slug} value={p.slug}>
                     {p.name}
                   </option>

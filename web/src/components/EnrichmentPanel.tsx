@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, FolderPlus, Loader2, RefreshCw, Sparkles, Tag, X } from 'lucide-react';
+import { Check, Loader2, RefreshCw, Sparkles, Tag, X } from 'lucide-react';
 import type { EnrichmentAppliedTag, EnrichmentSuggestion, ItemEnrichment, VaultItemDetail } from '../../../src/types';
 import { api } from '../api';
-import { ROLE_LABELS } from '../labels';
 
 const POLL_MS = 4000;
 
@@ -16,8 +15,9 @@ interface EnrichmentPanelProps {
 }
 
 /**
- * AI summary and the project/tag suggestions for one item. Hidden entirely
- * when the server has enrichment off and the item never had any.
+ * AI summary and the tags the AI added or proposes for one item. Hidden
+ * entirely when the server has enrichment off and the item never had any.
+ * The AI projects it was put in are listed with the item's projects.
  */
 export function EnrichmentPanel({ itemId, itemUpdatedAt, disabled, onItemUpdated }: EnrichmentPanelProps) {
   const [data, setData] = useState<ItemEnrichment | null>(null);
@@ -35,11 +35,11 @@ export function EnrichmentPanel({ itemId, itemUpdatedAt, disabled, onItemUpdated
         const next = await api.getEnrichment(itemId, signal);
         if (seq !== seqRef.current) return;
         setData(next);
-        // A run that just finished may have added tags to the item: show them.
+        // A run that just finished may have added tags, or put the item in AI projects: show them.
         const prev = lastStatusRef.current;
         lastStatusRef.current = { itemId, status: next.status };
         const wasRunning = prev?.itemId === itemId && (prev.status === 'pending' || prev.status === 'running');
-        if (wasRunning && next.status === 'done' && next.appliedTags.length > 0) {
+        if (wasRunning && next.status === 'done') {
           const item = await api.getItem(itemId, signal);
           if (seq === seqRef.current) onItemUpdatedRef.current(item);
         }
@@ -131,7 +131,7 @@ export function EnrichmentPanel({ itemId, itemUpdatedAt, disabled, onItemUpdated
             className="btn btn-sm"
             disabled={busyId !== null}
             onClick={() => void rerun()}
-            title="この内容で要約と提案を作り直す"
+            title="この内容で要約とタグを作り直す"
           >
             {busyId === 'rerun' ? <Loader2 size={13} className="spin" /> : <RefreshCw size={13} />}
             {data.status === null ? '作成' : '作り直す'}
@@ -150,7 +150,7 @@ export function EnrichmentPanel({ itemId, itemUpdatedAt, disabled, onItemUpdated
       {willProgress && (
         <div className="ai-note row">
           <Loader2 size={13} className="spin" />
-          {data.summary ? '新しい内容で作り直しています…' : 'AI が要約と提案を作っています…'}
+          {data.summary ? '新しい内容で作り直しています…' : 'AI が要約とタグを作っています…'}
         </div>
       )}
       {retrying && <div className="alert alert-warn">前回は失敗しました（{data.error}）。自動で再試行します。</div>}
@@ -195,12 +195,8 @@ export function EnrichmentPanel({ itemId, itemUpdatedAt, disabled, onItemUpdated
             <div key={s.id} className="ai-suggestion">
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div className="row" style={{ gap: 6 }}>
-                  {s.kind === 'project' ? <FolderPlus size={13} /> : <Tag size={13} />}
-                  <span style={{ fontWeight: 550 }}>
-                    {s.kind === 'project'
-                      ? `${s.project?.name ?? '?'} に追加 · ${s.role ? ROLE_LABELS[s.role] : ROLE_LABELS.reference}`
-                      : `#${s.tag}`}
-                  </span>
+                  <Tag size={13} />
+                  <span style={{ fontWeight: 550 }}>#{s.tag}</span>
                 </div>
                 {s.reason && <div className="ai-reason">{s.reason}</div>}
               </div>
@@ -211,7 +207,7 @@ export function EnrichmentPanel({ itemId, itemUpdatedAt, disabled, onItemUpdated
                   disabled={disabled || busyId !== null}
                   onClick={() => void decide(s, 'accept')}
                   title={disabled ? '編集中は適用できません' : '提案を適用する'}
-                  aria-label={s.kind === 'project' ? `${s.project?.name} に追加` : `タグ ${s.tag} を追加`}
+                  aria-label={`タグ ${s.tag} を追加`}
                 >
                   {busyId === s.id ? <Loader2 size={13} className="spin" /> : <Check size={13} />} 承認
                 </button>

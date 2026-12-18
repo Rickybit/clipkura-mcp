@@ -89,6 +89,44 @@ test('a projects table from before schema v11 gets icon columns; its projects ha
   initializeSchema(db);
   const again = db.prepare('SELECT icon, icon_source FROM projects').get();
   assert.deepEqual(JSON.parse(JSON.stringify(again)), { icon: 'keyboard', icon_source: 'user' });
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 11);
+  assert.ok((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version >= 11);
+  db.close();
+});
+
+test('schema v12: projects get an origin, and waiting project suggestions and proposals are dropped', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { initializeSchema, SCHEMA_VERSION } = await import('./schema.js');
+  const db = new DatabaseSync(':memory:');
+  initializeSchema(db);
+  // Back to v11: no origin column, and the AI still proposed projects.
+  db.exec(`
+    ALTER TABLE projects DROP COLUMN origin;
+    INSERT INTO projects (slug, name, created_at, updated_at) VALUES ('keyboard', '自作キーボード', 'c', 'u');
+    INSERT INTO items (kind, title, created_at, updated_at) VALUES ('idea', 'メモ', 'c', 'u');
+    INSERT INTO enrichment_suggestions (item_id, kind, project_id, role, status, created_at)
+      VALUES (1, 'project', 1, 'reference', 'pending', 'c'), (1, 'project', 1, 'reference', 'accepted', 'c');
+    INSERT INTO enrichment_suggestions (item_id, kind, tag, status, created_at) VALUES (1, 'tag', 'qmk', 'pending', 'c');
+    INSERT INTO project_proposals (name, slug, status, created_at)
+      VALUES ('案1', 'a', 'pending', 'c'), ('案2', 'b', 'dismissed', 'c');
+    PRAGMA user_version = 11;
+  `);
+
+  assert.equal(initializeSchema(db).previousVersion, 11);
+  const project = db.prepare('SELECT slug, origin FROM projects').get();
+  assert.deepEqual(JSON.parse(JSON.stringify(project)), { slug: 'keyboard', origin: 'user' });
+  assert.throws(() => db.exec("UPDATE projects SET origin = 'robot'"));
+  const suggestions = db.prepare('SELECT kind, status FROM enrichment_suggestions ORDER BY id').all();
+  assert.deepEqual(JSON.parse(JSON.stringify(suggestions)), [
+    { kind: 'project', status: 'accepted' },
+    { kind: 'tag', status: 'pending' },
+  ]);
+  const proposals = db.prepare('SELECT name FROM project_proposals').all();
+  assert.deepEqual(JSON.parse(JSON.stringify(proposals)), [{ name: '案2' }]);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, SCHEMA_VERSION);
+
+  // A second start changes nothing.
+  db.exec("UPDATE projects SET origin = 'ai'");
+  initializeSchema(db);
+  assert.equal((db.prepare('SELECT origin FROM projects').get() as { origin: string }).origin, 'ai');
   db.close();
 });

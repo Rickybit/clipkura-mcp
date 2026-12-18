@@ -12,7 +12,8 @@ export function registerProjectTools(server: McpServer, { repo, config }: McpCon
     'vault_list_projects',
     {
       title: 'List Projects',
-      description: 'Lists all projects in ClipKura with goals, constraints, and item counts by role.',
+      description:
+        'Lists all projects in ClipKura with goals, constraints, and item counts by role. origin is "user" for the user\'s own projects and "ai" for those the AI groups from saved items.',
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,

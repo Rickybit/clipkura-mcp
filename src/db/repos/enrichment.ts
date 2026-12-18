@@ -9,15 +9,24 @@ import type {
   VaultItemDetail,
 } from '../../types.js';
 import type { VaultDb } from '../connection.js';
+import type { AiProjectDraft, AiProjectRepository } from './aiProjects.js';
 import { BaseRepository } from './base.js';
 import type { ItemRepository } from './items.js';
-import type { ProjectRepository } from './projects.js';
+
+/** A new AI project the model asks for, for an item none of the AI projects fits. */
+export interface NewAiProject extends AiProjectDraft {
+  role: ProjectItemRole;
+  reason: string | null;
+}
 
 /** Validated model output, ready to store. Projects are already resolved to ids. */
 export interface EnrichmentResult {
   summary: string;
   model: string;
+  /** AI projects the item goes into. */
   projects: Array<{ projectId: number; role: ProjectItemRole; reason: string | null }>;
+  /** A new AI project the item starts; null (or left out) when one of the AI projects fits, or the item has no clear theme. */
+  newProject?: NewAiProject | null;
   tags: Array<{ tag: string; reason: string | null }>;
 }
 
@@ -57,10 +66,14 @@ export interface CompleteOptions {
   now?: string;
 }
 
-/** What a stored run changed: tags added right away, and suggestions left for the user. */
+/** What a stored run changed: tags added right away, suggestions left for the user, and AI projects. */
 export interface CompleteOutcome {
   appliedTags: string[];
   suggestions: number;
+  /** AI projects the item went into, including one made for it. */
+  aiProjects: number;
+  /** The name of the AI project made for the item, if one was. */
+  createdProject: string | null;
 }
 
 export type DecideSuggestionOutcome =
@@ -99,7 +112,7 @@ export class EnrichmentRepository extends BaseRepository {
   constructor(
     db: VaultDb,
     private readonly items: ItemRepository,
-    private readonly projects: ProjectRepository,
+    private readonly aiProjects: AiProjectRepository,
   ) {
     super(db);
   }
@@ -179,10 +192,12 @@ export class EnrichmentRepository extends BaseRepository {
    * Stores a finished run and replaces the item's pending suggestions. With
    * autoApplyTags, new tags go straight onto the item and are recorded as
    * accepted, so removing one later does not bring it back; tags the user
-   * keeps removing (tagsNeedingApproval) are proposed instead. Project
-   * suggestions always wait for approval. Returns null (and stores nothing)
-   * when the item was re-queued or deleted while the model was working, so a
-   * stale result never overwrites a newer request.
+   * keeps removing (tagsNeedingApproval) are proposed instead. The item goes
+   * into the AI projects the model chose, and into a new one when it asked for
+   * one; never into the user's projects, nor into an AI project the user took
+   * it out of. Returns null (and stores nothing) when the item was re-queued or
+   * deleted while the model was working, so a stale result never overwrites a
+   * newer request.
    */
   complete(itemId: number, result: EnrichmentResult, options: CompleteOptions = {}): CompleteOutcome | null {
     const now = options.now ?? new Date().toISOString();
@@ -198,36 +213,44 @@ export class EnrichmentRepository extends BaseRepository {
 
       this.db.prepare(`DELETE FROM enrichment_suggestions WHERE item_id = ? AND status = 'pending'`).run(itemId);
 
-      const outcome: CompleteOutcome = { appliedTags: [], suggestions: 0 };
+      const outcome: CompleteOutcome = { appliedTags: [], suggestions: 0, aiProjects: 0, createdProject: null };
       const item = this.items.getItemById(itemId);
       if (!item) return outcome;
-      const assignedProjectIds = new Set(item.projects.map((p) => p.projectId));
       const currentTags = new Set(item.tags.map((t) => t.toLowerCase()));
 
       const decided = this.db
-        .prepare(`SELECT kind, project_id, tag FROM enrichment_suggestions WHERE item_id = ? AND status != 'pending'`)
-        .all(itemId) as Array<{ kind: EnrichmentSuggestionKind; project_id: number | null; tag: string | null }>;
-      const decidedProjects = new Set(decided.filter((d) => d.kind === 'project').map((d) => Number(d.project_id)));
-      const decidedTags = new Set(decided.filter((d) => d.kind === 'tag').map((d) => (d.tag ?? '').toLowerCase()));
+        .prepare(`SELECT tag FROM enrichment_suggestions WHERE item_id = ? AND kind = 'tag' AND status != 'pending'`)
+        .all(itemId) as Array<{ tag: string | null }>;
+      const decidedTags = new Set(decided.map((d) => (d.tag ?? '').toLowerCase()));
       const askFirst = options.autoApplyTags ? new Set(this.tagsNeedingApproval().map((t) => t.toLowerCase())) : null;
+
+      const chosen = [...result.projects];
+      if (result.newProject) {
+        const found = this.aiProjects.findOrCreate(result.newProject, now);
+        if (found) {
+          if (found.created) outcome.createdProject = found.project.name;
+          chosen.push({ projectId: found.project.id, role: result.newProject.role, reason: result.newProject.reason });
+        }
+      }
+      const seenProjects = new Set<number>();
+      for (const p of chosen) {
+        if (seenProjects.has(p.projectId)) continue;
+        seenProjects.add(p.projectId);
+        if (this.aiProjects.assign(p.projectId, itemId, p.role, now)) outcome.aiProjects += 1;
+      }
 
       const insert = this.db.prepare(
         `INSERT INTO enrichment_suggestions (item_id, kind, project_id, tag, role, reason, status, created_at, decided_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, 'tag', NULL, ?, NULL, ?, ?, ?, ?)`
       );
-      for (const p of result.projects) {
-        if (assignedProjectIds.has(p.projectId) || decidedProjects.has(p.projectId)) continue;
-        insert.run(itemId, 'project', p.projectId, null, p.role, p.reason, 'pending', now, null);
-        outcome.suggestions += 1;
-      }
       for (const t of result.tags) {
         const key = t.tag.toLowerCase();
         if (currentTags.has(key) || decidedTags.has(key)) continue;
         if (askFirst && !askFirst.has(key)) {
-          insert.run(itemId, 'tag', null, t.tag, null, t.reason, 'accepted', now, now);
+          insert.run(itemId, t.tag, t.reason, 'accepted', now, now);
           outcome.appliedTags.push(t.tag);
         } else {
-          insert.run(itemId, 'tag', null, t.tag, null, t.reason, 'pending', now, null);
+          insert.run(itemId, t.tag, t.reason, 'pending', now, null);
           outcome.suggestions += 1;
         }
       }
@@ -371,8 +394,8 @@ export class EnrichmentRepository extends BaseRepository {
                 s.tag, s.role, s.reason, s.created_at
          FROM enrichment_suggestions s
          LEFT JOIN projects p ON p.id = s.project_id
-         WHERE s.item_id = ? AND s.status = 'pending'
-         ORDER BY CASE s.kind WHEN 'project' THEN 0 ELSE 1 END, s.id ASC`
+         WHERE s.item_id = ? AND s.status = 'pending' AND s.kind = 'tag'
+         ORDER BY s.id ASC`
       )
       .all(itemId) as unknown as RawSuggestionRow[];
     return rows.map((r) => ({
@@ -390,9 +413,8 @@ export class EnrichmentRepository extends BaseRepository {
   }
 
   /**
-   * Accepting applies the suggestion (assigns the project with the proposed
-   * role, or adds the tag); dismissing only records the decision. Either way
-   * the suggestion is not made again for this item.
+   * Accepting applies the suggestion (adds the tag); dismissing only records
+   * the decision. Either way the suggestion is not made again for this item.
    */
   decideSuggestion(
     itemId: number,
@@ -402,26 +424,16 @@ export class EnrichmentRepository extends BaseRepository {
   ): DecideSuggestionOutcome {
     return this.withTransaction(() => {
       const row = this.db
-        .prepare(
-          `SELECT s.kind, s.status, s.tag, s.role, p.slug AS project_slug
-           FROM enrichment_suggestions s
-           LEFT JOIN projects p ON p.id = s.project_id
-           WHERE s.id = ? AND s.item_id = ?`
-        )
-        .get(suggestionId, itemId) as
-        | { kind: EnrichmentSuggestionKind; status: string; tag: string | null; role: ProjectItemRole | null; project_slug: string | null }
-        | undefined;
-      if (!row) return { status: 'not_found' };
+        .prepare(`SELECT kind, status, tag FROM enrichment_suggestions WHERE id = ? AND item_id = ?`)
+        .get(suggestionId, itemId) as { kind: EnrichmentSuggestionKind; status: string; tag: string | null } | undefined;
+      // Project suggestions are a thing of the past (schema v12); the ones still waiting were dropped.
+      if (!row || row.kind !== 'tag' || !row.tag) return { status: 'not_found' };
       if (row.status !== 'pending') return { status: 'already_decided' };
 
       if (decision === 'accept') {
-        if (row.kind === 'project' && row.project_slug) {
-          this.projects.assignItemToProject(row.project_slug, itemId, row.role ?? 'reference', null);
-        } else if (row.kind === 'tag' && row.tag) {
-          const item = this.items.getItemById(itemId);
-          if (!item) return { status: 'not_found' };
-          this.items.updateItem(itemId, { tags: [...item.tags, row.tag] });
-        }
+        const item = this.items.getItemById(itemId);
+        if (!item) return { status: 'not_found' };
+        this.items.updateItem(itemId, { tags: [...item.tags, row.tag] });
       }
 
       this.db
@@ -467,7 +479,7 @@ export class EnrichmentRepository extends BaseRepository {
       .all() as Array<{ status: EnrichmentStatus; cnt: number }>;
     const byStatus = new Map(counts.map((c) => [c.status, Number(c.cnt)]));
     const pendingSuggestions = this.db
-      .prepare(`SELECT COUNT(*) AS cnt FROM enrichment_suggestions WHERE status = 'pending'`)
+      .prepare(`SELECT COUNT(*) AS cnt FROM enrichment_suggestions WHERE status = 'pending' AND kind = 'tag'`)
       .get() as { cnt: number };
     return {
       enabled,

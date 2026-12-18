@@ -27,6 +27,7 @@ export interface RawProjectRow {
   status: ProjectStatus;
   icon: string | null;
   icon_source: string;
+  origin: string;
   created_at: string;
   updated_at: string;
 }

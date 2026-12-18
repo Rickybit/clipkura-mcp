@@ -151,8 +151,8 @@ export class BackupRepository extends BaseRepository {
 
         // 1. Restore projects
         const insertProj = this.db.prepare(
-          `INSERT INTO projects (slug, name, description, goal, constraints, status, icon, icon_source, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO projects (slug, name, description, goal, constraints, status, icon, icon_source, origin, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
         const findProjBySlug = this.db.prepare('SELECT id FROM projects WHERE slug = ?');
 
@@ -171,6 +171,7 @@ export class BackupRepository extends BaseRepository {
               p.status ?? 'active',
               icon,
               icon ? 'user' : 'auto',
+              p.origin === 'ai' ? 'ai' : 'user',
               p.createdAt || now,
               p.updatedAt || now
             );
@@ -312,6 +313,7 @@ export class BackupRepository extends BaseRepository {
       constraints: row.constraints,
       status: row.status,
       ...(row.icon_source === 'user' && isProjectIconName(row.icon) ? { icon: row.icon } : {}),
+      ...(row.origin === 'ai' ? { origin: 'ai' as const } : {}),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));

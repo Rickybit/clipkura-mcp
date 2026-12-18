@@ -4,7 +4,7 @@ import { ExploreView } from './components/ExploreView';
 import { HomeView, type ItemFilter } from './components/HomeView';
 import { ItemDetailDrawer } from './components/ItemDetailDrawer';
 import { MobileNavBar } from './components/MobileNavBar';
-import { ProjectsView, type LeaveGuard } from './components/ProjectsView';
+import { ProjectsView, type LeaveGuard, type ProjectsTab } from './components/ProjectsView';
 import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
 import { Topbar } from './components/Topbar';
@@ -38,6 +38,8 @@ export function App() {
   const openCapture = (from: Element | null) => setCapture((open) => open ?? { id: Date.now(), from });
   /** Project the projects tab opens with, when it is reached from the home tab. */
   const [projectToOpen, setProjectToOpen] = useState<string | null>(null);
+  /** The list the projects tab shows: the one used last, or the one a tile on the home tab asks for. */
+  const [projectsTab, setProjectsTab] = useState<ProjectsTab>('mine');
   /** Goes up whenever the vault changed, so the home tab reloads its own lists. */
   const [revision, setRevision] = useState(0);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -85,6 +87,11 @@ export function App() {
   const openProject = (slug: string) => {
     setProjectToOpen(slug);
     setView('projects');
+  };
+
+  const showProjects = (tab: ProjectsTab = 'mine') => {
+    setProjectsTab(tab);
+    changeView('projects');
   };
 
   /** Show the vault with only this filter on. */
@@ -177,7 +184,7 @@ export function App() {
               onOpenItem={setActiveItemId}
               onOpenProject={openProject}
               onShowItems={showItems}
-              onShowProjects={() => changeView('projects')}
+              onShowProjects={showProjects}
               onOpenCapture={openCapture}
               onChanged={refreshAll}
             />
@@ -203,6 +210,8 @@ export function App() {
           {view === 'projects' && (
             <ProjectsView
               projects={projects}
+              initialTab={projectsTab}
+              onTabChange={setProjectsTab}
               onLeaveGuardChange={setLeaveGuard}
               initialSlug={projectToOpen}
               onRefreshProjects={refreshAll}

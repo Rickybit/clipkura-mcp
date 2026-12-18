@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Clock,
   FolderKanban,
-  FolderPlus,
   Inbox,
   Lightbulb,
   Loader2,
@@ -17,10 +16,10 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type {
+  AiProjectsState,
   ItemKind,
   ItemStatus,
   Project,
-  ProjectProposalsState,
   RecommendationsState,
   VaultItem,
   VaultStats,
@@ -28,7 +27,10 @@ import type {
 import { api } from '../api';
 import { useRecommendations } from '../hooks/useRecommendations';
 import { KIND_LABELS, KIND_ORDER } from '../labels';
+import { ProjectMark } from '../projectIcons';
+import { splitProjects } from '../projectLists';
 import { ago, formatDateTime, titleWithoutAuthor } from '../utils';
+import type { ProjectsTab } from './ProjectsView';
 import { RecommendationDeck } from './RecommendationDeck';
 import { SampleNotice } from './SampleNotice';
 import { VaultImage } from './VaultImage';
@@ -39,7 +41,7 @@ const KIND_ICONS: Record<ItemKind, LucideIcon> = {
   idea: Lightbulb,
 };
 
-const MAX_PROPOSALS_SHOWN = 3;
+const MAX_AI_PROJECTS_SHOWN = 4;
 /** Statuses listed under the inbox count. */
 const SORTED_STATUSES: ItemStatus[] = ['active', 'reference', 'done'];
 
@@ -56,7 +58,8 @@ interface HomeViewProps {
   onOpenItem: (id: number) => void;
   onOpenProject: (slug: string) => void;
   onShowItems: (filter: ItemFilter) => void;
-  onShowProjects: () => void;
+  /** Opens the projects tab, on the AI's projects when asked. */
+  onShowProjects: (tab?: ProjectsTab) => void;
   onOpenCapture: (from: Element) => void;
   onChanged: () => void;
 }
@@ -80,8 +83,8 @@ export function HomeView({
   const rec = useRecommendations();
   const [recent, setRecent] = useState<VaultItem[] | null>(null);
   const [recentError, setRecentError] = useState('');
-  const [proposals, setProposals] = useState<ProjectProposalsState | null>(null);
-  const [proposalsLoading, setProposalsLoading] = useState(true);
+  const [aiState, setAiState] = useState<AiProjectsState | null>(null);
+  const [aiLoading, setAiLoading] = useState(true);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -95,19 +98,20 @@ export function HomeView({
       (err) => !signal.aborted && setRecentError(err instanceof Error ? err.message : String(err))
     );
     api
-      .getProjectProposals(signal)
+      .getAiProjects(signal)
       // Optional tile: without an answer it is left out, as when the AI is off.
-      .then((state) => !signal.aborted && setProposals(state), () => undefined)
-      .finally(() => !signal.aborted && setProposalsLoading(false));
+      .then((state) => !signal.aborted && setAiState(state), () => undefined)
+      .finally(() => !signal.aborted && setAiLoading(false));
     return () => controller.abort();
   }, [revision]);
 
   // Which tiles exist decides the layout, so wait for both answers before drawing it.
-  if (rec.loading || proposalsLoading || !stats) return <HomeSkeleton />;
+  if (rec.loading || aiLoading || !stats) return <HomeSkeleton />;
 
   const hasRec = rec.state?.enabled ?? false;
-  const hasProposals = proposals?.enabled ?? false;
-  const projectSpan = hasProposals === hasRec ? (hasRec ? 3 : 2) : 4;
+  const hasAi = aiState?.enabled ?? false;
+  const projectSpan = hasAi === hasRec ? (hasRec ? 3 : 2) : 4;
+  const lists = splitProjects(projects);
 
   const recentTile = (
     <RecentTile
@@ -124,18 +128,20 @@ export function HomeView({
     <ProjectsTile
       key="projects"
       className={`tile-${projectSpan}`}
-      projects={projects}
+      projects={lists.mine}
       limit={projectSpan}
       onOpenProject={onOpenProject}
-      onShowAll={onShowProjects}
+      onShowAll={() => onShowProjects('mine')}
     />
   );
-  const proposalsTile = hasProposals && proposals && (
-    <ProposalsTile
-      key="proposals"
+  const aiTile = hasAi && (
+    <AiProjectsTile
+      key="ai-projects"
       className={hasRec ? 'tile-1 tile-fill' : 'tile-2'}
-      state={proposals}
-      onShowProjects={onShowProjects}
+      projects={lists.ai}
+      growing={lists.growing.length}
+      onOpenProject={onOpenProject}
+      onShowAll={() => onShowProjects('ai')}
     />
   );
 
@@ -150,7 +156,7 @@ export function HomeView({
         )}
         <StatsTile stats={stats} onShowItems={onShowItems} />
         <InboxTile stats={stats} onShowItems={onShowItems} />
-        {hasRec ? [recentTile, projectsTile, proposalsTile] : [proposalsTile, projectsTile]}
+        {hasRec ? [recentTile, projectsTile, aiTile] : [aiTile, projectsTile]}
       </div>
     </div>
   );
@@ -422,43 +428,40 @@ function ProjectsTile({
   );
 }
 
-/** Points at the proposals waiting in the projects tab; nothing is generated from here. */
-function ProposalsTile({
+/** The AI's projects that have grown enough to be shown, the most recently added to first. */
+function AiProjectsTile({
   className,
-  state,
-  onShowProjects,
+  projects,
+  growing,
+  onOpenProject,
+  onShowAll,
 }: {
   className: string;
-  state: ProjectProposalsState;
-  onShowProjects: () => void;
+  projects: Project[];
+  /** AI projects still growing, which are not listed here. */
+  growing: number;
+  onOpenProject: (slug: string) => void;
+  onShowAll: () => void;
 }) {
-  const { proposals, unassignedCount, job } = state;
   return (
-    <Tile
-      className={className}
-      title="AIの提案"
-      Icon={FolderPlus}
-      aside={<MoreLink label={proposals.length > 0 ? '確認する' : '開く'} onClick={onShowProjects} />}
-    >
-      {proposals.length > 0 ? (
-        <>
-          <p className="home-note">新しいプロジェクトの案が {proposals.length} 件</p>
-          <ul className="home-list">
-            {proposals.slice(0, MAX_PROPOSALS_SHOWN).map((p) => (
-              <li key={p.id} className="home-proposal">
-                <span>{p.name}</span>
-                <span className="mono">{p.items.length}件</span>
-              </li>
-            ))}
-          </ul>
-        </>
+    <Tile className={className} title="AIのプロジェクト" Icon={Sparkles} aside={<MoreLink label="すべて" onClick={onShowAll} />}>
+      {projects.length > 0 ? (
+        <ul className="home-list">
+          {projects.slice(0, MAX_AI_PROJECTS_SHOWN).map((p) => (
+            <li key={p.slug}>
+              <button type="button" className="home-ai-project" onClick={() => onOpenProject(p.slug)}>
+                <ProjectMark project={p} />
+                <span className="home-ai-project-name">{p.name}</span>
+                <span className="mono">{p.itemCount ?? 0}件</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       ) : (
         <p className="home-empty">
-          {job.status === 'running'
-            ? 'AI が保管庫を読んでいます…'
-            : unassignedCount > 0
-              ? `どのプロジェクトにも入っていないアイテムが ${unassignedCount} 件あります。AI にまとめ方を提案してもらえます。`
-              : 'すべてのアイテムがプロジェクトに入っています。'}
+          {growing > 0
+            ? `育ち中のプロジェクトが ${growing} 件あります。アイテムが集まると、ここに並びます。`
+            : '保存したアイテムを AI がテーマごとにまとめて、プロジェクトを作ります。'}
         </p>
       )}
     </Tile>

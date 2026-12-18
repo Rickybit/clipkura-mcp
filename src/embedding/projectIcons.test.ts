@@ -154,6 +154,19 @@ test('an icon the user chose is left to them, and the next project avoids it', a
   db.close();
 });
 
+test("an AI project avoids the icons of the AI's other projects, not those of the user's", async () => {
+  const { db, repo } = vault();
+  repo.upsertProject({ slug: 'mine', name: '自作キーボード' });
+  repo.aiProjects.create({ name: 'キーボードの塗装', slug: 'ai-paint', description: '' });
+  repo.aiProjects.create({ name: '分割キーボードの配列', slug: 'ai-split', description: '' });
+  await new EmbeddingWorker(repo, fakeEmbed(), CONFIG, () => {}).runRound();
+  assert.equal(iconOf(repo, 'mine').icon, 'keyboard');
+  // The first AI project may share the user's icon: it is listed under its own heading.
+  assert.equal(iconOf(repo, 'ai-paint').icon, 'keyboard');
+  assert.equal(iconOf(repo, 'ai-split').icon, 'circuit-board');
+  db.close();
+});
+
 test('an icon no longer in the list counts as none, and a pick is not saved over a project that changed meanwhile', async () => {
   const { db, repo } = vault();
   const p = repo.upsertProject({ slug: 'p', name: 'ベランダ菜園' });

@@ -2,7 +2,10 @@
  * Drains the enrichment queue one item at a time. Runs inside the REST server
  * (the long-lived process); the CLI uses processNext() directly for backfills.
  */
+import { projectNameKey, type AiProjectSummary } from '../db/repos/aiProjects.js';
+import type { EnrichmentResult } from '../db/repos/enrichment.js';
 import type { VaultRepository } from '../db/vault.js';
+import { SAME_THEME_SIMILARITY, type MatchNameFn } from '../embedding/projectNames.js';
 import type { ChatFn } from './client.js';
 import { buildEnrichmentMessages, parseEnrichmentOutput } from './prompt.js';
 
@@ -10,14 +13,19 @@ export interface EnrichmentWorkerOptions {
   model: string;
   maxInputChars: number;
   pollIntervalMs: number;
-  /** Add proposed tags right away (ENRICH_AUTO_APPLY_TAGS); off means they wait for approval like projects. */
+  /** Add proposed tags right away (ENRICH_AUTO_APPLY_TAGS); off means they wait for approval. */
   autoApplyTags?: boolean;
+  /**
+   * Compares the name of a project the model wants to make with the AI projects there are (AI search's embedding
+   * model). Without it, only the same name counts as the same project.
+   */
+  matchName?: MatchNameFn;
   log?: (message: string) => void;
 }
 
 export type ProcessOutcome =
   | { status: 'idle' }
-  | { status: 'done'; itemId: number; suggestions: number; appliedTags: string[] }
+  | { status: 'done'; itemId: number; suggestions: number; appliedTags: string[]; aiProjects: number; createdProject: string | null }
   | { status: 'stale'; itemId: number }
   | { status: 'failed'; itemId: number; error: string; willRetry: boolean };
 
@@ -84,16 +92,19 @@ export class EnrichmentWorker {
         // Deleted between save and now; the row went with it (ON DELETE CASCADE).
         return { status: 'stale', itemId };
       }
-      const projects = this.repo.listProjects();
+      const aiProjects = this.repo.aiProjects.list();
+      const dismissedProjects = this.repo.aiProjects.listDismissedNames();
       const messages = buildEnrichmentMessages({
         item,
-        projects,
+        aiProjects,
+        dismissedProjects,
         tags: this.repo.listTags(),
         avoidTags: this.repo.enrichment.listAvoidedTags(),
         maxInputChars: this.options.maxInputChars,
       });
       const answer = await this.chat(messages);
-      const result = parseEnrichmentOutput(answer, projects, this.options.model);
+      const parsed = parseEnrichmentOutput(answer, aiProjects, this.options.model);
+      const result = await this.settleNewProject(itemId, parsed, aiProjects, dismissedProjects);
       const stored = this.repo.enrichment.complete(itemId, result, {
         autoApplyTags: this.options.autoApplyTags ?? false,
       });
@@ -101,11 +112,12 @@ export class EnrichmentWorker {
         this.log(`#${itemId}: changed while the model was working; queued again`);
         return { status: 'stale', itemId };
       }
-      const { suggestions, appliedTags } = stored;
+      const { suggestions, appliedTags, aiProjects: placed, createdProject } = stored;
       this.log(
-        `#${itemId}: summary saved, ${appliedTags.length} tag(s) added, ${suggestions} suggestion(s) to review`
+        `#${itemId}: summary saved, ${appliedTags.length} tag(s) added, ${suggestions} suggestion(s) to review, ` +
+          `in ${placed} AI project(s)${createdProject ? ` (new: ${createdProject})` : ''}`
       );
-      return { status: 'done', itemId, suggestions, appliedTags };
+      return { status: 'done', itemId, suggestions, appliedTags, aiProjects: placed, createdProject };
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err);
       let next: string | null = null;
@@ -118,5 +130,43 @@ export class EnrichmentWorker {
       this.log(`#${itemId}: failed (${error})${willRetry ? '; will retry' : ''}`);
       return { status: 'failed', itemId, error, willRetry };
     }
+  }
+
+  /**
+   * A new project the model asked for whose name is close to an AI project's becomes that project; one close to a
+   * project the user deleted is dropped. When the names cannot be compared, the item still gets its summary, and the
+   * new project is judged by its name alone when stored.
+   */
+  private async settleNewProject(
+    itemId: number,
+    result: EnrichmentResult,
+    aiProjects: AiProjectSummary[],
+    dismissedProjects: string[]
+  ): Promise<EnrichmentResult> {
+    const wanted = result.newProject;
+    if (!wanted || !this.options.matchName) return result;
+    const candidates = [...aiProjects.map((p) => p.name), ...dismissedProjects];
+    // The same name needs no comparing: storing the result joins it, or drops it when the user deleted that name.
+    const key = projectNameKey(wanted.name);
+    if (candidates.some((name) => projectNameKey(name) === key)) return result;
+    let match;
+    try {
+      match = await this.options.matchName(wanted.name, candidates);
+    } catch (err) {
+      this.log(`#${itemId}: could not compare the name of a new project (${err instanceof Error ? err.message : String(err)})`);
+      return result;
+    }
+    if (!match || match.score < SAME_THEME_SIMILARITY) return result;
+    if (match.index >= aiProjects.length) {
+      this.log(`#${itemId}: not making "${wanted.name}", close to the deleted "${candidates[match.index]}"`);
+      return { ...result, newProject: null };
+    }
+    const same = aiProjects[match.index];
+    this.log(`#${itemId}: "${wanted.name}" is close to "${same.name}" (${match.score.toFixed(3)}); using it`);
+    return {
+      ...result,
+      newProject: null,
+      projects: [...result.projects, { projectId: same.id, role: wanted.role, reason: wanted.reason }],
+    };
   }
 }

@@ -20,6 +20,7 @@ import { useLingering } from '../hooks/useLingering';
 import type { ShareSourceInput } from '../api';
 import { ITEM_STATUS_ORDER, KIND_LABELS, KIND_ORDER, SORT_OPTIONS, type ListSort } from '../labels';
 import { LEAVE_MS } from '../motion';
+import { splitProjects } from '../projectLists';
 import { ItemCard } from './ItemCard';
 import { ItemListRow } from './ItemListRow';
 import { RecommendationsStrip } from './RecommendationsStrip';
@@ -67,6 +68,7 @@ export function ExploreView({
   picksOnHome,
 }: ExploreViewProps) {
   const { items, total, loading, loadingMore, selectedTags, selectedProject, kind } = search;
+  const { mine, ai } = splitProjects(projects);
   // Recommendations belong to the unfiltered vault view; any search or filter hides them.
   const unfiltered = !search.query.trim() && !search.hasActiveFilters;
   /** The open share dialog, which is still there for a moment after it was closed. */
@@ -106,11 +108,20 @@ export function ExploreView({
             onChange={(e) => search.setSelectedProject(e.target.value)}
           >
             <option value="">すべてのプロジェクト</option>
-            {projects.map((p) => (
+            {mine.map((p) => (
               <option key={p.slug} value={p.slug}>
                 {p.name} ({p.itemCount ?? 0})
               </option>
             ))}
+            {ai.length > 0 && (
+              <optgroup label="AIのプロジェクト">
+                {ai.map((p) => (
+                  <option key={p.slug} value={p.slug}>
+                    {p.name} ({p.itemCount ?? 0})
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
           <button
             type="button"

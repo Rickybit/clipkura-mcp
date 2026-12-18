@@ -23,6 +23,7 @@ import type {
 import { DEFAULT_PRESETS } from '../presets/defaults.js';
 import type { VaultPresets } from '../presets/types.js';
 import { VaultDb } from './connection.js';
+import { AiProjectRepository } from './repos/aiProjects.js';
 import { BackupRepository, type ImportResult } from './repos/backup.js';
 import { ProjectBootstrapper } from './repos/bootstrap.js';
 import { DecisionRepository } from './repos/decisions.js';
@@ -34,7 +35,6 @@ import { ItemRepository } from './repos/items.js';
 import { LinkRepository } from './repos/links.js';
 import { ProjectContextRepository } from './repos/project-context.js';
 import { ProjectRepository } from './repos/projects.js';
-import { ProposalRepository } from './repos/proposals.js';
 import { RecommendationRepository } from './repos/recommendations.js';
 import { SearchRepository, type ItemSearchStrategy } from './repos/search.js';
 import { StatsRepository } from './repos/stats.js';
@@ -65,7 +65,7 @@ export class VaultRepository {
   readonly embeddings: EmbeddingRepository;
   readonly media: MediaRepository;
   readonly shares: ShareRepository;
-  readonly proposals: ProposalRepository;
+  readonly aiProjects: AiProjectRepository;
   readonly recommendations: RecommendationRepository;
   /** The presets this vault runs with (starter projects, role and tag rules). */
   readonly presets: VaultPresets;
@@ -92,11 +92,11 @@ export class VaultRepository {
     this.context = new ProjectContextRepository(vdb, this.projects, this.links, this.items);
     this.bootstrapper = new ProjectBootstrapper(vdb, this.projects, this.presets);
     this.backup = new BackupRepository(vdb, this.items, this.links, this.bootstrapper, this.stats);
-    this.enrichment = new EnrichmentRepository(vdb, this.items, this.projects);
+    this.aiProjects = new AiProjectRepository(vdb);
+    this.enrichment = new EnrichmentRepository(vdb, this.items, this.aiProjects);
     this.embeddings = new EmbeddingRepository(vdb);
     this.media = new MediaRepository(vdb);
     this.shares = new ShareRepository(vdb);
-    this.proposals = new ProposalRepository(vdb, this.projects);
     this.recommendations = new RecommendationRepository(vdb);
   }
 

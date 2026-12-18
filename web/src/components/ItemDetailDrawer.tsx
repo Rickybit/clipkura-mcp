@@ -7,6 +7,7 @@ import {
   Link2,
   Plus,
   Save,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -14,6 +15,7 @@ import type {
   ItemStatus,
   LinkRelation,
   Project,
+  ProjectAssignmentSummary,
   ProjectItemRole,
   VaultItemDetail,
 } from '../../../src/types';
@@ -25,6 +27,7 @@ import {
   ROLE_LABELS,
   ROLE_SELECT_ORDER,
 } from '../labels';
+import { splitProjects } from '../projectLists';
 import { kindLabel, onActivateKeyDown, safeExternalHref, titleWithoutAuthor } from '../utils';
 import { EnrichmentPanel } from './EnrichmentPanel';
 import { ItemImagesPanel } from './ItemImagesPanel';
@@ -265,6 +268,34 @@ export function ItemDetailDrawer({
       setBusy(false);
     }
   };
+
+  const projectChoices = splitProjects(projects);
+  const myItemProjects = item?.projects.filter((p) => p.origin !== 'ai') ?? [];
+  const aiItemProjects = item?.projects.filter((p) => p.origin === 'ai') ?? [];
+
+  const projectBadge = (p: ProjectAssignmentSummary) => (
+    <span key={p.slug} className="proj-badge row" style={{ gap: 5, padding: '4px 9px' }}>
+      {p.origin === 'ai' && <Sparkles size={11} aria-hidden="true" />}
+      {p.name} · {ROLE_LABELS[p.role] || p.role}
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void handleRemoveProject(p.slug)}
+        style={{
+          border: 'none',
+          background: 'transparent',
+          cursor: 'pointer',
+          padding: 0,
+          display: 'inline-flex',
+          color: 'inherit',
+        }}
+        title="解除"
+        aria-label={`プロジェクト ${p.name} から解除`}
+      >
+        <X size={12} />
+      </button>
+    </span>
+  );
 
   const handleAddLink = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -521,30 +552,13 @@ export function ItemDetailDrawer({
             {/* Projects assignment */}
             <div className="detail-section">
               <h4>所属プロジェクト ({item.projects.length})</h4>
-              <div className="row-wrap">
-                {item.projects.map((p) => (
-                  <span key={p.slug} className="proj-badge row" style={{ gap: 5, padding: '4px 9px' }}>
-                    {p.name} · {ROLE_LABELS[p.role] || p.role}
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleRemoveProject(p.slug)}
-                      style={{
-                        border: 'none',
-                        background: 'transparent',
-                        cursor: 'pointer',
-                        padding: 0,
-                        display: 'inline-flex',
-                        color: 'inherit',
-                      }}
-                      title="解除"
-                      aria-label={`プロジェクト ${p.name} から解除`}
-                    >
-                      <X size={12} />
-                    </button>
-                  </span>
-                ))}
-              </div>
+              {myItemProjects.length > 0 && <div className="row-wrap">{myItemProjects.map((p) => projectBadge(p))}</div>}
+              {aiItemProjects.length > 0 && (
+                <div className="ai-suggestions">
+                  <div className="ai-note">AIのプロジェクト（× で外すと、AI はこのアイテムをそこへ戻しません）</div>
+                  <div className="row-wrap">{aiItemProjects.map((p) => projectBadge(p))}</div>
+                </div>
+              )}
               <div className="row" style={{ marginTop: 4 }}>
                 <select
                   className="select-input"
@@ -554,11 +568,20 @@ export function ItemDetailDrawer({
                   onChange={(e) => setAssignSlug(e.target.value)}
                 >
                   <option value="">プロジェクトに追加...</option>
-                  {projects.map((p) => (
+                  {projectChoices.mine.map((p) => (
                     <option key={p.slug} value={p.slug}>
                       {p.name}
                     </option>
                   ))}
+                  {projectChoices.ai.length > 0 && (
+                    <optgroup label="AIのプロジェクト">
+                      {projectChoices.ai.map((p) => (
+                        <option key={p.slug} value={p.slug}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
                 <select
                   className="select-input"

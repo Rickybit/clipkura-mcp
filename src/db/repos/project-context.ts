@@ -298,6 +298,7 @@ export class ProjectContextRepository extends BaseRepository {
         goal: detail.goal,
         constraints: detail.constraints,
         status: detail.status,
+        origin: detail.origin,
         createdAt: detail.createdAt,
         updatedAt: detail.updatedAt,
         itemCount: detail.items.length,

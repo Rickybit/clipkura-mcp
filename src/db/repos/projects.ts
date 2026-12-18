@@ -1,4 +1,4 @@
-import type { Project, ProjectDetail, ProjectItemRole, ProjectStatus } from '../../types.js';
+import type { Project, ProjectDetail, ProjectItemRole, ProjectOrigin, ProjectStatus } from '../../types.js';
 import { isProjectIconName, type ProjectIconName } from '../../core/projectIcons.js';
 import { slugify } from '../../core/text.js';
 import type { RawItemRow, RawProjectRow } from '../rows.js';
@@ -172,15 +172,23 @@ export class ProjectRepository extends BaseRepository {
    * Every project with the icon it has now (null for none, or for a name no longer in the list), oldest first: the
    * order in which projects without one get theirs, so that an older project keeps the better match.
    */
-  listProjectIcons(): Array<{ id: number; name: string; icon: ProjectIconName | null; storedIcon: string | null }> {
-    const rows = this.db.prepare('SELECT id, name, icon FROM projects ORDER BY id ASC').all() as Array<{
+  listProjectIcons(): Array<{
+    id: number;
+    name: string;
+    origin: ProjectOrigin;
+    icon: ProjectIconName | null;
+    storedIcon: string | null;
+  }> {
+    const rows = this.db.prepare('SELECT id, name, origin, icon FROM projects ORDER BY id ASC').all() as Array<{
       id: number;
       name: string;
+      origin: string;
       icon: string | null;
     }>;
     return rows.map((r) => ({
       id: Number(r.id),
       name: r.name,
+      origin: r.origin === 'ai' ? 'ai' : 'user',
       icon: isProjectIconName(r.icon) ? r.icon : null,
       storedIcon: r.icon,
     }));
@@ -197,9 +205,30 @@ export class ProjectRepository extends BaseRepository {
     return Number(res.changes) > 0;
   }
 
-  deleteProject(slug: string): boolean {
-    const res = this.db.prepare('DELETE FROM projects WHERE slug = ?').run(slug);
-    return Number(res.changes) > 0;
+  /** Deletes a project (its items stay in the vault). The name of an AI project is kept, so the AI does not make it again. */
+  deleteProject(slug: string, now: string = new Date().toISOString()): boolean {
+    return this.withTransaction(() => {
+      const row = this.db.prepare('SELECT name, origin FROM projects WHERE slug = ?').get(slug) as
+        | { name: string; origin: string }
+        | undefined;
+      if (!row) return false;
+      if (row.origin === 'ai') {
+        this.db.prepare('INSERT INTO ai_project_dismissals (name, dismissed_at) VALUES (?, ?)').run(row.name, now);
+      }
+      this.db.prepare('DELETE FROM projects WHERE slug = ?').run(slug);
+      return true;
+    });
+  }
+
+  /**
+   * Makes an AI project the user's: it moves to their list, and the AI no longer adds to it. Returns the project, or
+   * null when there is no AI project with this slug.
+   */
+  adoptProject(slug: string, now: string = new Date().toISOString()): Project | null {
+    const res = this.db
+      .prepare("UPDATE projects SET origin = 'user', updated_at = ? WHERE slug = ? AND origin = 'ai'")
+      .run(now, slug);
+    return Number(res.changes) === 0 ? null : this.findProject(slug);
   }
 
   assignItemToProjectInternal(
@@ -230,16 +259,29 @@ export class ProjectRepository extends BaseRepository {
     const proj = this.db.prepare('SELECT id FROM projects WHERE slug = ?').get(slug) as { id: number } | undefined;
     const item = this.db.prepare('SELECT id FROM items WHERE id = ?').get(itemId) as { id: number } | undefined;
     if (!proj || !item) return false;
-    this.assignItemToProjectInternal(slug, itemId, role, note);
+    this.withTransaction(() => {
+      this.assignItemToProjectInternal(slug, itemId, role, note);
+      // Put back by hand into an AI project it was taken out of: the AI may keep it there again.
+      this.db.prepare('DELETE FROM ai_project_removals WHERE project_id = ? AND item_id = ?').run(proj.id, itemId);
+    });
     return true;
   }
 
-  removeItemFromProject(slug: string, itemId: number): boolean {
-    const proj = this.db.prepare('SELECT id FROM projects WHERE slug = ?').get(slug) as { id: number } | undefined;
+  /** Takes an item out of a project. Out of an AI project, it stays out: the AI does not put it back. */
+  removeItemFromProject(slug: string, itemId: number, now: string = new Date().toISOString()): boolean {
+    const proj = this.db.prepare('SELECT id, origin FROM projects WHERE slug = ?').get(slug) as
+      | { id: number; origin: string }
+      | undefined;
     if (!proj) return false;
-    const res = this.db
-      .prepare('DELETE FROM project_items WHERE project_id = ? AND item_id = ?')
-      .run(proj.id, itemId);
-    return Number(res.changes) > 0;
+    return this.withTransaction(() => {
+      const res = this.db.prepare('DELETE FROM project_items WHERE project_id = ? AND item_id = ?').run(proj.id, itemId);
+      if (Number(res.changes) === 0) return false;
+      if (proj.origin === 'ai') {
+        this.db
+          .prepare('INSERT OR IGNORE INTO ai_project_removals (project_id, item_id, removed_at) VALUES (?, ?, ?)')
+          .run(proj.id, itemId, now);
+      }
+      return true;
+    });
   }
 }

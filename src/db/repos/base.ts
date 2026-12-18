@@ -51,6 +51,7 @@ export abstract class BaseRepository {
       // A name a later version dropped from the list counts as none: the next round picks another.
       icon: isProjectIconName(row.icon) ? row.icon : null,
       iconSource: row.icon_source === 'user' ? 'user' : 'auto',
+      origin: row.origin === 'ai' ? 'ai' : 'user',
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -81,7 +82,7 @@ export abstract class BaseRepository {
     // Projects
     const projRows = this.db
       .prepare(
-        `SELECT pi.item_id, p.id AS project_id, p.slug, p.name, pi.role, pi.note
+        `SELECT pi.item_id, p.id AS project_id, p.slug, p.name, p.origin, pi.role, pi.note
          FROM project_items pi
          JOIN projects p ON p.id = pi.project_id
          WHERE pi.item_id IN (${placeholders})
@@ -92,6 +93,7 @@ export abstract class BaseRepository {
       project_id: number;
       slug: string;
       name: string;
+      origin: string;
       role: ProjectItemRole;
       note: string | null;
     }>;
@@ -102,6 +104,7 @@ export abstract class BaseRepository {
         projectId: Number(r.project_id),
         slug: r.slug,
         name: r.name,
+        origin: r.origin === 'ai' ? 'ai' : 'user',
         role: r.role,
         note: r.note ?? null,
       });

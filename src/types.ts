@@ -1,4 +1,7 @@
+import type { ProjectOrigin } from './core/aiProjects.js';
 import type { ProjectIconName, ProjectIconSource } from './core/projectIcons.js';
+
+export type { ProjectOrigin } from './core/aiProjects.js';
 import type { FetchedTarget } from './fetchers/types.js';
 
 export type ItemKind = 'tweet' | 'article' | 'idea';
@@ -70,6 +73,8 @@ export interface ProjectAssignmentSummary {
   projectId: number;
   slug: string;
   name: string;
+  /** Whether the user's project or one the AI made. */
+  origin: ProjectOrigin;
   role: ProjectItemRole;
   note: string | null;
 }
@@ -103,6 +108,8 @@ export type EnrichmentSuggestionKind = 'project' | 'tag';
 /**
  * A change the AI proposes for an item. Nothing is applied until the user
  * accepts it; dismissed suggestions are remembered and not proposed again.
+ * Since schema v12 only tags are proposed: the AI puts items into its own
+ * projects directly, and leaves the user's projects alone.
  */
 export interface EnrichmentSuggestion {
   id: number;
@@ -150,7 +157,7 @@ export interface EnrichmentQueueStats {
   /** sakura / openai / custom while enabled; null when off. */
   provider: string | null;
   model: string | null;
-  /** Proposed tags are added without approval (ENRICH_AUTO_APPLY_TAGS); project suggestions always wait. */
+  /** Proposed tags are added without approval (ENRICH_AUTO_APPLY_TAGS). */
   autoApplyTags: boolean;
   /** With autoApplyTags: tags the user removed so often that they now wait for approval. */
   tagsNeedingApproval: string[];
@@ -161,48 +168,25 @@ export interface EnrichmentQueueStats {
   pendingSuggestions: number;
 }
 
-/** Which items a project-proposal run reads: those in no project (default), or every item. */
-export type ProposalScope = 'unassigned' | 'all';
-
-export interface ProjectProposalItem {
-  itemId: number;
-  role: ProjectItemRole;
-  title: string;
-  kind: ItemKind;
-}
-
-/** A new project the AI proposes from the vault's items. Nothing exists until it is accepted. */
-export interface ProjectProposal {
-  id: number;
-  name: string;
-  slug: string;
-  description: string;
-  goal: string;
-  reason: string | null;
-  /** Items that still exist; deleted ones are left out. */
-  items: ProjectProposalItem[];
-  model: string | null;
-  createdAt: string;
-}
-
-export interface ProjectProposalJob {
+/** The one-time build of AI projects from the whole vault (POST /api/ai-projects/build). */
+export interface AiProjectBuildJob {
   status: 'idle' | 'running' | 'done' | 'failed';
-  scope: ProposalScope | null;
   startedAt: string | null;
   finishedAt: string | null;
   error: string | null;
-  /** Items the run read, and proposals it produced (null until it finishes). */
+  /** Items the run read, projects it made, and items it put in them (null until it finishes). */
   candidateCount: number | null;
-  proposed: number | null;
+  created: number | null;
+  assigned: number | null;
 }
 
-export interface ProjectProposalsState {
+export interface AiProjectsState {
+  /** Whether this server runs the AI summaries, which make and fill the AI projects. */
   enabled: boolean;
   disabledReason: string | null;
-  job: ProjectProposalJob;
-  proposals: ProjectProposal[];
-  /** Items in no project: the pool a default run reads. */
-  unassignedCount: number;
+  job: AiProjectBuildJob;
+  /** Items an AI project needs before the list and the sidebar show it (AI_PROJECT_MIN_ITEMS). */
+  minItems: number;
 }
 
 /** Where a recommended X post came from: a search term or followed accounts. */
@@ -343,6 +327,8 @@ export interface Project {
   icon: ProjectIconName | null;
   /** Whether the icon follows the name (picked by the embedding model) or was chosen by the user. */
   iconSource: ProjectIconSource;
+  /** The user's project, or one the AI made from saved items. */
+  origin: ProjectOrigin;
   createdAt: string;
   updatedAt: string;
   itemCount?: number;
@@ -512,6 +498,8 @@ export interface FullBackupProject {
   status: ProjectStatus;
   /** An icon the user chose (one picked from the name is picked again after a restore). */
   icon?: string;
+  /** Set for a project the AI made; a project without it is the user's. */
+  origin?: ProjectOrigin;
   createdAt: string;
   updatedAt: string;
 }

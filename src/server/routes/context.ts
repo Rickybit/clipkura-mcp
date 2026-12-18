@@ -9,7 +9,7 @@ import type { CaptureDeps } from '../../services/capture.js';
 
 /** Injectable dependencies (tests replace the network-facing ones). */
 export interface AppDeps extends CaptureDeps {
-  /** Chat client for project proposals; built from ENRICH_* when absent. */
+  /** Chat client for the one-time build of AI projects; built from ENRICH_* when absent. */
   chat?: ChatFn;
   /** The server's recommender (shared with its daily schedule); routes make their own when absent. */
   recommender?: Recommender;

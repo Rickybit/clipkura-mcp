@@ -17,7 +17,7 @@ import { registerMcpRoutes } from './routes/mcp.js';
 import { registerMediaRoutes } from './routes/media.js';
 import { registerMetaRoutes } from './routes/meta.js';
 import { registerProjectsRoutes } from './routes/projects.js';
-import { registerProposalRoutes } from './routes/proposals.js';
+import { registerAiProjectRoutes } from './routes/aiProjects.js';
 import { registerRecommendationRoutes } from './routes/recommendations.js';
 import { registerWebRoutes } from './routes/web.js';
 
@@ -43,7 +43,7 @@ export function createApp(repo: VaultRepository, config: AppConfig, deps: AppDep
   registerEmbeddingRoutes(app, ctx);
   registerImageRoutes(app, ctx);
   registerProjectsRoutes(app, ctx);
-  registerProposalRoutes(app, ctx);
+  registerAiProjectRoutes(app, ctx);
   registerRecommendationRoutes(app, ctx);
   registerShareRoutes(app, ctx);
   registerCaptureRoutes(app, ctx);

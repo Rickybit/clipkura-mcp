@@ -1,7 +1,7 @@
 /**
  * Picks the icon of a project's sidebar mark from its name. The name and the words of every icon
- * (src/core/projectIcons.ts) become vectors, and the closest icon wins; one that another project already has gives
- * way to the next of the closest few, so that marks can be told apart. Only the name is sent: a description pulled
+ * (src/core/projectIcons.ts) become vectors, and the closest icon wins; one that another project of the same list (the
+ * user's, or the AI's) already has gives way to the next of the closest few, so that marks can be told apart. Only the name is sent: a description pulled
  * the icon of a device project towards the robot of another one.
  *
  * Runs in the embedding worker (src/embedding/worker.ts) for every project without an icon, and right after a project
@@ -74,12 +74,14 @@ export class ProjectIconPicker {
     const names = await this.embedAll(missing.map((p) => p.name.trim().slice(0, MAX_NAME_CHARS)));
     const icons = await this.iconVectors(names.model);
 
-    const taken = new Set(projects.flatMap((p) => (p.icon ? [p.icon] : [])));
+    // Marks only need telling apart within one list: the user's projects, or the AI's under their own heading.
+    const taken = { user: new Set<ProjectIconName>(), ai: new Set<ProjectIconName>() };
+    for (const p of projects) if (p.icon) taken[p.origin].add(p.icon);
     let picked = 0;
     missing.forEach((p, i) => {
-      const icon = chooseIcon(names.vectors[i], icons, taken);
+      const icon = chooseIcon(names.vectors[i], icons, taken[p.origin]);
       if (this.repo.projects.savePickedIcon(p.id, p.name, p.storedIcon, icon)) {
-        taken.add(icon);
+        taken[p.origin].add(icon);
         picked += 1;
       }
     });

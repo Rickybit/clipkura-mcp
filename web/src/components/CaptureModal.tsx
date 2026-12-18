@@ -596,7 +596,8 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
                 onChange={(e) => setProjectSlug(e.target.value)}
               >
                 <option value="">指定なし</option>
-                {projects.map((p) => (
+                {/* The AI puts what is saved into its own projects; this offers the user's. */}
+                {projects.filter((p) => p.origin !== 'ai').map((p) => (
                   <option key={p.slug} value={p.slug}>
                     {p.name} ({p.slug})
                   </option>

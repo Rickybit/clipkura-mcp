@@ -6,7 +6,10 @@ import { openDatabase } from '../db/schema.js';
 import { VaultRepository } from '../db/vault.js';
 import { createChatClient } from '../enrichment/client.js';
 import { EnrichmentWorker } from '../enrichment/worker.js';
-import { generateProjectProposals } from '../enrichment/proposals.js';
+import { buildAiProjects } from '../enrichment/aiProjectBuild.js';
+import { createEmbeddingClient } from '../embedding/client.js';
+import { ProjectNameMatcher } from '../embedding/projectNames.js';
+import { AI_PROJECT_MIN_ITEMS } from '../core/aiProjects.js';
 import { loadPresets } from '../presets/load.js';
 import { buildBrief } from '../services/brief.js';
 import { buildShareBundle, type ShareOptions } from '../share/bundle.js';
@@ -22,7 +25,7 @@ import {
 import { fetchForCapture } from '../services/capture.js';
 import { runRecommendations } from '../recommend/run.js';
 import { createYahooSearch } from '../recommend/yahoo.js';
-import type { ProjectProposal, Recommendation } from '../types.js';
+import type { Recommendation } from '../types.js';
 
 const SHARE_USAGE =
   'Usage: cli share project <slug> | cli share tag <tag> [tag...]\n' +
@@ -338,6 +341,9 @@ async function main() {
           maxInputChars: config.enrichment.maxInputChars,
           pollIntervalMs: config.enrichment.pollIntervalMs,
           autoApplyTags: config.enrichment.autoApplyTags,
+          matchName: config.embedding.enabled
+            ? new ProjectNameMatcher(createEmbeddingClient(config.embedding), config.embedding).closest
+            : undefined,
           log: (m) => console.log(m),
         });
         let done = 0;
@@ -353,12 +359,15 @@ async function main() {
         break;
       }
 
-      case 'propose': {
-        // Proposals are reviewed in the web UI (Projects); this only produces them.
-        if (rest[0] === 'list') {
-          const pending = repo.proposals.listPending();
-          if (pending.length === 0) console.log('No pending project proposals.');
-          for (const p of pending) printProposal(p);
+      case 'ai-projects': {
+        // The AI projects grow as items are summarized; `build` groups the whole vault once, for a start.
+        if (rest[0] !== 'build') {
+          const list = repo.aiProjects.list();
+          if (list.length === 0) console.log('No AI projects yet. Run `ai-projects build` to make them from the vault.');
+          for (const p of list) {
+            const growing = p.itemCount < AI_PROJECT_MIN_ITEMS ? ' (growing)' : '';
+            console.log(`${p.slug}  ${p.name} - ${p.itemCount} item(s)${growing}`);
+          }
           break;
         }
         if (!config.enrichment.enabled) {
@@ -368,14 +377,11 @@ async function main() {
           );
           process.exit(2);
         }
-        const scope = rest.includes('--all') ? 'all' : 'unassigned';
-        console.log(`Asking ${config.enrichment.model} for project proposals (${scope === 'all' ? 'all items' : 'items in no project'})...`);
-        const result = await generateProjectProposals(repo, createChatClient(config.enrichment), {
-          model: config.enrichment.model,
-          scope,
-        });
-        console.log(`Read ${result.candidateCount} item(s); ${result.proposals.length} proposal(s). Accept or dismiss them in the web UI (Projects).`);
-        for (const p of result.proposals) printProposal(p);
+        console.log(`Asking ${config.enrichment.model} to group the vault into AI projects...`);
+        const result = await buildAiProjects(repo, createChatClient(config.enrichment));
+        console.log(
+          `Read ${result.candidateCount} item(s); made ${result.created} AI project(s) and put ${result.assigned} item(s) in them.`
+        );
         break;
       }
 
@@ -429,7 +435,7 @@ Usage:
   npm run cli -- stats
   npm run cli -- export [--legacy]
   npm run cli -- enrich [status | <item-id> | all]
-  npm run cli -- propose [--all] | propose list
+  npm run cli -- ai-projects [build]
   npm run cli -- recommend [--regenerate] | recommend list
   npm run cli -- share project <slug> | share tag <tag> [tag...] [--imported-body] [--memo] [--out <path>] [--publish --days 7]
   npm run cli -- share list | share revoke <id> | share cleanup`);
@@ -447,13 +453,6 @@ function printRecommendation(r: Recommendation): void {
   if (r.reason) console.log(`  why:  ${r.reason}`);
   for (const i of r.relatedItems) console.log(`  near: #${i.itemId} ${i.title}`);
   console.log(`  ${r.url}`);
-}
-
-function printProposal(p: ProjectProposal): void {
-  console.log(`\n#${p.id} ${p.name} (${p.slug}) - ${p.items.length} item(s)`);
-  if (p.goal) console.log(`  goal: ${p.goal}`);
-  if (p.reason) console.log(`  why:  ${p.reason}`);
-  for (const i of p.items) console.log(`  - #${i.itemId} [${i.role}] ${i.title}`);
 }
 
 main().catch((err) => {

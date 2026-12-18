@@ -53,10 +53,10 @@ export function EnrichmentSettings({ copiedId, onCopy }: EnrichmentSettingsProps
     <div className="info-panel">
       <h3 style={{ margin: 0, fontSize: 16 }}>
         <Sparkles size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-        4. AI 要約・提案（任意）
+        4. AI 要約・AIのプロジェクト（任意）
       </h3>
       <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
-        保存したアイテムに AI が短い要約とタグを付け、合いそうなプロジェクトを提案します。プロジェクトへの追加は、アイテムの詳細画面で承認するまで反映されません。プロジェクト画面では、保管庫のアイテムから新しいプロジェクトの案も作れます。
+        保存したアイテムに AI が短い要約とタグを付け、同じテーマのアイテムを「AIのプロジェクト」にまとめます。合うものがなければ、新しく作ります。AIのプロジェクトはプロジェクト画面のタブで見られます。自分で作ったプロジェクトには、AI は何も足しません。
       </div>
 
       {error && <div className="alert alert-err">状態を取得できませんでした: {error}</div>}
@@ -72,7 +72,7 @@ export function EnrichmentSettings({ copiedId, onCopy }: EnrichmentSettingsProps
             有効です（{PROVIDER_LABELS[stats.provider ?? ''] ?? stats.provider} · <code>{stats.model}</code>）
           </div>
           <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
-            処理待ち {stats.pending + stats.running} 件 · 完了 {stats.done} 件 · 失敗 {stats.failed} 件 · 承認待ちの提案{' '}
+            処理待ち {stats.pending + stats.running} 件 · 完了 {stats.done} 件 · 失敗 {stats.failed} 件 · 承認待ちのタグ{' '}
             {stats.pendingSuggestions} 件
           </div>
           <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
@@ -144,7 +144,7 @@ export function EnrichmentSettings({ copiedId, onCopy }: EnrichmentSettingsProps
               <code>docs/features.md</code> を参照）。
             </li>
             <li>
-              有効にすると、アイテムの内容（タイトル・本文・メモ・URL）と、プロジェクトの名前・目的が、選んだサービスに送られます。
+              有効にすると、アイテムの内容（タイトル・本文・メモ・URL）と、AIのプロジェクトの名前・説明が、選んだサービスに送られます。自分で作ったプロジェクトは送られません。
             </li>
           </ul>
         </>

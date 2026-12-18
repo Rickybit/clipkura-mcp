@@ -1,4 +1,5 @@
 import type {
+  AiProjectsState,
   CaptureFetchResult,
   EmbeddingStatus,
   EnrichmentQueueStats,
@@ -16,9 +17,7 @@ import type {
   ProjectContextPack,
   ProjectDetail,
   ProjectItemRole,
-  ProjectProposalsState,
   ProjectStatus,
-  ProposalScope,
   RecommendationsState,
   RecommendSourceKind,
   RecommendSourcesState,
@@ -237,23 +236,11 @@ export const api = {
   deleteProject: (slug: string) =>
     apiFetch<{ ok: boolean }>(`/api/projects/${slug}`, { method: 'DELETE' }),
 
-  getProjectProposals: (signal?: AbortSignal) =>
-    apiFetch<ProjectProposalsState>('/api/project-proposals', { signal }),
-  generateProjectProposals: (scope: ProposalScope) =>
-    apiFetch<ProjectProposalsState>('/api/project-proposals/generate', {
-      method: 'POST',
-      body: JSON.stringify({ scope }),
-    }),
-  acceptProjectProposal: (
-    id: number,
-    payload: { name?: string; slug?: string; description?: string; goal?: string; itemIds?: number[] }
-  ) =>
-    apiFetch<{ project: ProjectDetail; assigned: number; state: ProjectProposalsState }>(
-      `/api/project-proposals/${id}/accept`,
-      { method: 'POST', body: JSON.stringify(payload) }
-    ),
-  dismissProjectProposal: (id: number) =>
-    apiFetch<{ state: ProjectProposalsState }>(`/api/project-proposals/${id}/dismiss`, { method: 'POST' }),
+  /** Makes an AI project the user's: it moves to their list, and the AI stops adding to it. */
+  adoptProject: (slug: string) => apiFetch<Project>(`/api/projects/${slug}/adopt`, { method: 'POST' }),
+  getAiProjects: (signal?: AbortSignal) => apiFetch<AiProjectsState>('/api/ai-projects', { signal }),
+  /** Starts the one-time build of AI projects from the whole vault; poll getAiProjects until it is done. */
+  buildAiProjects: () => apiFetch<AiProjectsState>('/api/ai-projects/build', { method: 'POST' }),
 
   getRecommendations: (signal?: AbortSignal) => apiFetch<RecommendationsState>('/api/recommendations', { signal }),
   runRecommendations: (regenerateKeywords = false) =>

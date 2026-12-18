@@ -4,6 +4,8 @@ import {
   Check,
   Compass,
   Copy,
+  FolderInput,
+  FolderKanban,
   Pin,
   Plus,
   Share2,
@@ -12,7 +14,8 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react';
-import type { Project, ProjectContextPack, ProjectDetail, ProjectItemRole } from '../../../src/types';
+import { AI_PROJECT_MIN_ITEMS } from '../../../src/core/aiProjects';
+import type { Project, ProjectContextPack, ProjectDetail } from '../../../src/types';
 import type { ProjectIconName } from '../../../src/core/projectIcons';
 import { api } from '../api';
 import { useLingering } from '../hooks/useLingering';
@@ -20,8 +23,11 @@ import { ROLE_SECTION_LABELS, ROLE_SECTION_ORDER } from '../labels';
 import { LEAVE_MS } from '../motion';
 import { copyToClipboard, kindLabel, onActivateKeyDown } from '../utils';
 import { PROJECT_ICON_ORDER, PROJECT_ICONS, projectIconLabel } from '../projectIcons';
-import { ProjectProposals } from './ProjectProposals';
+import { splitProjects } from '../projectLists';
+import { AiProjectsTab } from './AiProjectsTab';
+import { ProjectCard } from './ProjectCard';
 import { ShareDialog, type ShareRequest } from './ShareDialog';
+import { SlidingThumb } from './SlidingThumb';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 
 /**
@@ -38,8 +44,15 @@ interface LeaveRequest {
   onStay?: () => void;
 }
 
+/** The two lists of the projects tab: the user's own projects, and those the AI made. */
+export type ProjectsTab = 'mine' | 'ai';
+
 interface ProjectsViewProps {
   projects: Project[];
+  /** The list to show first (the AI's, when reached from its tile on the home tab). */
+  initialTab?: ProjectsTab;
+  /** Hears which list is shown, so that coming back shows it again. */
+  onTabChange?: (tab: ProjectsTab) => void;
   /** Gets the guard while there are edits not saved, and null once there are none. */
   onLeaveGuardChange?: (guard: LeaveGuard | null) => void;
   /** Project to open first (chosen on the home tab); the list when null. */
@@ -50,12 +63,16 @@ interface ProjectsViewProps {
 
 export function ProjectsView({
   projects,
+  initialTab = 'mine',
+  onTabChange,
   onLeaveGuardChange,
   initialSlug = null,
   onRefreshProjects,
   onSelectItem,
 }: ProjectsViewProps) {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSlug);
+  const [tab, setTab] = useState<ProjectsTab>(initialTab);
+  useEffect(() => onTabChange?.(tab), [tab, onTabChange]);
   /** The open share dialog, which is still there for a moment after it was closed. */
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
   const shareOnPage = useLingering(sharing, LEAVE_MS);
@@ -105,6 +122,8 @@ export function ProjectsView({
       setDetail(p);
       setBrief(b);
       resetEdits(p);
+      // Back from it is the list it belongs to.
+      setTab(p.origin === 'ai' ? 'ai' : 'mine');
     } catch (err) {
       if (seq !== loadSeqRef.current) return;
       setError(`プロジェクトの読み込みに失敗しました: ${err instanceof Error ? err.message : String(err)}`);
@@ -307,11 +326,11 @@ export function ProjectsView({
 
   const handleDeleteProject = async () => {
     if (!detail || busy) return;
-    if (
-      !confirm(
-        `プロジェクト「${detail.name}」(${detail.slug}) を削除しますか？（含まれるアイテム自体は削除されません）`
-      )
-    ) {
+    const question =
+      detail.origin === 'ai'
+        ? `AIのプロジェクト「${detail.name}」を削除しますか？（含まれるアイテム自体は削除されません。AI は同じプロジェクトをもう作りません）`
+        : `プロジェクト「${detail.name}」(${detail.slug}) を削除しますか？（含まれるアイテム自体は削除されません）`;
+    if (!confirm(question)) {
       return;
     }
     setBusy(true);
@@ -322,6 +341,22 @@ export function ProjectsView({
       onRefreshProjects();
     } catch (err) {
       setError(`プロジェクト削除に失敗しました: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Makes an AI project the user's: it moves to their list, and the AI stops adding to it. */
+  const handleAdopt = async () => {
+    if (!detail || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api.adoptProject(detail.slug);
+      await loadProject(detail.slug, focusQuery.trim() || undefined);
+      onRefreshProjects();
+    } catch (err) {
+      setError(`自分のプロジェクトにできませんでした: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setBusy(false);
     }
@@ -380,12 +415,31 @@ export function ProjectsView({
         <div className="info-panel">
           <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: 20, letterSpacing: '-0.02em' }}>{detail.name}</h2>
+              <div className="row" style={{ gap: 8 }}>
+                <h2 style={{ margin: 0, fontSize: 20, letterSpacing: '-0.02em' }}>{detail.name}</h2>
+                {detail.origin === 'ai' && (
+                  <span className="ai-origin">
+                    <Sparkles size={11} aria-hidden="true" />
+                    {detail.items.length < AI_PROJECT_MIN_ITEMS ? 'AIのプロジェクト・育ち中' : 'AIのプロジェクト'}
+                  </span>
+                )}
+              </div>
               <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)', marginTop: 3 }}>
                 slug: <code>{detail.slug}</code> · <span className="mono">{detail.items.length}</span> アイテム
               </div>
             </div>
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              {detail.origin === 'ai' && !editingMeta && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={busy}
+                  onClick={() => void handleAdopt()}
+                  title="自分のプロジェクトの一覧へ移します。AI はこのプロジェクトにもう足しません"
+                >
+                  <FolderInput size={13} /> 自分のプロジェクトにする
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-sm"
@@ -592,6 +646,8 @@ export function ProjectsView({
     );
   }
 
+  const lists = splitProjects(projects);
+
   return withLeaveDialog(
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="row page-head" style={{ justifyContent: 'space-between' }}>
@@ -601,102 +657,103 @@ export function ProjectsView({
             関連するツイート・記事・アイデアを束ねて、AIエージェントへ高精度な設計コンテキストを渡せます。
           </div>
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setCreating((v) => !v)}>
-          <Plus size={15} /> 新規プロジェクト
+        {tab === 'mine' && (
+          <button type="button" className="btn btn-primary" onClick={() => setCreating((v) => !v)}>
+            <Plus size={15} /> 新規プロジェクト
+          </button>
+        )}
+      </div>
+
+      <div className="seg-group projects-tabs" role="tablist" aria-label="プロジェクトの一覧">
+        <SlidingThumb />
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'mine'}
+          className={`seg-btn ${tab === 'mine' ? 'active' : ''}`}
+          onClick={() => setTab('mine')}
+        >
+          <FolderKanban size={13} />
+          自分のプロジェクト <span className="mono" style={{ opacity: 0.7 }}>{lists.mine.length}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'ai'}
+          className={`seg-btn ${tab === 'ai' ? 'active' : ''}`}
+          onClick={() => setTab('ai')}
+        >
+          <Sparkles size={13} />
+          AIのプロジェクト <span className="mono" style={{ opacity: 0.7 }}>{lists.ai.length}</span>
         </button>
       </div>
 
       {error && <div className="alert alert-err">{error}</div>}
 
-      {creating && (
-        <form className="info-panel" onSubmit={handleCreateProject}>
-          <div className="row">
-            <div className="field" style={{ flex: 1, minWidth: 180 }}>
-              <label>プロジェクト名 *</label>
-              <input
-                className="input"
-                required
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="例：自作キーボード"
-              />
-            </div>
-            <div className="field field-fixed" style={{ width: 200 }}>
-              <label>slug（英数字・MCP指定用）</label>
-              <input
-                className="input"
-                value={newSlug}
-                onChange={(e) => setNewSlug(e.target.value)}
-                placeholder="keyboard"
-              />
-            </div>
+      {tab === 'mine' ? (
+        <>
+          {creating && (
+            <form className="info-panel" onSubmit={handleCreateProject}>
+              <div className="row">
+                <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                  <label>プロジェクト名 *</label>
+                  <input
+                    className="input"
+                    required
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    placeholder="例：自作キーボード"
+                  />
+                </div>
+                <div className="field field-fixed" style={{ width: 200 }}>
+                  <label>slug（英数字・MCP指定用）</label>
+                  <input
+                    className="input"
+                    value={newSlug}
+                    onChange={(e) => setNewSlug(e.target.value)}
+                    placeholder="keyboard"
+                  />
+                </div>
+              </div>
+              <div className="field">
+                <label>ゴール</label>
+                <input
+                  className="input"
+                  value={newGoal}
+                  onChange={(e) => setNewGoal(e.target.value)}
+                  placeholder="このプロジェクトで実現したいこと"
+                />
+              </div>
+              <div className="field">
+                <label>制約・設計方針</label>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 72 }}
+                  value={newConstraints}
+                  onChange={(e) => setNewConstraints(e.target.value)}
+                  placeholder="ハード制約、好みの技術スタック、注意点など"
+                />
+              </div>
+              <div className="row" style={{ justifyContent: 'flex-end' }}>
+                <button type="button" className="btn" onClick={() => setCreating(false)}>
+                  キャンセル
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={busy}>
+                  作成
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="project-grid">
+            {lists.mine.map((p) => (
+              <ProjectCard key={p.slug} project={p} onOpen={setSelectedSlug} />
+            ))}
           </div>
-          <div className="field">
-            <label>ゴール</label>
-            <input
-              className="input"
-              value={newGoal}
-              onChange={(e) => setNewGoal(e.target.value)}
-              placeholder="このプロジェクトで実現したいこと"
-            />
-          </div>
-          <div className="field">
-            <label>制約・設計方針</label>
-            <textarea
-              className="textarea"
-              style={{ minHeight: 72 }}
-              value={newConstraints}
-              onChange={(e) => setNewConstraints(e.target.value)}
-              placeholder="ハード制約、好みの技術スタック、注意点など"
-            />
-          </div>
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <button type="button" className="btn" onClick={() => setCreating(false)}>
-              キャンセル
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              作成
-            </button>
-          </div>
-        </form>
+        </>
+      ) : (
+        <AiProjectsTab projects={lists.ai} growing={lists.growing} onOpen={setSelectedSlug} onBuilt={onRefreshProjects} />
       )}
-
-      <ProjectProposals
-        onCreated={() => onRefreshProjects()}
-        onOpenProject={(slug) => setSelectedSlug(slug)}
-        onSelectItem={onSelectItem}
-      />
-
-      <div className="project-grid">
-        {projects.map((p) => (
-          <div
-            key={p.slug}
-            className="project-card"
-            role="button"
-            tabIndex={0}
-            onClick={() => setSelectedSlug(p.slug)}
-            onKeyDown={onActivateKeyDown(() => setSelectedSlug(p.slug))}
-          >
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <span className="proj-badge">{p.slug}</span>
-              <span className="mono" style={{ fontSize: 12, color: 'var(--ink-tertiary)' }}>
-                {p.itemCount ?? 0} items
-              </span>
-            </div>
-            <h3 style={{ margin: 0, fontSize: 16, letterSpacing: '-0.015em' }}>{p.name}</h3>
-            {p.description && (
-              <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-subtle)' }}>{p.description}</p>
-            )}
-            <div className="mini-tags" style={{ marginTop: 'auto' }}>
-              {Object.entries(p.roleCounts || {}).map(([role, cnt]) => (
-                <span key={role} className="mini-tag">
-                  {ROLE_SECTION_LABELS[role as ProjectItemRole] || role}: {cnt}
-                </span>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
