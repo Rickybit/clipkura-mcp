@@ -555,7 +555,7 @@ export function ItemDetailDrawer({
               {myItemProjects.length > 0 && <div className="row-wrap">{myItemProjects.map((p) => projectBadge(p))}</div>}
               {aiItemProjects.length > 0 && (
                 <div className="ai-suggestions">
-                  <div className="ai-note">AIのプロジェクト（× で外すと、AI はこのアイテムをそこへ戻しません）</div>
+                  <div className="ai-note">AIのプロジェクト（× で外したプロジェクトには、AI はこのアイテムを戻しません）</div>
                   <div className="row-wrap">{aiItemProjects.map((p) => projectBadge(p))}</div>
                 </div>
               )}

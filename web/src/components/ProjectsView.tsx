@@ -435,7 +435,7 @@ export function ProjectsView({
                   className="btn btn-sm"
                   disabled={busy}
                   onClick={() => void handleAdopt()}
-                  title="自分のプロジェクトの一覧へ移します。AI はこのプロジェクトにもう足しません"
+                  title="自分のプロジェクトの一覧へ移します。AI はこのプロジェクトにアイテムをもう足しません"
                 >
                   <FolderInput size={13} /> 自分のプロジェクトにする
                 </button>

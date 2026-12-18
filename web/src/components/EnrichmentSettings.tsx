@@ -56,7 +56,7 @@ export function EnrichmentSettings({ copiedId, onCopy }: EnrichmentSettingsProps
         4. AI 要約・AIのプロジェクト（任意）
       </h3>
       <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
-        保存したアイテムに AI が短い要約とタグを付け、同じテーマのアイテムを「AIのプロジェクト」にまとめます。合うものがなければ、新しく作ります。AIのプロジェクトはプロジェクト画面のタブで見られます。自分で作ったプロジェクトには、AI は何も足しません。
+        保存したアイテムに AI が短い要約とタグを付け、同じテーマのアイテムを「AIのプロジェクト」にまとめます。合う AIのプロジェクトがなければ、新しく作ります。AIのプロジェクトはプロジェクト画面のタブで見られます。自分で作ったプロジェクトには、AI は何も足しません。
       </div>
 
       {error && <div className="alert alert-err">状態を取得できませんでした: {error}</div>}
@@ -144,7 +144,7 @@ export function EnrichmentSettings({ copiedId, onCopy }: EnrichmentSettingsProps
               <code>docs/features.md</code> を参照）。
             </li>
             <li>
-              有効にすると、アイテムの内容（タイトル・本文・メモ・URL）と、AIのプロジェクトの名前・説明が、選んだサービスに送られます。自分で作ったプロジェクトは送られません。
+              有効にすると、アイテムの内容（タイトル・本文・メモ・URL）と、AIのプロジェクトの名前・説明、削除した AIのプロジェクトの名前が、選んだサービスに送られます。自分で作ったプロジェクトは送られません。
             </li>
           </ul>
         </>

@@ -93,7 +93,7 @@ export function AiProjectsTab({ projects, growing, onOpen, onBuilt }: AiProjects
       <div className="ai-note row" style={{ gap: 6, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
         <Sparkles size={13} style={{ flexShrink: 0, marginTop: 3 }} />
         <span>
-          保存したアイテムを AI がテーマごとにまとめます。アイテムが {minItems} 件集まったものから、こことサイドバーに並びます。気に入ったものは、開いて「自分のプロジェクトにする」を押すと自分のほうへ移せます。
+          保存したアイテムを AI がテーマごとにまとめます。アイテムが {minItems} 件集まったプロジェクトから、こことサイドバーに並びます。気に入ったものは開いて「自分のプロジェクトにする」を押すと、自分のプロジェクトに移せます。
         </span>
       </div>
 
@@ -106,7 +106,7 @@ export function AiProjectsTab({ projects, growing, onOpen, onBuilt }: AiProjects
       {running && (
         <div className="ai-note row" style={{ gap: 6, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
           <Loader2 size={13} className="spin" style={{ flexShrink: 0, marginTop: 3 }} />
-          <span>AI が保管庫を読んでいます…（1〜2分かかることがあります。この画面を離れても続きます）</span>
+          <span>AI が保管庫を読んでいます… 1〜2分かかることがあります。この画面を離れても続きます。</span>
         </div>
       )}
       {watching && job?.status === 'failed' && <div className="alert alert-err">作れませんでした: {job.error}</div>}
@@ -114,7 +114,7 @@ export function AiProjectsTab({ projects, growing, onOpen, onBuilt }: AiProjects
         <div className={`alert ${job.created ? 'alert-ok' : 'alert-warn'}`}>
           {job.created
             ? `AIのプロジェクトを ${job.created} 件作り、アイテムを ${job.assigned} 件入れました。`
-            : 'まとまりは見つかりませんでした。アイテムを保存するたびに育っていきます。'}
+            : 'まとまりは見つかりませんでした。これから保存するアイテムで、AIのプロジェクトが育っていきます。'}
         </div>
       )}
 
@@ -122,7 +122,7 @@ export function AiProjectsTab({ projects, growing, onOpen, onBuilt }: AiProjects
         <div className="info-panel">
           <div style={{ fontSize: 13.5 }}>まだAIのプロジェクトはありません。これから保存するアイテムから育っていきます。</div>
           <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)' }}>
-            今あるアイテムからまとめて作ることもできます。AI を1回呼び、新しいほうから最大300件を読みます。
+            今あるアイテムからまとめて作ることもできます。AI を1回呼び、新しい順に最大300件を読みます。
           </div>
           <div>
             <button type="button" className="btn btn-sm btn-primary" disabled={starting} onClick={() => void build()}>
