@@ -12,6 +12,9 @@
   --primary-hover: #7480e8;
   --primary-focus: #5e69d1;
   --on-primary: #ffffff;
+  /* Saving an edit: green, so it stands apart from the lavender actions around it. White text above 4.5:1. */
+  --save: #15803d;
+  --save-hover: #178741;
   --accent-fg: #9aa4f4;
   --accent-soft: rgba(94, 106, 210, 0.14);
   --focus-ring: #9aa4f4;
@@ -109,6 +112,8 @@
   --primary-hover: #4e5ac0;
   --primary-focus: #5e69d1;
   --on-primary: #ffffff;
+  --save: #15803d;
+  --save-hover: #166534;
   --accent-fg: #4e5ac0;
   --accent-soft: rgba(94, 106, 210, 0.10);
   --focus-ring: #4e5ac0;
@@ -660,6 +665,20 @@ code {
 
 .add-btn > .kbd {
   margin-left: 6px;
+}
+
+.btn-save {
+  background: var(--save);
+  color: #ffffff;
+}
+
+.btn-save:hover:not(:disabled) {
+  background: var(--save-hover);
+  color: #ffffff;
+}
+
+.btn-save:focus-visible {
+  box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--focus-ring);
 }
 
 .btn-danger {
@@ -1765,6 +1784,21 @@ button.mini-tag {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* A question before leaving (UnsavedChangesDialog): narrow, with its answers in one row. */
+.modal-card.confirm-card {
+  --modal-pad: 24px;
+  width: min(460px, 100%);
+  gap: 14px;
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
 }
 
 /* Photo viewer (ImageViewer). Dark in both themes; useGrowFrom and usePhotoDrag move the photo. */

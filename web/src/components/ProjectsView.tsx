@@ -22,6 +22,7 @@ import { copyToClipboard, kindLabel, onActivateKeyDown } from '../utils';
 import { PROJECT_ICON_ORDER, PROJECT_ICONS, projectIconLabel } from '../projectIcons';
 import { ProjectProposals } from './ProjectProposals';
 import { ShareDialog, type ShareRequest } from './ShareDialog';
+import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 
 interface ProjectsViewProps {
   projects: Project[];
@@ -41,6 +42,11 @@ export function ProjectsView({
   /** The open share dialog, which is still there for a moment after it was closed. */
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
   const shareOnPage = useLingering(sharing, LEAVE_MS);
+  /** Asking whether to save before going back to the list, which is still there for a moment after it was closed. */
+  const [leaving, setLeaving] = useState<{ id: number; name: string; from: Element } | null>(null);
+  const leaveOnPage = useLingering(leaving, LEAVE_MS);
+  const [leaveSaving, setLeaveSaving] = useState(false);
+  const [leaveError, setLeaveError] = useState('');
   const [detail, setDetail] = useState<ProjectDetail | null>(null);
   const [brief, setBrief] = useState<ProjectContextPack | null>(null);
   const [focusQuery, setFocusQuery] = useState('');
@@ -64,6 +70,14 @@ export function ProjectsView({
 
   const loadSeqRef = useRef(0);
 
+  /** The edit form back to what is saved. */
+  const resetEdits = useCallback((p: Project) => {
+    setEditDesc(p.description);
+    setEditGoal(p.goal);
+    setEditConstraints(p.constraints);
+    setEditIcon(chosenIcon(p));
+  }, []);
+
   const loadProject = useCallback(async (slug: string, focus?: string) => {
     const seq = ++loadSeqRef.current;
     setLoadingProject(true);
@@ -73,10 +87,7 @@ export function ProjectsView({
       if (seq !== loadSeqRef.current) return;
       setDetail(p);
       setBrief(b);
-      setEditDesc(p.description);
-      setEditGoal(p.goal);
-      setEditConstraints(p.constraints);
-      setEditIcon(chosenIcon(p));
+      resetEdits(p);
     } catch (err) {
       if (seq !== loadSeqRef.current) return;
       setError(`プロジェクトの読み込みに失敗しました: ${err instanceof Error ? err.message : String(err)}`);
@@ -85,7 +96,7 @@ export function ProjectsView({
         setLoadingProject(false);
       }
     }
-  }, []);
+  }, [resetEdits]);
 
   useEffect(() => {
     if (selectedSlug) {
@@ -155,8 +166,31 @@ export function ProjectsView({
     }
   };
 
-  const handleSaveMeta = async () => {
-    if (!detail || busy) return;
+  /** Edits in the form that are not saved yet. */
+  const unsaved =
+    editingMeta &&
+    detail !== null &&
+    (editDesc !== detail.description ||
+      editGoal !== detail.goal ||
+      editConstraints !== detail.constraints ||
+      editIcon !== chosenIcon(detail));
+
+  // Closing the tab or reloading asks too (the browser words it).
+  useEffect(() => {
+    if (!unsaved) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [unsaved]);
+
+  const cancelEdit = () => {
+    if (detail) resetEdits(detail);
+    setEditingMeta(false);
+  };
+
+  /** Saves the form; returns the error to show, or '' once saved. */
+  const handleSaveMeta = async (): Promise<string> => {
+    if (!detail || busy) return '';
     setBusy(true);
     setError('');
     try {
@@ -173,12 +207,64 @@ export function ProjectsView({
       setEditingMeta(false);
       onRefreshProjects();
       await loadProject(detail.slug, focusQuery.trim() || undefined);
+      return '';
     } catch (err) {
-      setError(`プロジェクト更新に失敗しました: ${err instanceof Error ? err.message : String(err)}`);
+      const message = `プロジェクト更新に失敗しました: ${err instanceof Error ? err.message : String(err)}`;
+      setError(message);
+      return message;
     } finally {
       setBusy(false);
     }
   };
+
+  /** Back to the list: asks first when the form has edits that are not saved. */
+  const handleBackToList = (from: Element) => {
+    if (!unsaved || !detail) {
+      setSelectedSlug(null);
+      return;
+    }
+    setLeaveError('');
+    setLeaving((open) => open ?? { id: Date.now(), name: detail.name, from });
+  };
+
+  const saveAndLeave = async () => {
+    setLeaveSaving(true);
+    const failed = await handleSaveMeta();
+    setLeaveSaving(false);
+    if (failed) {
+      setLeaveError(failed);
+      return;
+    }
+    setLeaving(null);
+    setSelectedSlug(null);
+  };
+
+  const discardAndLeave = () => {
+    setLeaving(null);
+    cancelEdit();
+    setSelectedSlug(null);
+  };
+
+  const leaveDialog = leaveOnPage && (
+    <UnsavedChangesDialog
+      key={leaveOnPage.id}
+      name={leaveOnPage.name}
+      from={leaveOnPage.from}
+      closing={leaving === null}
+      saving={leaveSaving}
+      error={leaveError}
+      onSave={() => void saveAndLeave()}
+      onDiscard={discardAndLeave}
+      onStay={() => setLeaving(null)}
+    />
+  );
+  /** The dialog sits at the same place on both pages, so it can close once the list is back. */
+  const withLeaveDialog = (page: React.ReactNode) => (
+    <>
+      {leaveDialog}
+      {page}
+    </>
+  );
 
   const handleDeleteProject = async () => {
     if (!detail || busy) return;
@@ -229,10 +315,10 @@ export function ProjectsView({
       );
     }
 
-    return (
+    return withLeaveDialog(
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-sm" onClick={() => setSelectedSlug(null)}>
+          <button type="button" className="btn btn-sm" onClick={(e) => handleBackToList(e.currentTarget)}>
             <ArrowLeft size={14} /> プロジェクト一覧へ
           </button>
           <span style={{ fontSize: 12.5, color: 'var(--ink-subtle)' }}>
@@ -260,7 +346,7 @@ export function ProjectsView({
                 slug: <code>{detail.slug}</code> · <span className="mono">{detail.items.length}</span> アイテム
               </div>
             </div>
-            <div className="row" style={{ gap: 8 }}>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="btn btn-sm"
@@ -278,13 +364,15 @@ export function ProjectsView({
                 type="button"
                 className="btn btn-sm"
                 disabled={busy}
-                onClick={() => {
-                  if (editingMeta) setEditIcon(chosenIcon(detail));
-                  setEditingMeta((v) => !v);
-                }}
+                onClick={() => (editingMeta ? cancelEdit() : setEditingMeta(true))}
               >
                 {editingMeta ? 'キャンセル' : '編集'}
               </button>
+              {editingMeta && (
+                <button type="button" className="btn btn-sm btn-save" disabled={busy} onClick={() => void handleSaveMeta()}>
+                  <Check size={13} /> 保存
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-sm btn-danger"
@@ -332,14 +420,12 @@ export function ProjectsView({
                   onChange={(e) => setEditConstraints(e.target.value)}
                 />
               </div>
-              <div>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={busy}
-                  onClick={() => void handleSaveMeta()}
-                >
-                  保存してブリーフ更新
+              <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
+                <button type="button" className="btn" disabled={busy} onClick={cancelEdit}>
+                  キャンセル
+                </button>
+                <button type="button" className="btn btn-save" disabled={busy} onClick={() => void handleSaveMeta()}>
+                  <Check size={14} /> 保存
                 </button>
               </div>
             </div>
@@ -475,7 +561,7 @@ export function ProjectsView({
     );
   }
 
-  return (
+  return withLeaveDialog(
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="row page-head" style={{ justifyContent: 'space-between' }}>
         <div>
