@@ -13,6 +13,7 @@ import type { ItemKind, Project, ProjectItemRole } from '../../../src/types';
 import { api } from '../api';
 import { readCaptureAutoSaveMs } from '../hooks/useCaptureAutoSave';
 import { useGrowFrom } from '../hooks/useGrowFrom';
+import { useScrollLock } from '../hooks/useScrollLock';
 import { KIND_LABELS, KIND_ORDER, ROLE_LABELS, ROLE_SELECT_ORDER } from '../labels';
 import { findHttpUrl, isCompleteHttpUrl } from '../utils';
 
@@ -46,6 +47,7 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
   const scrimRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   useGrowFrom(closing, { box: () => cardRef.current, scrim: () => scrimRef.current, origin: () => from });
+  useScrollLock(!closing);
 
   const [tab, setTab] = useState<'url' | 'idea'>('url');
   const [urlInput, setUrlInput] = useState('');

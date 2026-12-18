@@ -4,6 +4,7 @@ import type { ShareLink } from '../../../src/types';
 import { api, type ShareSourceInput } from '../api';
 import { useGlidingHeight } from '../hooks/useGlidingHeight';
 import { useGrowFrom } from '../hooks/useGrowFrom';
+import { useScrollLock } from '../hooks/useScrollLock';
 import { reducedMotion } from '../motion';
 import { copyToClipboard, formatDateTime } from '../utils';
 
@@ -49,6 +50,7 @@ export function ShareDialog({ source, label, from, closing, onClose }: ShareDial
   const previewRef = useRef<HTMLDivElement>(null);
   const linkRef = useRef<HTMLDivElement>(null);
   useGrowFrom(closing, { box: () => cardRef.current, scrim: () => scrimRef.current, origin: () => from });
+  useScrollLock(!closing);
 
   const [includeIdeaBody, setIncludeIdeaBody] = useState(true);
   const [includeImportedBody, setIncludeImportedBody] = useState(false);

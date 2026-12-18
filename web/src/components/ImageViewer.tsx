@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
 import type { ItemImage } from '../../../src/types';
 import { useGrowFrom } from '../hooks/useGrowFrom';
+import { useScrollLock } from '../hooks/useScrollLock';
 import { usePhotoDrag } from '../hooks/usePhotoDrag';
 import { VaultImage } from './VaultImage';
 
@@ -41,6 +42,7 @@ export function ImageViewer({ images, index, title, closing, thumbOf, onShow, on
   /** The only photo that has to be there for the first frame. */
   const [first] = useState(index);
 
+  useScrollLock(!closing);
   useGrowFrom(closing, {
     box: () => photos.current[index],
     scrim: () => scrimRef.current,

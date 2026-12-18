@@ -1281,6 +1281,7 @@ button.mini-tag {
   background: var(--surface-4);
   box-shadow: var(--shadow-overlay);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 32px 32px 48px;
   display: flex;
   flex-direction: column;
@@ -1779,6 +1780,7 @@ button.mini-tag {
   max-height: 92vh;
   max-height: 92dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--surface-4);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-overlay);

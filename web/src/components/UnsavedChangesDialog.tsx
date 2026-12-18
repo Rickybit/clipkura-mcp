@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { useGrowFrom } from '../hooks/useGrowFrom';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 interface UnsavedChangesDialogProps {
   /** The project whose edits are not saved yet. */
@@ -35,6 +36,7 @@ export function UnsavedChangesDialog({
   const cardRef = useRef<HTMLDivElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   useGrowFrom(closing, { box: () => cardRef.current, scrim: () => scrimRef.current, origin: () => from });
+  useScrollLock(!closing);
 
   useEffect(() => {
     if (!closing) saveRef.current?.focus();

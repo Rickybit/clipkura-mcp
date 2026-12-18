@@ -28,6 +28,7 @@ import {
   ROLE_SELECT_ORDER,
 } from '../labels';
 import { splitProjects } from '../projectLists';
+import { useScrollLock } from '../hooks/useScrollLock';
 import { kindLabel, onActivateKeyDown, safeExternalHref, titleWithoutAuthor } from '../utils';
 import { EnrichmentPanel } from './EnrichmentPanel';
 import { ItemImagesPanel } from './ItemImagesPanel';
@@ -52,6 +53,7 @@ export function ItemDetailDrawer({
   onSelectItem,
   onChanged,
 }: ItemDetailDrawerProps) {
+  useScrollLock(!closing);
   const [item, setItem] = useState<VaultItemDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
