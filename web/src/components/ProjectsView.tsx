@@ -420,14 +420,6 @@ export function ProjectsView({
                   onChange={(e) => setEditConstraints(e.target.value)}
                 />
               </div>
-              <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
-                <button type="button" className="btn" disabled={busy} onClick={cancelEdit}>
-                  キャンセル
-                </button>
-                <button type="button" className="btn btn-save" disabled={busy} onClick={() => void handleSaveMeta()}>
-                  <Check size={14} /> 保存
-                </button>
-              </div>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13.5 }}>

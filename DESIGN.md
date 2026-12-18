@@ -157,7 +157,7 @@ spacing:
 - `Esc`: Close what is on top: the photo, the modal, or the detail drawer. A photo also closes with `Space`, and `←` / `→` show the one before or after.
 - Theme toggle (`Dark` / `Light` / `System`) is always one click away in the top bar, on a phone too.
 - Keyboard focus shows a solid `2px` ring (`focus-ring`). Around a primary button there is a `2px` gap, because the ring is close to the fill.
-- **Unsaved edits**: a form that saves with a button has it where the eye is when editing ends (at the end of the form) and next to the page's other actions (at the top), and its キャンセル goes back to what is saved. Leaving the page with edits not saved asks first: 保存して戻る (focused), 編集を続ける (also `Esc` and the scrim), or 保存せずに戻る. Closing or reloading the tab leaves it to the browser's own question.
+- **Unsaved edits**: a form on a page saves with one button, next to the page's other actions at the top (保存 beside キャンセル), not a second one at the end of the form; キャンセル goes back to what is saved. Leaving the page with edits not saved asks first: 保存して戻る (focused), 編集を続ける (also `Esc` and the scrim), or 保存せずに戻る. Closing or reloading the tab leaves it to the browser's own question.
 
 ## 5. Motion
 
