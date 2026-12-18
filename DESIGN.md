@@ -158,6 +158,7 @@ spacing:
 - `N`: Open Quick Capture modal (when not typing in an input).
 - `Esc`: Close what is on top: the photo, the modal, or the detail drawer. A photo also closes with `Space`, and `←` / `→` show the one before or after.
 - Theme toggle (`Dark` / `Light` / `System`) is always one click away in the top bar, on a phone too.
+- While the detail drawer, a dialog or the photo viewer is open, the page behind holds still (`useScrollLock`): the wheel and a finger move only what is on top, also over its buttons and the scrim.
 - Keyboard focus shows a solid `2px` ring (`focus-ring`). Around a primary button there is a `2px` gap, because the ring is close to the fill.
 - **Unsaved edits**: a form on a page saves with one button, next to the page's other actions at the top (保存 beside キャンセル), not a second one at the end of the form; キャンセル goes back to what is saved. Leaving the page with edits not saved asks first, out of what was pressed: 保存して戻る (focused), 編集を続ける (also `Esc` and the scrim), or 保存せずに戻る; when another tab is the way out (the sidebar, its projects and tags, the tab bar, typing in the search box or `⌘K`), the answers say 移動 instead of 戻る. Staying puts back what the search box held. Closing or reloading the tab leaves it to the browser's own question.
 
