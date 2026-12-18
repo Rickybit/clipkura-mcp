@@ -24,12 +24,12 @@ npm run cli -- share list            # 作ったリンクの一覧
 npm run cli -- share revoke <id>     # リンクを取り消す（GitHub から消す）
 npm run cli -- share cleanup         # 期限切れのページを今すぐ消す
 
-# AI 要約と提案（.env で ENRICH_* を設定したとき）
+# AI 要約と AIのプロジェクト（.env で ENRICH_* を設定したとき）
 npm run cli -- enrich            # 待ち・完了・失敗の件数
 npm run cli -- enrich 42         # #42 をいま処理する
 npm run cli -- enrich all        # まだ要約のないアイテム（と失敗したもの）をまとめて処理する
-npm run cli -- propose           # プロジェクトに入っていないアイテムから新しいプロジェクトの案を作る（--all で全アイテム）
-npm run cli -- propose list      # 決めていない案の一覧（作成・見送りは Web 画面のプロジェクトから）
+npm run cli -- ai-projects       # AIのプロジェクトの一覧
+npm run cli -- ai-projects build # 今あるアイテムから AIのプロジェクトをまとめて作る（API を1回呼ぶ）
 npm run cli -- recommend         # X を検索して今日のおすすめを作る（--regenerate で AI に検索語を作り直させる）
 npm run cli -- recommend list    # いまのおすすめの一覧（保存・見送りは Web 画面の保管庫から）
 
