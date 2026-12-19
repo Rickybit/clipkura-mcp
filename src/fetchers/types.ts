@@ -60,8 +60,15 @@ export interface FetchedQuotedPost {
   media: TweetMediaItem[];
 }
 
+/**
+ * Where an X post was read from: the paid X API (when a bearer token is set),
+ * the third-party fxtwitter API (when allowed), or X's official oEmbed, which
+ * anyone can use but gives the text only.
+ */
+export type XFetchSource = 'x_api' | 'fxtwitter' | 'oembed';
+
 export interface XThreadResult {
-  source: 'syndication' | 'fxtwitter_fallback';
+  source: XFetchSource;
   startId: string;
   rootId: string | null;
   author: string | null;
@@ -75,11 +82,13 @@ export interface XThreadResult {
   notes: string[];
   digest: string;
   diagnostics: {
+    /** False when the thread around the start post could not be read in full. */
     chainOk: boolean;
     startIncluded: boolean;
+    /** Long posts and articles whose full text was read. */
     notesCompleted: number;
     tcoRemaining: number;
-    startPageOk: boolean;
+    /** Long posts and articles that may be cut off. */
     uncompletedLongform: number;
     elapsedMs: number;
   };
@@ -90,7 +99,15 @@ export interface FetchXThreadOptions {
   mode?: 'thread' | 'post';
   downloadMedia?: boolean;
   mediaDir?: string;
+  /**
+   * Read X posts through api.fxtwitter.com (photos, threads, quotes and long
+   * text) when the X API is not set up or fails; without it, posts come from
+   * X's oEmbed (text only). The name is kept from when fxtwitter was only a
+   * fallback.
+   */
   allowFxTwitterFallback?: boolean;
+  /** X API bearer token (X_API_BEARER_TOKEN). Set, the X API is tried first. */
+  xApiBearerToken?: string;
   totalTimeoutMs?: number;
 }
 

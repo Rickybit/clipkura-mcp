@@ -34,7 +34,12 @@ function fallbackInput(rec: Recommendation): SaveItemInput {
 export async function saveRecommendation(
   repo: VaultRepository,
   id: number,
-  options: { projectSlug?: string | null; allowFxTwitterFallback: boolean; fetchTarget?: FetchTarget }
+  options: {
+    projectSlug?: string | null;
+    allowFxTwitterFallback: boolean;
+    xApiBearerToken?: string;
+    fetchTarget?: FetchTarget;
+  }
 ): Promise<SaveRecommendationOutcome> {
   const rec = repo.recommendations.get(id);
   if (!rec) return { status: 'not_found' };
@@ -57,7 +62,7 @@ export async function saveRecommendation(
     const fetched = await fetchForCapture(
       repo,
       rec.url,
-      { mode: 'thread', allowFxTwitterFallback: options.allowFxTwitterFallback },
+      { mode: 'thread', allowFxTwitterFallback: options.allowFxTwitterFallback, xApiBearerToken: options.xApiBearerToken },
       options.fetchTarget
     );
     if (fetched.existingItem) return finish(fetched.existingItem.id, false, null);

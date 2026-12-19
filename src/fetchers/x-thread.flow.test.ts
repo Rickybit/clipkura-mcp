@@ -1,68 +1,46 @@
 /**
- * fetchXThread end to end against fake ports: a scripted X (syndication JSON,
- * status pages, fxtwitter, images), an in-memory media directory and a fake
+ * fetchXThread end to end against fake ports: a scripted X API, fxtwitter,
+ * oEmbed, t.co and image host, an in-memory media directory and a fake
  * clock. The real network is stubbed to fail, so every request must go
  * through the injected HttpPort.
  */
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import type { SafeFetchOptions } from './ssrf.js';
 import { fetchXThread, type FetchXThreadOptions, type XThreadPorts } from './x-thread.js';
 
-const ID = (n: number) => String(1800000000000000000n + BigInt(n));
+const ID = (n: number) => String(2100000000000000000n + BigInt(n));
+const TOKEN = 'test-bearer-token-do-not-leak';
 
-interface TweetSpec {
+interface PostSpec {
   id: string;
   author: string;
   text: string;
   parent?: string;
-  quoted?: TweetSpec;
-  note?: boolean;
+  conversation?: string;
+  quoted?: string;
+  note?: string;
   links?: Array<{ tco: string; url: string }>;
   photos?: string[];
   favs?: number;
-}
-
-function tweetJson(t: TweetSpec): Record<string, unknown> {
-  return {
-    __typename: 'Tweet',
-    id_str: t.id,
-    text: t.text,
-    created_at: 'Wed Jan 15 09:00:00 +0000 2026',
-    favorite_count: t.favs ?? 1,
-    user: { screen_name: t.author, name: t.author.toUpperCase() },
-    ...(t.parent ? { in_reply_to_status_id_str: t.parent } : {}),
-    ...(t.note ? { note_tweet: {} } : {}),
-    entities: { urls: (t.links ?? []).map((l) => ({ url: l.tco, expanded_url: l.url })) },
-    mediaDetails: (t.photos ?? []).map((url) => ({
-      type: 'photo',
-      media_url_https: url,
-      original_info: { width: 640, height: 480 },
-    })),
-    ...(t.quoted ? { quoted_tweet: tweetJson(t.quoted) } : {}),
-  };
-}
-
-/** A status page that lists other post IDs and, optionally, a note's full text. */
-function page(opts: { ids?: string[]; noteText?: string; links?: Array<{ tco: string; url: string }> } = {}): string {
-  return [
-    '<html><body><script>',
-    ...(opts.ids ?? []).map((id) => `{"rest_id":"${id}"}`),
-    opts.noteText ? `{"text":${JSON.stringify(opts.noteText)}}` : '',
-    ...(opts.links ?? []).map((l) => `{"expanded_url":"${l.url}","url":"${l.tco}"}`),
-    '</script></body></html>',
-  ].join('\n');
+  replies?: number;
+  article?: { title: string; preview: string; blocks?: string[] };
 }
 
 interface FakeWorld {
-  tweets?: TweetSpec[];
-  /** Unavailable via syndication (404 for every token). */
-  missing?: string[];
-  /** Keyed by `${author}/${id}`; a number is an HTTP error status. */
-  pages?: Record<string, string | number>;
-  fx?: Record<string, unknown>;
+  posts?: PostSpec[];
+  /** HTTP status for X API lookups of these IDs (e.g. 402), or for the search. */
+  xapiStatus?: Record<string, number>;
+  /** The first X API request answers 400 about tweet.fields, as if only the newer names worked. */
+  xapiNewNamesOnly?: boolean;
+  fx?: boolean;
+  /** fxtwitter's v2 endpoints fail; v1 still answers. */
+  fxV2Down?: boolean;
+  /** Posts oEmbed has no embed for (404). */
+  oembedMissing?: string[];
+  tco?: Record<string, string>;
   images?: Record<string, number>;
-  latencyMs?: number;
   files?: Record<string, number>;
 }
 
@@ -70,45 +48,162 @@ function makeX(t: TestContext, world: FakeWorld) {
   t.mock.method(globalThis, 'fetch', async () => {
     throw new Error('real network used');
   });
-  const tweets = new Map((world.tweets ?? []).map((tw) => [tw.id, tw]));
+  const posts = new Map((world.posts ?? []).map((p) => [p.id, p]));
   const requests: string[] = [];
-  const sleeps: number[] = [];
+  const calls: Array<{ url: string; options: SafeFetchOptions }> = [];
   const files = new Map<string, number>(Object.entries(world.files ?? {}));
   let now = 1_000_000;
-  const latency = world.latencyMs ?? 100;
 
-  const respond = (status: number, body: string | Buffer, contentType: string) => ({
+  const respond = (status: number, body: string | Buffer, contentType: string, headers: Record<string, string> = {}) => ({
     ok: status >= 200 && status < 300,
     status,
     finalUrl: '',
-    headers: new Headers({ 'content-type': contentType }),
+    headers: new Headers({ 'content-type': contentType, ...headers }),
     buffer: Buffer.isBuffer(body) ? body : Buffer.from(body),
+  });
+  const json = (status: number, body: unknown) => respond(status, JSON.stringify(body), 'application/json');
+
+  const userId = (author: string) => `u-${author}`;
+  const apiPost = (p: PostSpec, newNames: boolean) => {
+    const refs = [
+      ...(p.parent ? [{ type: 'replied_to', id: p.parent }] : []),
+      ...(p.quoted ? [{ type: 'quoted', id: p.quoted }] : []),
+    ];
+    const note = p.note ? { text: p.note, entities: { urls: [] } } : undefined;
+    return {
+      id: p.id,
+      text: p.text,
+      ...(newNames ? {} : { author_id: userId(p.author) }),
+      created_at: '2026-12-15T09:00:00.000Z',
+      conversation_id: p.conversation ?? p.id,
+      ...(refs.length ? (newNames ? { referenced_posts: refs } : { referenced_tweets: refs }) : {}),
+      entities: { urls: (p.links ?? []).map((l) => ({ url: l.tco, expanded_url: l.url })) },
+      ...(p.photos ? { attachments: { media_keys: p.photos.map((_, i) => `3_${p.id}_${i}`) } } : {}),
+      public_metrics: { like_count: p.favs ?? 1, reply_count: p.replies ?? 1 },
+      ...(note ? (newNames ? { note_post: note } : { note_tweet: note }) : {}),
+      ...(p.article ? { article: { title: p.article.title, preview_text: p.article.preview } } : {}),
+    };
+  };
+  /** The includes X sends with these posts: authors, photos, and the posts they reply to or quote. */
+  const includesFor = (found: PostSpec[], newNames: boolean) => {
+    const referenced = found
+      .flatMap((p) => [p.parent, p.quoted])
+      .filter((id): id is string => Boolean(id) && posts.has(id!))
+      .map((id) => posts.get(id)!);
+    const everyone = [...found, ...referenced];
+    const authors = [...new Set(everyone.map((p) => p.author))];
+    return {
+      users: authors.map((a) => ({ id: userId(a), username: a, name: a.toUpperCase() })),
+      media: everyone.flatMap((p) =>
+        (p.photos ?? []).map((url, i) => ({ media_key: `3_${p.id}_${i}`, type: 'photo', url, width: 640, height: 480 }))
+      ),
+      [newNames ? 'posts' : 'tweets']: referenced.map((p) => apiPost(p, newNames)),
+    };
+  };
+  const fxStatus = (p: PostSpec): Record<string, unknown> => ({
+    id: p.id,
+    text: p.note ?? p.text,
+    created_at: 'Mon Dec 15 09:00:00 +0000 2026',
+    likes: p.favs ?? 1,
+    author: { screen_name: p.author, name: p.author.toUpperCase() },
+    is_note_tweet: Boolean(p.note),
+    media: { photos: (p.photos ?? []).map((url) => ({ url, width: 800, height: 600 })) },
+    ...(p.parent ? { replying_to: { status: p.parent } } : {}),
+    ...(p.quoted && posts.has(p.quoted) ? { quote: fxStatus(posts.get(p.quoted)!) } : {}),
+    ...(p.article
+      ? {
+          article: {
+            title: p.article.title,
+            preview_text: p.article.preview,
+            content: { blocks: (p.article.blocks ?? []).map((text) => ({ text })) },
+          },
+        }
+      : {}),
   });
 
   const ports: XThreadPorts = {
-    http: async (url) => {
-      now += latency;
+    http: async (url, options) => {
+      now += 100;
+      calls.push({ url, options });
       const u = new URL(url);
-      if (u.hostname === 'cdn.syndication.twimg.com') {
-        const id = u.searchParams.get('id')!;
-        requests.push(`synd ${id}`);
-        const tw = tweets.get(id);
-        if (!tw || world.missing?.includes(id)) return respond(404, '', 'text/plain');
-        return respond(200, JSON.stringify(tweetJson(tw)), 'application/json');
-      }
-      if (u.hostname === 'x.com') {
-        const key = u.pathname.replace(/^\//, '').replace('/status/', '/');
-        requests.push(`page ${key}`);
-        const html = world.pages?.[key];
-        if (html === undefined) return respond(404, '', 'text/html');
-        if (typeof html === 'number') return respond(html, '', 'text/html');
-        return respond(200, html, 'text/html; charset=utf-8');
+      if (u.hostname === 'api.x.com') {
+        assert.equal(options.headers?.authorization, `Bearer ${TOKEN}`);
+        const newNames = u.searchParams.has('post.fields');
+        if (world.xapiNewNamesOnly && !newNames) {
+          requests.push('xapi 400');
+          return json(400, {
+            errors: [
+              {
+                parameters: { 'tweet.fields': ['note_tweet'] },
+                message: 'The `tweet.fields` query parameter value [note_tweet] is not one of [...]',
+              },
+            ],
+            title: 'Invalid Request',
+            detail: 'One or more parameters to your request was invalid.',
+          });
+        }
+        if (u.pathname === '/2/tweets/search/all') {
+          const query = u.searchParams.get('query')!;
+          requests.push(`xapi search ${query} since ${u.searchParams.get('start_time')}`);
+          if (world.xapiStatus?.search) {
+            return json(world.xapiStatus.search, { title: 'Too Many Requests', detail: 'Too Many Requests' });
+          }
+          const [, cid, from] = /conversation_id:(\d+) from:(\w+)/.exec(query)!;
+          const found = [...posts.values()].filter((p) => (p.conversation ?? p.id) === cid && p.author === from);
+          return json(200, {
+            data: found.map((p) => apiPost(p, newNames)),
+            includes: includesFor(found, newNames),
+            meta: { result_count: found.length },
+          });
+        }
+        const id = u.pathname.split('/').pop()!;
+        requests.push(`xapi ${id}`);
+        const status = world.xapiStatus?.[id];
+        if (status) {
+          return json(status, { title: 'Payment Required', detail: 'Your enrolled account does not have any credits.' });
+        }
+        const p = posts.get(id);
+        if (!p) return json(200, { errors: [{ title: 'Not Found Error', detail: `Could not find tweet with id: [${id}].` }] });
+        return json(200, { data: apiPost(p, newNames), includes: includesFor([p], newNames) });
       }
       if (u.hostname === 'api.fxtwitter.com') {
-        const id = u.pathname.split('/').pop()!;
-        requests.push(`fx ${id}`);
-        const body = world.fx?.[id];
-        return body ? respond(200, JSON.stringify(body), 'application/json') : respond(404, '', 'text/plain');
+        const parts = u.pathname.split('/').filter(Boolean);
+        if (!world.fx) return json(500, {});
+        if (parts[0] === '2') {
+          requests.push(`fx2 ${parts[1]} ${parts[2]}`);
+          if (world.fxV2Down) return json(503, {});
+          const p = posts.get(parts[2]);
+          if (!p) return json(404, { code: 404 });
+          const thread =
+            parts[1] === 'thread'
+              ? [...posts.values()].filter((o) => (o.conversation ?? o.id) === (p.conversation ?? p.id) && o.author === p.author)
+              : [];
+          return json(200, { code: 200, status: fxStatus(p), thread: thread.map(fxStatus) });
+        }
+        requests.push(`fx1 ${parts[0]} ${parts[2]}`);
+        const p = posts.get(parts[2]);
+        return p ? json(200, { code: 200, tweet: fxStatus(p) }) : json(404, { code: 404 });
+      }
+      if (u.hostname === 'publish.x.com') {
+        const id = u.searchParams.get('url')!.split('/').pop()!;
+        requests.push(`oembed ${id}`);
+        const p = posts.get(id);
+        if (!p || world.oembedMissing?.includes(id)) return respond(404, '', 'text/html');
+        const shown = (p.links ?? []).reduce((text, l) => text.replace(l.tco, `<a href="${l.tco}">${l.tco}</a>`), p.text);
+        const pics = (p.photos ?? []).map((_, i) => ` <a href="https://t.co/pic${i}">pic.twitter.com/pic${i}</a>`).join('');
+        return json(200, {
+          url: `https://x.com/${p.author}/status/${p.id}`,
+          author_name: p.author.toUpperCase(),
+          author_url: `https://x.com/${p.author}`,
+          html:
+            `<blockquote class="twitter-tweet" data-dnt="true"><p lang="ja" dir="ltr">${shown.replace(/\n/g, '<br>')}${pics}</p>` +
+            `&mdash; ${p.author.toUpperCase()} (@${p.author}) <a href="https://x.com/${p.author}/status/${p.id}?ref_src=twsrc%5Etfw">December 15, 2026</a></blockquote>\n`,
+        });
+      }
+      if (u.hostname === 't.co') {
+        requests.push(`tco ${u.pathname.slice(1)}`);
+        const target = world.tco?.[url];
+        return target ? respond(301, '', 'text/html', { location: target }) : respond(404, '', 'text/html');
       }
       if (u.hostname === 'pbs.twimg.com') {
         requests.push(`img ${u.pathname}?${u.searchParams.get('name')}`);
@@ -127,208 +222,216 @@ function makeX(t: TestContext, world: FakeWorld) {
     clock: {
       now: () => now,
       sleep: async (ms) => {
-        sleeps.push(ms);
         now += ms;
       },
     },
   };
   const run = (target: string, options: FetchXThreadOptions = {}) => fetchXThread(target, options, ports);
-  return { run, requests, sleeps, files };
+  return { run, requests, calls, files };
 }
 
-test('thread: walks up, follows self-replies page by page, files replies, completes a note and nested quotes', async (t) => {
-  const A1 = ID(101), A2 = ID(102), A3 = ID(103), B1 = ID(104), A4 = ID(105), Q1 = ID(50), Q2 = ID(40);
-  const q2: TweetSpec = { id: Q2, author: 'dave', text: 'the original idea' };
-  const q1: TweetSpec = { id: Q1, author: 'carol', text: 'commenting on it', quoted: q2 };
-  const gh = { tco: 'https://t.co/gh', url: 'https://github.com/alice/tool' };
-  const fx = makeX(t, {
-    tweets: [
-      { id: A1, author: 'alice', text: 'Thread start', photos: ['https://pbs.twimg.com/media/A1.jpg'] },
-      { id: A2, author: 'alice', text: 'second', parent: A1 },
-      { id: A3, author: 'alice', text: 'Long note start about MCP… https://t.co/n1', parent: A2, note: true },
-      { id: B1, author: 'bob', text: 'nice thread', parent: A2 },
-      { id: A4, author: 'alice', text: 'last one', parent: A3, quoted: q1 },
-      q1,
-      q2,
-    ],
-    pages: {
-      [`alice/${A2}`]: page({ ids: [A3, B1] }),
-      [`alice/${A3}`]: page({
-        ids: [A4],
-        noteText: 'Long note start about MCP and the rest of the very long note body continues here https://t.co/gh',
-        links: [gh],
-      }),
-      [`alice/${A4}`]: page(),
+const B = ID(100), A1 = ID(101), A2 = ID(102), C = ID(103), A3 = ID(104), A4 = ID(105), Q = ID(90);
+
+/** Alice answers Bob's post with a 3-post self-thread (A1 → A2 → A3); she also answers Carol on a side branch. */
+function threadWorld(): PostSpec[] {
+  return [
+    { id: B, author: 'bob', text: 'Bob asks about MCP', conversation: B },
+    {
+      id: A1,
+      author: 'alice',
+      text: 'Part 1 https://t.co/aaa',
+      parent: B,
+      conversation: B,
+      links: [{ tco: 'https://t.co/aaa', url: 'https://example.com/one' }],
     },
-  });
+    {
+      id: A2,
+      author: 'alice',
+      text: 'Part 2 (start), quoting',
+      parent: A1,
+      conversation: B,
+      quoted: Q,
+      photos: ['https://pbs.twimg.com/media/a2.jpg'],
+    },
+    { id: C, author: 'carol', text: 'Carol jumps in', parent: A2, conversation: B },
+    { id: A4, author: 'alice', text: 'Alice answers Carol', parent: C, conversation: B },
+    {
+      id: A3,
+      author: 'alice',
+      text: 'Part 3… https://t.co/n',
+      note: 'Part 3 in full, every word of it',
+      parent: A2,
+      conversation: B,
+      favs: 42,
+    },
+    { id: Q, author: 'dave', text: 'Dave was quoted' },
+  ];
+}
 
-  const res = await fx.run(`https://x.com/alice/status/${A2}?s=20`, { downloadMedia: true, mediaDir: '/media' });
+test('with an X API token: the self-thread from a conversation search, with its parent, quote, photo and long text', async (t) => {
+  const fx = makeX(t, { posts: threadWorld() });
+  const res = await fx.run(`https://x.com/alice/status/${A2}`, { xApiBearerToken: TOKEN });
 
-  assert.deepEqual(fx.requests, [
-    `synd ${A2}`,
-    `synd ${A1}`,
-    `page alice/${A2}`,
-    `synd ${A3}`,
-    `synd ${B1}`,
-    `page alice/${A3}`,
-    `synd ${A4}`,
-    `page alice/${A4}`,
-    `synd ${Q1}`,
-    `synd ${Q2}`,
-    'img /media/A1.jpg?small',
-  ]);
-  assert.equal(res.source, 'syndication');
-  assert.equal(res.canonicalUrl, `https://x.com/alice/status/${A2}`);
-  assert.deepEqual(res.posts.map((p) => p.id), [A1, A2, A3, A4]);
-  assert.deepEqual(res.replies.map((p) => p.id), [B1]);
-  assert.deepEqual(res.ancestors, []);
-  assert.deepEqual(res.quoted.map((q) => [q.id, q.quoteOf]), [[Q1, A4], [Q2, Q1]]);
-  assert.equal(
-    res.posts[2].text,
-    'Long note start about MCP and the rest of the very long note body continues here https://github.com/alice/tool'
-  );
+  assert.equal(res.source, 'x_api');
+  assert.deepEqual(res.posts.map((p) => p.id), [A1, A2, A3]);
+  assert.deepEqual(res.ancestors.map((p) => p.author), ['bob']);
+  assert.equal(res.posts[0].text, 'Part 1 https://example.com/one');
+  assert.equal(res.posts[1].media[0].url, 'https://pbs.twimg.com/media/a2.jpg');
+  assert.equal(res.posts[2].text, 'Part 3 in full, every word of it');
   assert.equal(res.posts[2].noteCompleted, true);
-  assert.deepEqual(res.externalLinks, ['https://github.com/alice/tool']);
-  assert.equal(res.posts[0].media[0].localPath, path.join('/media', A1, '1-small.jpg'));
-  assert.deepEqual([...fx.files.keys()], [path.join('/media', A1, '1-small.jpg')]);
-  assert.deepEqual(res.notes, ['the reply list only includes replies exposed without a login.']);
-  assert.deepEqual(res.diagnostics, {
-    chainOk: true,
-    startIncluded: true,
-    notesCompleted: 1,
-    tcoRemaining: 0,
-    startPageOk: true,
-    uncompletedLongform: 0,
-    elapsedMs: 1100,
-  });
-  assert.equal(res.suggestedDraft.title, '@alice：Thread start');
-  // Topic tags (MCP, ...) come from presets in services/capture.ts, not the fetcher.
-  assert.deepEqual(res.suggestedDraft.tags, ['GitHub']);
-  assert.ok(res.digest.startsWith(`[x-thread] @alice / 4 posts / root=${A1} / start=${A2}`));
-  assert.ok(res.digest.includes(`[x-thread] quoted by the thread (2):`));
-  assert.ok(res.digest.includes(`- ${B1} · @bob · `));
+  assert.equal(res.posts[2].favoriteCount, 42);
+  assert.deepEqual(res.quoted.map((q) => [q.author, q.text, q.quoteOf]), [['dave', 'Dave was quoted', A2]]);
+  assert.equal(res.canonicalUrl, `https://x.com/alice/status/${A2}`);
+  assert.deepEqual(res.externalLinks, ['https://example.com/one']);
+  assert.equal(res.diagnostics.chainOk, true);
+  assert.equal(res.diagnostics.notesCompleted, 1);
+
+  // One lookup and one search starting just before the conversation began; Bob's post came along as the one replied to.
+  assert.deepEqual(fx.requests.slice(0, 1), [`xapi ${A2}`]);
+  assert.match(fx.requests[1], new RegExp(`^xapi search conversation_id:${B} from:alice since \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$`));
+  assert.equal(fx.requests.length, 2, fx.requests.join(" / "));
+  assert.match(res.notes.at(-1)!, /^read via the X API \(\d+ post read\(s\) billed/);
+  assert.equal(JSON.stringify(res).includes(TOKEN), false, 'the token never appears in the result');
 });
 
-test('thread: a Japanese note that only lost its last link gets the link back', async (t) => {
-  const N = ID(150);
-  const body = '新しいモデルを公開しました！\n\n詳しくはブログをご覧ください！';
-  const blog = { tco: 'https://t.co/blog', url: 'https://example.com/blog/model' };
+test('X API: a root post without replies is read without searching, and the newer field names work too', async (t) => {
+  const P = ID(201);
   const fx = makeX(t, {
-    tweets: [{ id: N, author: 'alice', text: `${body} https://t.co/photo`, note: true }],
-    pages: { [`alice/${N}`]: page({ noteText: `${body}\n\n${blog.tco}`, links: [blog] }) },
+    posts: [{ id: P, author: 'alice', text: 'Solo, long…', note: 'Solo, long, and here is the rest', replies: 0 }],
+    xapiNewNamesOnly: true,
   });
-
-  const res = await fx.run(`https://x.com/alice/status/${N}`);
-
-  assert.equal(res.posts[0].text, `${body}\n\n${blog.url}`);
-  assert.equal(res.posts[0].noteCompleted, true);
-  assert.deepEqual(res.externalLinks, [blog.url]);
-  assert.equal(res.diagnostics.uncompletedLongform, 0);
+  const res = await fx.run(P, { xApiBearerToken: TOKEN });
+  assert.deepEqual(fx.requests, ['xapi 400', `xapi ${P}`]);
+  assert.equal(res.posts[0].author, 'alice', 'a lone user stands in for the missing author_id');
+  assert.equal(res.posts[0].text, 'Solo, long, and here is the rest');
 });
 
-test('thread: a reply to another author keeps that author as ancestors', async (t) => {
-  const A1 = ID(201), B1 = ID(202), B2 = ID(203);
-  const fx = makeX(t, {
-    tweets: [
-      { id: A1, author: 'alice', text: 'original post' },
-      { id: B1, author: 'bob', text: 'my take, part 1', parent: A1 },
-      { id: B2, author: 'bob', text: 'part 2', parent: B1 },
+test('X API out of credits: fxtwitter reads it when allowed, oEmbed otherwise, and the notes say why', async (t) => {
+  const P = ID(301);
+  const world: FakeWorld = {
+    posts: [
+      { id: P, author: 'alice', text: 'Hello https://t.co/abc', links: [{ tco: 'https://t.co/abc', url: 'https://example.com/a' }] },
     ],
-    pages: { [`bob/${B2}`]: page() },
-  });
+    xapiStatus: { [P]: 402 },
+    fx: true,
+    tco: { 'https://t.co/abc': 'https://example.com/a' },
+  };
+  const viaFx = await makeX(t, world).run(P, { xApiBearerToken: TOKEN, allowFxTwitterFallback: true });
+  assert.equal(viaFx.source, 'fxtwitter');
+  assert.equal(
+    viaFx.notes[0],
+    'X API: no credits left (402: Payment Required: Your enrolled account does not have any credits.); read another way instead.'
+  );
 
-  const res = await fx.run(`https://x.com/bob/status/${B2}`);
-
-  assert.deepEqual(res.posts.map((p) => p.id), [B1, B2]);
-  assert.deepEqual(res.ancestors.map((p) => p.id), [A1]);
-  assert.equal(res.author, 'bob');
-  assert.equal(res.suggestedDraft.author, '@bob');
-  assert.ok(res.digest.includes('[x-thread] parent context / ancestors (1):'));
-  assert.deepEqual(fx.requests, [`synd ${B2}`, `synd ${B1}`, `synd ${A1}`, `page bob/${B2}`]);
+  const viaOembed = await makeX(t, world).run(P, { xApiBearerToken: TOKEN });
+  assert.equal(viaOembed.source, 'oembed');
+  assert.equal(viaOembed.posts[0].text, 'Hello https://example.com/a');
+  assert.match(viaOembed.digest, /X API: no credits left/);
+  assert.equal(JSON.stringify(viaOembed).includes(TOKEN), false);
 });
 
-test('an unavailable start post is an error, or the fxtwitter result when the fallback is allowed', async (t) => {
-  const S = ID(301);
-  const fx = makeX(t, {
-    tweets: [{ id: S, author: 'alice', text: 'deleted?' }],
-    missing: [S],
-    fx: { [S]: { tweet: { id: S, author: { screen_name: 'alice', name: 'A' }, text: 'via fx https://example.com/x', likes: 5 } } },
-  });
-
-  await assert.rejects(fx.run(S), new RegExp(`Start post ${S} unavailable via syndication \\({"__status":404}\\)`));
-  await assert.rejects(fx.run(S, { mode: 'post' }), new RegExp(`^Error: Post ${S} unavailable`));
-  assert.equal(fx.requests.filter((r) => r === `synd ${S}`).length, 4, 'computed token, then token=0, per call');
-
-  const res = await fx.run(`https://x.com/alice/status/${S}`, { allowFxTwitterFallback: true });
-  assert.equal(res.source, 'fxtwitter_fallback');
-  assert.equal(res.posts[0].text, 'via fx https://example.com/x');
-  assert.equal(res.posts[0].favoriteCount, 5);
-  assert.deepEqual(res.externalLinks, ['https://example.com/x']);
-  assert.match(res.notes[0], /api\.fxtwitter\.com fallback/);
-  assert.equal(fx.requests.at(-1), `fx ${S}`);
+test('X API: a failed thread search keeps the start post and says the thread is incomplete', async (t) => {
+  const fx = makeX(t, { posts: threadWorld(), xapiStatus: { search: 429 } });
+  const res = await fx.run(A2, { xApiBearerToken: TOKEN });
+  assert.deepEqual(res.posts.map((p) => p.id), [A2]);
+  assert.equal(res.diagnostics.chainOk, false);
+  assert.match(res.notes[0], /^X API: the rest of the thread could not be read \(rate limited \(429/);
 });
 
-test('post mode fetches only the one post and flags long-form text as possibly truncated', async (t) => {
-  const P = ID(401);
-  const fx = makeX(t, {
-    tweets: [{ id: P, author: 'alice', text: 'A note… https://t.co/x', note: true, parent: ID(400) }],
-  });
-  const res = await fx.run(P, { mode: 'post' });
-  assert.deepEqual(fx.requests, [`synd ${P}`]);
-  assert.equal(res.posts.length, 1);
-  assert.equal(res.diagnostics.uncompletedLongform, 1);
-  assert.equal(res.diagnostics.tcoRemaining, 1);
-  assert.match(res.notes[0], /long-form post: text may be truncated in post mode/);
+test('fxtwitter (no token): the whole self-thread from /2/thread, with photos, quote and article text', async (t) => {
+  const art = ID(400);
+  const posts = threadWorld();
+  posts.push({ id: art, author: 'erin', text: 'https://t.co/art', article: { title: 'My article', preview: 'Preview', blocks: ['Para one', 'Para two'] } });
+  const fx = makeX(t, { posts, fx: true });
+
+  const res = await fx.run(`https://x.com/alice/status/${A2}`, { allowFxTwitterFallback: true });
+  assert.equal(res.source, 'fxtwitter');
+  assert.deepEqual(fx.requests, [`fx2 thread ${A2}`]);
+  // fxtwitter's /2/thread decides what the thread is; here the fake gives all of Alice's posts in it.
+  assert.deepEqual(res.posts.map((p) => p.id), [A1, A2, A3, A4]);
+  assert.equal(res.posts[1].media[0].width, 800);
+  assert.equal(res.quoted[0].author, 'dave');
+  assert.match(res.notes.at(-1)!, /api\.fxtwitter\.com/);
+
+  const article = await fx.run(art, { allowFxTwitterFallback: true, mode: 'post' });
+  assert.equal(fx.requests.at(-1), `fx2 status ${art}`);
+  assert.equal(article.posts[0].text, '# My article\n\nPara one\n\nPara two');
+  assert.equal(article.posts[0].noteCompleted, true);
 });
 
-test('an unreachable status page is retried with growing waits on the clock port', async (t) => {
-  const S = ID(501);
-  const fx = makeX(t, {
-    tweets: [{ id: S, author: 'alice', text: 'solo' }],
-    pages: { [`alice/${S}`]: 503 },
-  });
-  const res = await fx.run(S);
-  assert.deepEqual(fx.sleeps, [1200, 2400, 3600]);
-  assert.equal(fx.requests.filter((r) => r.startsWith('page')).length, 4);
-  assert.equal(res.diagnostics.startPageOk, false);
-  assert.match(res.notes[0], /the start post page could not be fetched/);
+test('fxtwitter v2 down: v1 gives the one post, and thread mode says the rest is missing', async (t) => {
+  const fx = makeX(t, { posts: threadWorld(), fx: true, fxV2Down: true });
+  const res = await fx.run(`https://x.com/alice/status/${A2}`, { allowFxTwitterFallback: true });
+  assert.deepEqual(fx.requests, [`fx2 thread ${A2}`, `fx1 alice ${A2}`]);
+  assert.deepEqual(res.posts.map((p) => p.id), [A2]);
+  assert.equal(res.diagnostics.chainOk, false);
+  assert.equal(res.notes[0], 'fxtwitter returned the one post only, without the rest of the thread.');
 });
 
-test('the total timeout stops the walk early and says so', async (t) => {
-  const P = ID(601), S = ID(602), C = ID(603);
+test('oEmbed (nothing set up): the text with resolved links, and notes on what it leaves out', async (t) => {
+  const P = ID(501);
   const fx = makeX(t, {
-    latencyMs: 3000,
-    tweets: [
-      { id: P, author: 'alice', text: 'root' },
-      { id: S, author: 'alice', text: 'start', parent: P },
-      { id: C, author: 'alice', text: 'continuation', parent: S },
+    posts: [
+      {
+        id: P,
+        author: 'alice',
+        text: '新しいモデル\n詳しくは https://t.co/blog へ。続きは…',
+        links: [{ tco: 'https://t.co/blog', url: 'https://example.com/blog' }],
+        photos: ['https://pbs.twimg.com/media/x.jpg'],
+      },
     ],
-    pages: { [`alice/${S}`]: page({ ids: [C] }) },
+    tco: { 'https://t.co/blog': 'https://example.com/blog' },
   });
-  const res = await fx.run(S, { totalTimeoutMs: 5000 });
-  assert.deepEqual(fx.requests, [`synd ${S}`, `synd ${P}`]);
-  assert.deepEqual(res.posts.map((p) => p.id), [P, S]);
-  assert.deepEqual(res.notes.slice(0, 2), [
-    'fetch stopped early after reaching total timeout (5000ms); some continuations, quotes, or long-form text may be incomplete.',
-    'the start post page could not be fetched, so continuations, replies, and long-form completion may be missing.',
+  const res = await fx.run(P);
+  assert.equal(res.source, 'oembed');
+  assert.deepEqual(fx.requests, [`oembed ${P}`, 'tco blog']);
+  const tco = fx.calls.find((c) => c.url === 'https://t.co/blog')!;
+  assert.equal(tco.options.stopAtRedirect, true, 'only the redirect is read, not the page behind it');
+  const post = res.posts[0];
+  assert.equal(post.text, '新しいモデル\n詳しくは https://example.com/blog へ。続きは…');
+  assert.equal(post.author, 'alice');
+  assert.equal(post.authorName, 'ALICE');
+  assert.equal(post.sourceDate, '2026-12-15');
+  assert.equal(post.isNote, true);
+  assert.deepEqual(post.media, []);
+  assert.deepEqual(res.externalLinks, ['https://example.com/blog']);
+  assert.equal(res.diagnostics.chainOk, false, 'thread mode cannot know the rest of the thread');
+  assert.deepEqual(res.notes, [
+    'read via X oEmbed (text only): photos, the rest of the thread and quoted posts are not included. Turn on fxtwitter or set an X API token to get them.',
+    'the post has 1 photo(s), which oEmbed does not include.',
+    'the post is long and oEmbed cut it short.',
   ]);
-  assert.equal(res.diagnostics.elapsedMs, 6000);
+  assert.equal(res.suggestedDraft.author, '@alice');
+  assert.equal(res.suggestedDraft.sourceDate, '2026-12-15');
+});
+
+test('a post no route can read is one error that lists every reason', async (t) => {
+  const P = ID(601);
+  const fx = makeX(t, { posts: [], fx: true });
+  await assert.rejects(fx.run(P, { xApiBearerToken: TOKEN, allowFxTwitterFallback: true }), (err: Error) => {
+    assert.ok(err.message.startsWith(`Post ${P} could not be read from X (X API: post ${P} is not available (Not Found Error: Could not find tweet with id: [${P}].); fxtwitter: `));
+    assert.match(err.message, /; oEmbed: HTTP 404\)$/);
+    assert.equal(err.message.includes(TOKEN), false);
+    return true;
+  });
+  await assert.rejects(fx.run('not a post'), /Not an X status URL or post ID/);
 });
 
 test('media goes through the fs port: existing files are reused, failures counted, 20 files at most', async (t) => {
   const P = ID(701);
   const photos = Array.from({ length: 23 }, (_, i) => `https://pbs.twimg.com/media/p${i + 1}.jpg`);
   const fx = makeX(t, {
-    tweets: [{ id: P, author: 'alice', text: 'album', photos }],
+    posts: [{ id: P, author: 'alice', text: 'album', photos }],
+    fx: true,
     images: { '/media/p2.jpg': 404 },
     files: { [path.join('/m', P, '1-small.jpg')]: 10, [path.join('/m', P, '3-small.jpg')]: 0 },
   });
-  const res = await fx.run(P, { mode: 'post', downloadMedia: true, mediaDir: '/m' });
+  const res = await fx.run(P, { mode: 'post', allowFxTwitterFallback: true, downloadMedia: true, mediaDir: '/m' });
   const media = res.posts[0].media;
   assert.equal(fx.requests.includes('img /media/p1.jpg?small'), false, 'an existing non-empty file is not fetched again');
   assert.equal(fx.requests.includes('img /media/p3.jpg?small'), true, 'an empty file is fetched again');
   assert.equal(media[1].localPath, undefined);
   assert.equal(media.filter((m) => m.localPath).length, 20);
   assert.equal(media[21].localPath, undefined);
-  assert.deepEqual(res.notes, ['media download stopped after 20 files (run cap).', '1 image(s) could not be downloaded.']);
+  assert.deepEqual(res.notes.slice(-2), ['media download stopped after 20 files (run cap).', '1 image(s) could not be downloaded.']);
 });

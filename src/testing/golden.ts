@@ -145,6 +145,7 @@ export function createTestConfig(overrides: Partial<AppConfig> = {}): AppConfig 
     allowedOrigins: [],
     allowUnauthenticatedLan: false,
     allowFxTwitterFallback: false,
+    xApiBearerToken: '',
     presetsPath: EXAMPLE_PRESETS_PATH,
     fetchImages: false,
     briefDecisionStaleDays: 90,

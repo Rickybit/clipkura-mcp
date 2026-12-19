@@ -33,6 +33,7 @@ function createTestContext(overrides: Partial<AppConfig> = {}, seedDb = true, de
     allowedOrigins: [],
     allowUnauthenticatedLan: false,
     allowFxTwitterFallback: false,
+    xApiBearerToken: '',
     presetsPath: EXAMPLE_PRESETS_PATH,
     fetchImages: false,
     briefDecisionStaleDays: 90,
@@ -309,6 +310,7 @@ test('Safe bind startup guard blocks unauthenticated non-loopback binds', () => 
     allowedOrigins: [],
     allowUnauthenticatedLan: false,
     allowFxTwitterFallback: false,
+    xApiBearerToken: '',
     presetsPath: EXAMPLE_PRESETS_PATH,
     fetchImages: false,
     briefDecisionStaleDays: 90,
@@ -753,6 +755,45 @@ test('Web capture keeps rawMetadata: /api/fetch returns it, POST /api/items stor
     assert.deepEqual(summary.rawMetadata, expectedMeta);
     assert.equal(summary.alreadySavedInVault?.id, saved.item.id);
     assert.equal(requested.length, 3);
+  } finally {
+    cleanup();
+  }
+});
+
+test('X fetch settings: /api/fetch/status names the routes without the token, and /api/fetch passes them on', async () => {
+  const token = 'status-test-bearer-token';
+  const seen: Array<Record<string, unknown>> = [];
+  const { app, cleanup } = createTestContext({ xApiBearerToken: token, allowFxTwitterFallback: true }, false, {
+    fetchTarget: async (_target, options) => {
+      seen.push({ ...options });
+      throw new Error('stop here');
+    },
+  });
+  try {
+    const statusRes = await app.request('/api/fetch/status');
+    assert.equal(statusRes.status, 200);
+    const statusText = await statusRes.text();
+    assert.deepEqual(JSON.parse(statusText), { xApi: true, fxtwitter: true });
+    assert.equal(statusText.includes(token), false);
+
+    const post = (body: Record<string, unknown>) =>
+      app.request('/api/fetch', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ url: 'https://x.com/a/status/1', ...body }),
+      });
+    // Left out, the server's setting applies; sent, the dialog's choice wins. The token goes to the fetcher only.
+    const failed = await post({});
+    assert.equal(failed.status, 422);
+    assert.equal((await failed.text()).includes(token), false);
+    await post({ allowFxTwitterFallback: false });
+    assert.deepEqual(
+      seen.map((o) => [o.xApiBearerToken, o.allowFxTwitterFallback]),
+      [
+        [token, true],
+        [token, false],
+      ]
+    );
   } finally {
     cleanup();
   }

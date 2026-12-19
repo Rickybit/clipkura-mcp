@@ -4,6 +4,8 @@ import type { ProjectIconName, ProjectIconSource } from './core/projectIcons.js'
 export type { ProjectOrigin } from './core/aiProjects.js';
 import type { FetchedTarget } from './fetchers/types.js';
 
+export type { XFetchSource } from './fetchers/types.js';
+
 export type ItemKind = 'tweet' | 'article' | 'idea';
 
 export type ItemStatus = 'inbox' | 'active' | 'reference' | 'done' | 'archived';
@@ -401,6 +403,14 @@ export interface SearchItemsResult {
 
 /** keyword: full-text match (the default). semantic: AI search, ranked by closeness in meaning. */
 export type SearchMode = 'keyword' | 'semantic';
+
+/** GET /api/fetch/status: which ways of reading X posts this server is set up for (never the token itself). */
+export interface XFetchStatus {
+  /** X_API_BEARER_TOKEN is set: the official X API is tried first. */
+  xApi: boolean;
+  /** ALLOW_FXTWITTER_FALLBACK=true: api.fxtwitter.com is tried next by default. */
+  fxtwitter: boolean;
+}
 
 /** GET /api/embeddings/status: whether AI search is on, and how far the vectors are. */
 export interface EmbeddingStatus {

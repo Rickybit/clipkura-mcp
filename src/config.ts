@@ -360,6 +360,8 @@ export interface AppConfig {
   allowedOrigins: string[];
   allowUnauthenticatedLan: boolean;
   allowFxTwitterFallback: boolean;
+  /** X API bearer token (X_API_BEARER_TOKEN); empty means the X API is not used. Never sent to clients. */
+  xApiBearerToken: string;
   /** Optional presets file (starter projects, role rules); absent means built-in defaults. */
   presetsPath: string;
   /** Download the images of saved posts and pages (FETCH_IMAGES, default on). */
@@ -382,6 +384,7 @@ export function getConfig(): AppConfig {
   const allowedOrigins = parseCsvEnv(process.env.ALLOWED_ORIGINS);
   const allowUnauthenticatedLan = parseBoolEnv(process.env.ALLOW_UNAUTHENTICATED_LAN, false);
   const allowFxTwitterFallback = parseBoolEnv(process.env.ALLOW_FXTWITTER_FALLBACK, false);
+  const xApiBearerToken = process.env.X_API_BEARER_TOKEN?.trim() || '';
   const presetsPath = path.resolve(PACKAGE_ROOT, process.env.VAULT_PRESETS_PATH?.trim() || './data/presets.json');
   const fetchImages = parseBoolEnv(process.env.FETCH_IMAGES, true);
   const briefDecisionStaleDays = parseIntEnv(process.env.BRIEF_DECISION_STALE_DAYS, 90, 0, 3650);
@@ -395,6 +398,7 @@ export function getConfig(): AppConfig {
     allowedOrigins,
     allowUnauthenticatedLan,
     allowFxTwitterFallback,
+    xApiBearerToken,
     presetsPath,
     fetchImages,
     briefDecisionStaleDays,
@@ -402,5 +406,16 @@ export function getConfig(): AppConfig {
     embedding: getEmbeddingConfig(),
     share: getShareConfig(),
     recommend: getRecommendConfig(),
+  };
+}
+
+/** The X routes a fetch may use, as the server is set up (see fetchers/x-thread.ts). */
+export function xFetchOptions(config: Pick<AppConfig, 'allowFxTwitterFallback' | 'xApiBearerToken'>): {
+  allowFxTwitterFallback: boolean;
+  xApiBearerToken?: string;
+} {
+  return {
+    allowFxTwitterFallback: config.allowFxTwitterFallback,
+    ...(config.xApiBearerToken ? { xApiBearerToken: config.xApiBearerToken } : {}),
   };
 }

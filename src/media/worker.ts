@@ -27,6 +27,8 @@ export interface MediaWorkerOptions {
   /** Pause between items, to stay polite to X and other sites during a backfill. */
   delayBetweenItemsMs?: number;
   allowFxTwitterFallback?: boolean;
+  /** Set, X posts saved without their photo URLs are read again through the X API (billed per post). */
+  xApiBearerToken?: string;
   fetchTarget?: FetchTarget;
   http?: ImageHttp;
   log?: (message: string) => void;
@@ -152,6 +154,7 @@ export class MediaWorker {
         const fetched = await fetchTarget(item.url, {
           mode: 'post',
           allowFxTwitterFallback: this.options.allowFxTwitterFallback,
+          xApiBearerToken: this.options.xApiBearerToken,
           totalTimeoutMs: 60_000,
         });
         candidates = collectFetchedImages(fetched);

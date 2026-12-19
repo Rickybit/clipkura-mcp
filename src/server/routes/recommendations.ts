@@ -6,6 +6,7 @@
  * POST .../run starts it in the background and the client polls GET.
  */
 import type { Hono } from 'hono';
+import { xFetchOptions } from '../../config.js';
 import { keywordsFromTags, resolveAccounts, STATE_KEYWORDS_AT, STATE_KEYWORDS_BY } from '../../recommend/run.js';
 import { saveRecommendation } from '../../recommend/save.js';
 import { Recommender } from '../../recommend/service.js';
@@ -62,7 +63,7 @@ export function registerRecommendationRoutes(app: Hono, { repo, config, deps }: 
     const body = await parseBodyWithSchema(c, SaveRecommendationBodySchema, MAX_JSON_BODY_BYTES);
     const outcome = await saveRecommendation(repo, id, {
       projectSlug: body.projectSlug ?? null,
-      allowFxTwitterFallback: config.allowFxTwitterFallback,
+      ...xFetchOptions(config),
       fetchTarget: deps.fetchTarget,
     });
     switch (outcome.status) {

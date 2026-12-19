@@ -131,6 +131,7 @@ test('REST: saving an item clears the sample, and importing the sample into an o
     allowedOrigins: [],
     allowUnauthenticatedLan: false,
     allowFxTwitterFallback: false,
+    xApiBearerToken: '',
     presetsPath: EXAMPLE_PRESETS_PATH,
     fetchImages: false,
     briefDecisionStaleDays: 90,

@@ -1,14 +1,17 @@
 /**
- * api.fxtwitter.com: the opt-in fallback when syndication cannot return the
- * start post. It gives one post (and its quote) with no thread traversal.
+ * The api.fxtwitter.com route (opt-in, ALLOW_FXTWITTER_FALLBACK). fxtwitter is
+ * a third-party service that reads X for you; it returns photos, long text,
+ * articles, quotes and, with /2/thread, the author's whole self-thread. It
+ * sees which post was asked for, which is why it is off unless allowed.
  */
 import { decodeBufferText } from '../ssrf.js';
 import type { FetchedQuotedPost, FetchedTweetPost, TweetMediaItem, XThreadResult } from '../types.js';
-import { DEFAULT_FETCH_MAX_BYTES, SYND_TIMEOUT_MS, USER_AGENT } from './constants.js';
-import { buildSuggestedDraft, countTcoLinks, extractExternalUrls, renderDigest } from './digest.js';
-import { downloadPostMedia } from './media.js';
-import { parseSourceDate, postUrl, withMediaSize } from './posts.js';
+import { DEFAULT_FETCH_MAX_BYTES, REQUEST_TIMEOUT_MS, USER_AGENT } from './constants.js';
+import { compareSnowflake, parseSourceDate, photoItem, postUrl } from './posts.js';
+import { buildResult } from './result.js';
 import type { XFetchRun } from './run.js';
+
+const FX_BASE = 'https://api.fxtwitter.com';
 
 interface FxPhoto {
   url?: unknown;
@@ -21,155 +24,173 @@ interface FxArticle {
   content?: { blocks?: Array<{ text?: unknown } | null> };
 }
 
-interface FxPost {
+/** A post as fxtwitter's v2 (status, thread) and v1 (tweet) answers give it. */
+interface FxStatus {
   id?: string | number;
   author?: { screen_name?: string; name?: string };
   created_at?: string;
   likes?: number;
   text?: string;
   is_note_tweet?: unknown;
-  article?: FxArticle;
-  media?: { photos?: FxPhoto[] };
+  article?: FxArticle | null;
+  media?: { photos?: FxPhoto[] } | null;
+  quote?: FxStatus | null;
+  /** v2 */
+  replying_to?: { status?: string | null } | null;
+  /** v1 */
+  replying_to_status?: string | null;
 }
 
-interface FxTweet extends FxPost {
-  replying_to_status?: string;
-  quote?: FxPost;
+export class FxTwitterError extends Error {}
+
+function photosOf(s: FxStatus): TweetMediaItem[] {
+  return (s.media?.photos || []).filter((p) => p?.url).map((p) => photoItem(String(p.url), p.width, p.height));
 }
 
-function fxPhotos(photos: FxPhoto[] | undefined): TweetMediaItem[] {
-  return (photos || []).map((p) => {
-    const urlStr = String(p.url);
+function textOf(s: FxStatus): { text: string; articleTitle: string | null; articleComplete: boolean } {
+  const articleTitle = s.article?.title || null;
+  const blocks = s.article?.content?.blocks;
+  if (s.article && Array.isArray(blocks)) {
+    const body = blocks.map((b) => (b?.text ? String(b.text) : '')).filter(Boolean);
     return {
-      type: 'photo' as const,
-      url: urlStr,
-      mediumUrl: withMediaSize(urlStr, 'medium'),
-      width: typeof p.width === 'number' ? p.width : undefined,
-      height: typeof p.height === 'number' ? p.height : undefined,
+      text: [articleTitle ? `# ${articleTitle}` : '', ...body].filter(Boolean).join('\n\n'),
+      articleTitle,
+      articleComplete: true,
     };
-  });
+  }
+  return { text: s.text || '', articleTitle, articleComplete: false };
 }
 
-/** The fallback result, or null when fxtwitter fails too (any error). */
+function toPost(s: FxStatus, authorHint: string | null): FetchedTweetPost {
+  const author = s.author?.screen_name || authorHint || '?';
+  const id = String(s.id);
+  const { text, articleTitle, articleComplete } = textOf(s);
+  const isArticle = Boolean(s.article);
+  const isNote = Boolean(s.is_note_tweet);
+  return {
+    id,
+    author,
+    authorName: s.author?.name,
+    createdAt: s.created_at || null,
+    sourceDate: parseSourceDate(s.created_at),
+    favoriteCount: typeof s.likes === 'number' ? s.likes : null,
+    text,
+    isNote,
+    isArticle,
+    articleTitle,
+    // fxtwitter gives a long post's whole text; an article only with its blocks.
+    noteCompleted: isArticle ? articleComplete : isNote,
+    parent: s.replying_to?.status || s.replying_to_status || null,
+    url: postUrl(author, id),
+    media: photosOf(s),
+  };
+}
+
+function toQuoted(q: FxStatus, quoteOf: string): FetchedQuotedPost {
+  const p = toPost(q, null);
+  return {
+    id: p.id,
+    author: p.author,
+    createdAt: p.createdAt,
+    favoriteCount: p.favoriteCount,
+    text: p.text,
+    isNote: p.isNote,
+    isArticle: p.isArticle,
+    articleTitle: p.articleTitle,
+    quoteOf,
+    url: p.url,
+    media: p.media,
+  };
+}
+
+async function getJson(run: XFetchRun, url: string): Promise<unknown> {
+  if (run.isTimedOut()) throw new FxTwitterError('the fetch ran out of time');
+  let res;
+  try {
+    res = await run.ports.http(url, {
+      headers: { 'user-agent': USER_AGENT, accept: 'application/json' },
+      timeoutMs: run.budgetMs(REQUEST_TIMEOUT_MS),
+      maxBytes: DEFAULT_FETCH_MAX_BYTES,
+    });
+  } catch (err) {
+    throw new FxTwitterError(`request failed (${err instanceof Error ? err.message : String(err)})`);
+  }
+  if (!res.ok) throw new FxTwitterError(`HTTP ${res.status}`);
+  try {
+    return JSON.parse(decodeBufferText(res.buffer, res.headers.get('content-type') || ''));
+  } catch {
+    throw new FxTwitterError('the answer was not JSON');
+  }
+}
+
+/**
+ * v2: /2/thread/<id> (the author's self-thread) or /2/status/<id>. A post in
+ * the thread that fxtwitter cannot show comes as a tombstone without an id,
+ * and the thread it gives stops there: `unavailable` counts them.
+ */
+async function readV2(
+  run: XFetchRun,
+  postId: string,
+  mode: 'thread' | 'post'
+): Promise<{ statuses: FxStatus[]; unavailable: number }> {
+  const data = (await getJson(run, `${FX_BASE}/2/${mode === 'thread' ? 'thread' : 'status'}/${postId}`)) as {
+    status?: FxStatus | null;
+    thread?: Array<(FxStatus & { type?: string }) | null> | null;
+  } | null;
+  const thread = data?.thread ?? [];
+  const statuses = [...thread, data?.status].filter((s): s is FxStatus => Boolean(s?.id));
+  if (!statuses.some((s) => String(s.id) === postId)) throw new FxTwitterError(`post ${postId} not in the answer`);
+  const unavailable = thread.filter((s) => s && !s.id && s.type === 'tombstone').length;
+  return { statuses, unavailable };
+}
+
+/** v1: /<user>/status/<id>, the one post. */
+async function readV1(run: XFetchRun, postId: string, authorHint: string | null): Promise<FxStatus[]> {
+  const data = (await getJson(run, `${FX_BASE}/${encodeURIComponent(authorHint || 'i')}/status/${postId}`)) as {
+    tweet?: FxStatus | null;
+  } | null;
+  if (!data?.tweet?.id) throw new FxTwitterError(`post ${postId} not in the answer`);
+  return [data.tweet];
+}
+
+/** The post or its self-thread via fxtwitter; throws FxTwitterError when neither API version answers. */
 export async function fetchViaFxTwitter(
   run: XFetchRun,
   postId: string,
-  authorHint: string | null
-): Promise<XThreadResult | null> {
-  const remainingMs = run.deadline - run.ports.clock.now();
-  if (remainingMs <= 0) return null;
-
-  const userSeg = authorHint || 'i';
-  const url = `https://api.fxtwitter.com/${encodeURIComponent(userSeg)}/status/${postId}`;
+  authorHint: string | null,
+  mode: 'thread' | 'post'
+): Promise<XThreadResult> {
+  const notes: string[] = [];
+  let statuses: FxStatus[];
+  let chainOk = true;
   try {
-    const res = await run.ports.http(url, {
-      headers: { 'user-agent': USER_AGENT, accept: 'application/json' },
-      timeoutMs: Math.min(SYND_TIMEOUT_MS, remainingMs),
-      maxBytes: DEFAULT_FETCH_MAX_BYTES,
-    });
-    if (!res.ok) return null;
-    const rawText = decodeBufferText(res.buffer, res.headers.get('content-type') || '');
-    const data = JSON.parse(rawText) as { tweet?: FxTweet } | null;
-    const tw = data?.tweet;
-    if (!tw || !tw.id) return null;
-
-    const author = tw.author?.screen_name || authorHint || '?';
-    const createdAt = tw.created_at || null;
-    const sourceDate = parseSourceDate(createdAt);
-    const articleTitle = tw.article?.title || null;
-    const articleBlocks = tw.article?.content?.blocks;
-    const text = articleBlocks
-      ? [
-          articleTitle ? `# ${articleTitle}` : '',
-          ...articleBlocks.map((b) => (b?.text ? String(b.text) : '')).filter(Boolean),
-        ]
-          .filter(Boolean)
-          .join('\n\n')
-      : tw.text || '';
-
-    const media = fxPhotos(tw.media?.photos);
-
-    const post: FetchedTweetPost = {
-      id: String(tw.id),
-      author,
-      authorName: tw.author?.name,
-      createdAt,
-      sourceDate,
-      favoriteCount: typeof tw.likes === 'number' ? tw.likes : null,
-      text,
-      isNote: Boolean(tw.is_note_tweet),
-      isArticle: Boolean(tw.article),
-      articleTitle,
-      noteCompleted: true,
-      parent: tw.replying_to_status || null,
-      url: postUrl(author, String(tw.id)),
-      media,
-    };
-
-    const quoted: FetchedQuotedPost[] = [];
-    const quote = tw.quote;
-    if (quote?.id) {
-      const qAuthor = quote.author?.screen_name || '?';
-      quoted.push({
-        id: String(quote.id),
-        author: qAuthor,
-        createdAt: quote.created_at || null,
-        favoriteCount: typeof quote.likes === 'number' ? quote.likes : null,
-        text: quote.text || '',
-        isNote: Boolean(quote.is_note_tweet),
-        isArticle: Boolean(quote.article),
-        articleTitle: quote.article?.title || null,
-        quoteOf: post.id,
-        url: postUrl(qAuthor, String(quote.id)),
-        media: fxPhotos(quote.media?.photos),
-      });
+    const v2 = await readV2(run, postId, mode);
+    statuses = v2.statuses;
+    if (v2.unavailable > 0) {
+      chainOk = false;
+      notes.push(
+        `fxtwitter could not show ${v2.unavailable} post(s) of the thread (deleted, protected or otherwise unavailable); the thread may go on past them.`
+      );
     }
-
-    const externalLinks = extractExternalUrls([post.text, ...quoted.map((q) => q.text)]);
-    const notes = [
-      'Fetched via api.fxtwitter.com fallback because cdn.syndication.twimg.com was unavailable. Full self-reply thread traversal may be limited.',
-    ];
-
-    if (run.options.downloadMedia && run.options.mediaDir) {
-      const mediaNotes = await downloadPostMedia(run.ports, [post, ...quoted], run.options.mediaDir, run.deadline);
-      notes.push(...mediaNotes);
+  } catch (v2Error) {
+    try {
+      statuses = await readV1(run, postId, authorHint);
+    } catch (v1Error) {
+      const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
+      throw new FxTwitterError(`${why(v2Error)}; v1: ${why(v1Error)}`);
     }
-
-    const digest = renderDigest({
-      startId: postId,
-      posts: [post],
-      ancestors: [],
-      replies: [],
-      quoted,
-      notes,
-    });
-
-    return {
-      source: 'fxtwitter_fallback',
-      startId: postId,
-      rootId: post.id,
-      author: post.author,
-      canonicalUrl: post.url,
-      posts: [post],
-      ancestors: [],
-      replies: [],
-      quoted,
-      externalLinks,
-      excluded: 0,
-      notes,
-      digest,
-      diagnostics: {
-        chainOk: true,
-        startIncluded: true,
-        notesCompleted: 1,
-        tcoRemaining: countTcoLinks(digest),
-        startPageOk: false,
-        uncompletedLongform: 0,
-        elapsedMs: run.elapsedMs(),
-      },
-      suggestedDraft: buildSuggestedDraft([post], quoted, [], externalLinks),
-    };
-  } catch {
-    return null;
+    if (mode === 'thread') {
+      chainOk = false;
+      notes.push('fxtwitter returned the one post only, without the rest of the thread.');
+    }
   }
+
+  const byId = new Map<string, FxStatus>();
+  for (const s of statuses) byId.set(String(s.id), s);
+  const ordered = [...byId.values()].sort((a, b) => compareSnowflake(String(a.id), String(b.id)));
+  const posts = ordered.map((s) => toPost(s, authorHint));
+  const quoted = ordered.flatMap((s) => (s.quote?.id ? [toQuoted(s.quote, String(s.id))] : []));
+  notes.push('read via api.fxtwitter.com (a third-party service, which sees which post was asked for).');
+
+  return buildResult(run, { source: 'fxtwitter', startId: postId, posts, quoted, notes, chainOk });
 }

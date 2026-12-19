@@ -169,7 +169,7 @@ test('fetchForCapture matches the vault and returns the rawMetadata to save (web
 
 test('fetchForCapture adds the presets\' tweet tags after the fetcher\'s own, for X posts only', async () => {
   const xResult = {
-    source: 'syndication',
+    source: 'oembed',
     canonicalUrl: 'https://x.com/u/status/1800000000000000001',
     posts: [],
     ancestors: [],
@@ -207,7 +207,7 @@ test('fetchForCapture adds the presets\' tweet tags after the fetcher\'s own, fo
 
 test('buildCaptureRawMetadata summarizes X threads', () => {
   const data = {
-    source: 'syndication',
+    source: 'oembed',
     canonicalUrl: 'https://x.com/u/status/1234567890',
     posts: [{}, {}],
     ancestors: [{}],
@@ -219,7 +219,7 @@ test('buildCaptureRawMetadata summarizes X threads', () => {
   const fetched: FetchedTarget = { type: 'x_thread', data };
   assert.deepEqual(buildCaptureRawMetadata(fetched), {
     fetcher: 'x_thread',
-    source: 'syndication',
+    source: 'oembed',
     canonicalUrl: 'https://x.com/u/status/1234567890',
     postCount: 2,
     ancestorCount: 1,

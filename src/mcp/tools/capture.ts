@@ -1,6 +1,7 @@
 /** vault_fetch_url. */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { xFetchOptions } from '../../config.js';
 import { fetchForCapture } from '../../services/capture.js';
 import { FetchTargetSchema } from '../../validation/schemas.js';
 import type { McpContext } from '../context.js';
@@ -12,7 +13,7 @@ export function registerCaptureTools(server: McpServer, { repo, config, deps }: 
     {
       title: 'Fetch X Post/Thread or Web URL',
       description:
-        'Fetches an X (Twitter) post/thread (without browser/login/API key, including self-thread, quoted posts, replies, note tweets, and X Articles) OR a GitHub repo / Hugging Face model / general web page. Also checks if the URL or any linked URLs already exist in the vault and returns structured rawMetadata ready for vault_save_item.',
+        'Fetches an X (Twitter) post/thread OR a GitHub repo / Hugging Face model / general web page. For X it reads, in order, the official X API (when the server has X_API_BEARER_TOKEN: self-thread, quoted posts, photos, note tweets), api.fxtwitter.com (when allowed: the same plus X Article text), then X oEmbed (always available, text only); data.source and notes tell which one answered and what is missing. Also checks if the URL or any linked URLs already exist in the vault and returns structured rawMetadata ready for vault_save_item.',
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -35,7 +36,7 @@ export function registerCaptureTools(server: McpServer, { repo, config, deps }: 
           .boolean()
           .optional()
           .describe(
-            'Opt-in: allow third-party api.fxtwitter.com fallback if official X endpoints fail (defaults to server config, false by default)'
+            'Allow the third-party api.fxtwitter.com (photos, the rest of the thread, quoted posts, long text) when there is no X API token or the X API fails; without it only X oEmbed (text only) is left. Defaults to the server config (ALLOW_FXTWITTER_FALLBACK, off by default)'
           ),
       },
     },
@@ -44,6 +45,7 @@ export function registerCaptureTools(server: McpServer, { repo, config, deps }: 
         const result = await fetchForCapture(repo, url, {
           mode: mode ?? 'thread',
           downloadMedia: downloadMedia ?? false,
+          ...xFetchOptions(config),
           allowFxTwitterFallback: allowFxTwitterFallback ?? config.allowFxTwitterFallback,
           mediaDir: config.mediaDir,
         }, deps.fetchTarget);

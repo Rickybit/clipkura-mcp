@@ -199,6 +199,12 @@ export interface SafeFetchOptions {
   timeoutMs?: number;
   maxRedirects?: number;
   maxBytes?: number;
+  /**
+   * Return the first redirect itself (status and Location header, empty body)
+   * instead of following it: for reading where a short link points without
+   * fetching the page behind it.
+   */
+  stopAtRedirect?: boolean;
 }
 
 export interface SafeFetchResponse {
@@ -242,7 +248,7 @@ export async function safeFetch(
       if (REDIRECT_STATUSES.has(res.status)) {
         const location = res.headers.get('location');
         await res.body?.cancel().catch(() => {});
-        if (!location) {
+        if (!location || options.stopAtRedirect) {
           return {
             ok: res.ok,
             status: res.status,

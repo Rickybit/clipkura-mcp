@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { getConfig } from '../config.js';
+import { getConfig, xFetchOptions } from '../config.js';
 import { openDatabase } from '../db/schema.js';
 import { VaultRepository } from '../db/vault.js';
 import { createChatClient } from '../enrichment/client.js';
@@ -117,6 +117,7 @@ async function main() {
         const res = await fetchForCapture(repo, url, {
           mode,
           downloadMedia,
+          ...xFetchOptions(config),
           allowFxTwitterFallback,
           mediaDir: config.mediaDir,
         });

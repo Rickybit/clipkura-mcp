@@ -433,7 +433,7 @@ test('saving fetches the thread and stores it in the inbox (and the project); a 
   const fetchTarget: FetchTarget = async (target) => ({
     type: 'x_thread',
     data: {
-      source: 'syndication',
+      source: 'oembed',
       canonicalUrl: target,
       posts: [],
       ancestors: [],

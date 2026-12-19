@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildSuggestedDraft,
-  candidatesIn,
   decodeHtmlEntities,
-  extractArticleFullText,
-  extractNoteFullText,
+  parseEmbedDate,
+  parseEmbedHtml,
   parseXStatusTarget,
-  partitionUpwalkChain,
+  selfThread,
+  snowflakeTime,
   type FetchedTweetPost,
 } from './x-thread.js';
 import { assertSafeUrl, decodeBufferText, isPrivateOrReservedIp } from './ssrf.js';
@@ -46,39 +46,33 @@ test('parseXStatusTarget handles x.com, twitter.com, fxtwitter, oembed, 18-digit
   );
 });
 
-test('extractNoteFullText recovers full note text from embedded HTML JSON', () => {
-  const truncated = 'これは長いノートの冒頭です… https://t.co/abc123';
-  const full =
-    'これは長いノートの冒頭です。ここから続きの本文がたっぷり書かれていて、トークン節約やメモリ設計についての詳細な解説が最後までしっかり収録されています。';
-  const html = `<script>window.__DATA__ = {"text":"${full}"};</script>`;
-  assert.equal(extractNoteFullText(html, truncated), full);
+test('parseEmbedHtml reads the text, short links, photo count, handle and day from an oEmbed blockquote', () => {
+  const html =
+    '<blockquote class="twitter-tweet" data-dnt="true"><p lang="ja" dir="ltr">新しいモデルを公開しました&#39;s<br><br>詳しくは <a href="https://t.co/blog1">https://t.co/blog1</a> へ。<a href="https://twitter.com/bob?ref_src=twsrc%5Etfw">@bob</a> さんと <a href="https://t.co/pic1">pic.twitter.com/AbCdEf</a></p>&mdash; アリス (@alice_dev) <a href="https://x.com/alice_dev/status/2100000000000000017?ref_src=twsrc%5Etfw">December 7, 2026</a></blockquote>\n';
+  const parsed = parseEmbedHtml(html);
+  assert.equal(parsed.text, "新しいモデルを公開しました's\n\n詳しくは https://t.co/blog1 へ。@bob さんと");
+  assert.deepEqual(parsed.shortLinks, ['https://t.co/blog1']);
+  assert.equal(parsed.photos, 1);
+  assert.equal(parsed.handle, 'alice_dev');
+  assert.equal(parsed.date, '2026-12-07');
+
+  // The embed drops the line break before a link that ends the post; the link must not stick to the sentence.
+  const trailing = parseEmbedHtml(
+    '<blockquote><p lang="en" dir="ltr">Read it.<br><br>So you get back.<a href="https://t.co/uaA">https://t.co/uaA</a></p>&mdash; C (@c) <a href="#">December 17, 2026</a></blockquote>'
+  );
+  assert.equal(trailing.text, 'Read it.\n\nSo you get back. https://t.co/uaA');
 });
 
-test('extractNoteFullText recovers a note that only lost its last link', () => {
-  // A Japanese note just over the weighted limit: syndication drops the final
-  // link and appends the photo's t.co, so the full text is barely longer.
-  const body = '新しいモデルを公開しました！\n\n詳しくはブログをご覧ください！';
-  const truncated = `${body} https://t.co/photo1`;
-  const full = `${body}\n\nhttps://t.co/blog1`;
-  const html = `<script>{"text":${JSON.stringify(truncated)}}{"text":${JSON.stringify(full)}}</script>`;
-  assert.equal(extractNoteFullText(html, truncated), full);
+test('parseEmbedDate gives the calendar day without a time-zone shift', () => {
+  assert.equal(parseEmbedDate('December 17, 2026'), '2026-12-17');
+  assert.equal(parseEmbedDate('March 1, 2020'), '2020-03-01');
+  assert.equal(parseEmbedDate('17 December 2026'), null);
+  assert.equal(parseEmbedDate('Smarch 1, 2020'), null);
 });
 
-test('extractNoteFullText skips the truncated text and returns null without a fuller one', () => {
-  const truncated = '新しいモデルを公開しました！詳しくは… https://t.co/photo123456';
-  const longer = '新しいモデルを公開しました！詳しくは後日';
-  const withLonger = `{"text":${JSON.stringify(truncated)}}{"text":${JSON.stringify(longer)}}`;
-  assert.equal(extractNoteFullText(withLonger, truncated), longer);
-  assert.equal(extractNoteFullText(`{"text":${JSON.stringify(truncated)}}`, truncated), null);
-});
-
-test('extractArticleFullText parses Draft.js blocks and handles JS escapes', () => {
-  const html = `{"content_state":{"blocks":[{"type":"header-one","text":"My Heading"},{"type":"unstyled","text":"First paragraph of the article body with details."}]}}`;
-  const result = extractArticleFullText(html, 'Article Title', 'My Heading');
-  assert.ok(result);
-  assert.ok(result.includes('# Article Title'));
-  assert.ok(result.includes('## My Heading'));
-  assert.ok(result.includes('First paragraph of the article body'));
+test('snowflakeTime reads when a post ID was made', () => {
+  assert.equal(snowflakeTime('2133677663692947473'), '2026-12-17T21:36:11Z');
+  assert.equal(snowflakeTime('20'), null);
 });
 
 test('isPrivateOrReservedIp blocks private, loopback, link-local, CGNAT/Tailscale, IPv6 private, and IPv4-mapped IPv6', () => {
@@ -182,43 +176,30 @@ test('getMeta preserves apostrophes inside double quotes and double quotes insid
   assert.equal(getMeta(html, ['description']), 'He said "hello" to everyone');
 });
 
-test('candidatesIn extracts 18-digit snowflake IDs and ignores timestamps/random numbers in fallback', () => {
-  const htmlPrimary = `{"rest_id":"987654321012345678"} conversationthread-987654321012345699`;
-  assert.deepEqual(candidatesIn(htmlPrimary, new Set(), '987654321012345600'), [
-    '987654321012345678',
-    '987654321012345699',
-  ]);
-
-  // Fallback mode (no rest_id / conversationthread-): extracts /status/ and id_str, ignores timestamps/randoms
-  const htmlFallback = `
-    <script>const tsMs = 1712345678901; const tsUs = 1712345678901234; const rnd = 999999999999999999;</script>
-    <a href="/alice/status/987654321012345678">old post</a>
-    <span>"id_str":"987654321012345690"</span>
-  `;
-  assert.deepEqual(candidatesIn(htmlFallback, new Set(), '0'), [
-    '987654321012345678',
-    '987654321012345690',
-  ]);
-});
-
-test('partitionUpwalkChain anchors primary posts on startId when replying to another author', () => {
-  // Bob replies to Alice's 2-post thread and continues with a 2-post self-reply
+test('selfThread keeps the own reply tree of the start author, side branches too, and the draft follows it', () => {
+  // Bob replies to Alice's 2-post thread, continues with self-replies, and also answers someone on a side branch.
   const walked = [
     { id: '1000000000000000001', author: 'alice', parent: null, text: 'Alice root' },
     { id: '1000000000000000002', author: 'alice', parent: '1000000000000000001', text: 'Alice part 2' },
     { id: '1000000000000000003', author: 'bob', parent: '1000000000000000002', text: 'Bob reply 1' },
     { id: '1000000000000000004', author: 'bob', parent: '1000000000000000003', text: 'Bob reply 2 (shared)' },
+    { id: '1000000000000000005', author: 'carol', parent: '1000000000000000004', text: 'Carol asks' },
+    { id: '1000000000000000006', author: 'bob', parent: '1000000000000000005', text: 'Bob answers Carol' },
+    { id: '1000000000000000007', author: 'bob', parent: '1000000000000000004', text: 'Bob reply 3' },
+    { id: '1000000000000000008', author: 'bob', parent: '1000000000000000003', text: 'Bob adds to reply 1 later' },
   ];
 
-  const { posts, ancestors } = partitionUpwalkChain(walked, '1000000000000000004');
+  const posts = selfThread(walked, '1000000000000000004');
   assert.deepEqual(
     posts.map((p) => p.id),
-    ['1000000000000000003', '1000000000000000004']
+    ['1000000000000000003', '1000000000000000004', '1000000000000000007', '1000000000000000008']
   );
+  // From a side branch the whole self-reply tree comes too, but never what answers Carol.
   assert.deepEqual(
-    ancestors.map((p) => p.id),
-    ['1000000000000000001', '1000000000000000002']
+    selfThread(walked, '1000000000000000008').map((p) => p.id),
+    ['1000000000000000003', '1000000000000000004', '1000000000000000007', '1000000000000000008']
   );
+  assert.deepEqual(selfThread(walked, '9'), []);
 
   // Verify suggestedDraft is anchored on Bob's chain, not Alice's parent post
   const shapedPosts: FetchedTweetPost[] = posts.map((p) => ({
@@ -243,15 +224,9 @@ test('partitionUpwalkChain anchors primary posts on startId when replying to ano
   assert.ok(draft.body.includes('Bob reply 2 (shared)'));
   assert.ok(!draft.body.includes('Alice root'));
 
-  // Self-thread remains intact with empty ancestors
-  const selfThread = [
-    { id: '2000000000000000001', author: 'alice', parent: null },
-    { id: '2000000000000000002', author: 'alice', parent: '2000000000000000001' },
-  ];
-  const resSelf = partitionUpwalkChain(selfThread, '2000000000000000002');
+  // Starting from the root walks down the same chain.
   assert.deepEqual(
-    resSelf.posts.map((p) => p.id),
-    ['2000000000000000001', '2000000000000000002']
+    selfThread(walked, '1000000000000000001').map((p) => p.id),
+    ['1000000000000000001', '1000000000000000002']
   );
-  assert.equal(resSelf.ancestors.length, 0);
 });

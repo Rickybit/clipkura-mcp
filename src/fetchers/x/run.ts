@@ -10,6 +10,8 @@ export interface XFetchRun {
   readonly totalTimeoutMs: number;
   /** Wall-clock time (ms) by which the whole fetch should stop. */
   readonly deadline: number;
+  /** Why earlier routes gave up ("X API: ..."); the route that answers lists them in its notes. */
+  readonly handovers: string[];
   isTimedOut(): boolean;
   /** Time left for one request: at most cap, never below 1ms. */
   budgetMs(cap: number): number;
@@ -27,6 +29,7 @@ export function startRun(options: FetchXThreadOptions, ports: XThreadPorts): XFe
     startMs,
     totalTimeoutMs,
     deadline,
+    handovers: [],
     isTimedOut: () => clock.now() >= deadline,
     budgetMs: (cap) => Math.max(1, Math.min(cap, deadline - clock.now())),
     elapsedMs: () => clock.now() - startMs,

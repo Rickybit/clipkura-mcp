@@ -1,6 +1,6 @@
 import { serve } from '@hono/node-server';
 import os from 'node:os';
-import { getConfig, type AppConfig } from '../config.js';
+import { getConfig, xFetchOptions, type AppConfig } from '../config.js';
 import { openDatabase } from '../db/schema.js';
 import { VaultRepository } from '../db/vault.js';
 import { createChatClient } from '../enrichment/client.js';
@@ -93,7 +93,7 @@ function main() {
         mediaDir: config.mediaDir,
         pollIntervalMs: 10_000,
         delayBetweenItemsMs: 2_000,
-        allowFxTwitterFallback: config.allowFxTwitterFallback,
+        ...xFetchOptions(config),
       })
     : null;
   // Deletes share pages from GitHub once their end date passes.

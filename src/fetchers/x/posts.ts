@@ -1,9 +1,8 @@
 /**
- * Posts as the fetcher tracks them while walking a thread (Internal*), how
- * they are read from syndication JSON, and how they are shaped for the result.
+ * Posts as the X API route collects them (Internal*), how they are shaped for
+ * the result, and helpers every route shares.
  */
 import type { FetchedQuotedPost, FetchedTweetPost, TweetLink, TweetMediaItem } from '../types.js';
-import type { SyndicationArticle, SyndicationPostJson, SyndicationTweet } from './syndication.js';
 
 export interface InternalPost {
   id: string;
@@ -15,7 +14,7 @@ export interface InternalPost {
   isNote: boolean;
   isArticle: boolean;
   articleTitle: string | null;
-  articlePreview: string | null;
+  /** The full text of a long post, when the source gave it. */
   fullText: string | null;
   parent: string | null;
   quotes: InternalQuoted[];
@@ -23,27 +22,7 @@ export interface InternalPost {
   media: TweetMediaItem[];
 }
 
-export interface InternalQuoted {
-  id: string;
-  author: string;
-  createdAt: string | null;
-  favoriteCount: number | null;
-  text: string;
-  isNote: boolean;
-  isArticle: boolean;
-  articleTitle: string | null;
-  articlePreview: string | null;
-  fullText: string | null;
-  links: TweetLink[];
-  media: TweetMediaItem[];
-  quoteOf?: string;
-}
-
-/** What long-form completion reads and fills in; posts and quotes both have it. */
-export type LongformTarget = Pick<
-  InternalPost,
-  'id' | 'author' | 'text' | 'isNote' | 'isArticle' | 'articleTitle' | 'articlePreview' | 'fullText' | 'links'
->;
+export type InternalQuoted = Omit<InternalPost, 'authorName' | 'parent' | 'quotes'>;
 
 /** Orders post IDs (snowflakes) numerically without BigInt. */
 export function compareSnowflake(a: string, b: string): number {
@@ -72,41 +51,14 @@ export function postUrl(author: string, id: string): string {
   return `https://x.com/${author}/status/${id}`;
 }
 
-function linksOf(j: SyndicationPostJson | null | undefined): TweetLink[] {
-  const out: TweetLink[] = [];
-  const entities: NonNullable<SyndicationPostJson['entities']> = j?.entities ?? {};
-  const combined = [
-    ...(Array.isArray(entities.urls) ? entities.urls : []),
-    ...(Array.isArray(entities.media) ? entities.media : []),
-  ];
-  for (const e of combined) {
-    if (!e || typeof e !== 'object') continue;
-    const expanded = e.expanded_url || e.media_url_https;
-    if (e.url && expanded) {
-      out.push({ tco: String(e.url), url: String(expanded) });
-    }
-  }
-  return out;
-}
-
-function photosOf(j: SyndicationPostJson | null | undefined): TweetMediaItem[] {
-  const out: TweetMediaItem[] = [];
-  const mediaDetails = j?.mediaDetails;
-  const details = Array.isArray(mediaDetails) ? mediaDetails : [];
-  for (const m of details) {
-    if (!m || typeof m !== 'object' || m.type !== 'photo') continue;
-    const url = m.media_url_https;
-    if (!url) continue;
-    const urlStr = String(url);
-    out.push({
-      type: 'photo',
-      url: urlStr,
-      mediumUrl: withMediaSize(urlStr, 'medium'),
-      width: typeof m.original_info?.width === 'number' ? m.original_info.width : undefined,
-      height: typeof m.original_info?.height === 'number' ? m.original_info.height : undefined,
-    });
-  }
-  return out;
+export function photoItem(url: string, width?: unknown, height?: unknown): TweetMediaItem {
+  return {
+    type: 'photo',
+    url,
+    mediumUrl: withMediaSize(url, 'medium'),
+    width: typeof width === 'number' ? width : undefined,
+    height: typeof height === 'number' ? height : undefined,
+  };
 }
 
 /** Replaces t.co short links in text with their targets, longest first. */
@@ -119,75 +71,6 @@ export function expandLinks(text: string, links: TweetLink[]): string {
     }
   }
   return out;
-}
-
-function hasArticle(article: SyndicationArticle): boolean {
-  return Boolean(article && Object.keys(article).length > 0);
-}
-
-/**
- * A quoted post as embedded in its quoting post's JSON (text may be
- * truncated). Callers check quoted.id_str first.
- */
-export function quotedFromJson(quoted: SyndicationPostJson): InternalQuoted {
-  const qArticle: SyndicationArticle = quoted.article ?? {};
-  return {
-    id: String(quoted.id_str),
-    author: quoted.user?.screen_name || '?',
-    createdAt: quoted.created_at ?? null,
-    favoriteCount: typeof quoted.favorite_count === 'number' ? quoted.favorite_count : null,
-    text: quoted.text || '',
-    isNote: 'note_tweet' in quoted,
-    isArticle: hasArticle(qArticle),
-    articleTitle: qArticle.title ?? null,
-    articlePreview: qArticle.preview_text ?? null,
-    fullText: null,
-    links: linksOf(quoted),
-    media: photosOf(quoted),
-  };
-}
-
-export function toInternalPost(j: SyndicationTweet): InternalPost {
-  const quoted = j?.quoted_tweet;
-  const quotes: InternalQuoted[] = [];
-  if (quoted?.id_str) {
-    quotes.push(quotedFromJson(quoted));
-  }
-  const article: SyndicationArticle = j?.article ?? {};
-  return {
-    id: String(j.id_str),
-    author: j.user?.screen_name || '?',
-    authorName: j.user?.name || undefined,
-    createdAt: j.created_at ?? null,
-    favoriteCount: typeof j.favorite_count === 'number' ? j.favorite_count : null,
-    text: j.text || '',
-    isNote: 'note_tweet' in j,
-    isArticle: hasArticle(article),
-    articleTitle: article.title ?? null,
-    articlePreview: article.preview_text ?? null,
-    fullText: null,
-    parent: j.in_reply_to_status_id_str || null,
-    quotes,
-    links: linksOf(j),
-    media: photosOf(j),
-  };
-}
-
-/** Overwrites a quote with what its own syndication fetch returned. */
-export function refreshQuoted(q: InternalQuoted, j: SyndicationTweet): void {
-  const qArticle: SyndicationArticle = j.article ?? {};
-  q.author = j.user?.screen_name || q.author;
-  q.createdAt = j.created_at ?? q.createdAt;
-  q.text = j.text || q.text;
-  q.links = linksOf(j);
-  q.media = photosOf(j);
-  q.isNote = 'note_tweet' in j;
-  q.isArticle = hasArticle(qArticle);
-  q.articleTitle = qArticle.title ?? q.articleTitle;
-  q.articlePreview = qArticle.preview_text ?? q.articlePreview;
-  if (typeof j.favorite_count === 'number') {
-    q.favoriteCount = j.favorite_count;
-  }
 }
 
 export function shapePost(p: InternalPost): FetchedTweetPost {
@@ -226,33 +109,36 @@ export function shapeQuoted(q: InternalQuoted, quoteOf: string): FetchedQuotedPo
 }
 
 /**
- * Splits the posts found walking up from startId: the start author's own
- * chain up to where another author takes over is the thread (posts); the
- * rest is the conversation it replies to (ancestors). Both sorted oldest first.
+ * The start author's self-thread through startId: up through own replies to
+ * the topmost own post, then every own post that hangs from it through own
+ * replies only (side branches of self-replies too), oldest first. A post that
+ * answers someone else, and everything under it, is left out.
  */
-export function partitionUpwalkChain<T extends { id: string; author: string; parent: string | null }>(
-  walked: T[],
+export function selfThread<T extends { id: string; author: string; parent: string | null }>(
+  candidates: T[],
   startId: string
-): { posts: T[]; ancestors: T[] } {
-  const sorted = [...walked].sort((a, b) => compareSnowflake(a.id, b.id));
-  const byId = new Map(sorted.map((p) => [p.id, p]));
-  const startPost = byId.get(startId);
-  if (!startPost) {
-    const rootAuthor = sorted[0]?.author;
-    return {
-      posts: sorted.filter((p) => p.author === rootAuthor),
-      ancestors: sorted.filter((p) => p.author !== rootAuthor),
-    };
+): T[] {
+  const byId = new Map(candidates.map((p) => [p.id, p]));
+  const start = byId.get(startId);
+  if (!start) return [];
+  let top: T = start;
+  const seen = new Set<string>([start.id]);
+  for (let up = start.parent ? byId.get(start.parent) : undefined; up && up.author === start.author && !seen.has(up.id); ) {
+    seen.add(up.id);
+    top = up;
+    up = up.parent ? byId.get(up.parent) : undefined;
   }
-  const primaryAuthor = startPost.author;
-  const primaryIds = new Set<string>();
-  let cur: T | undefined = startPost;
-  while (cur && cur.author === primaryAuthor && !primaryIds.has(cur.id)) {
-    primaryIds.add(cur.id);
-    cur = cur.parent ? byId.get(cur.parent) : undefined;
+  // A reply is always newer than its parent, so one pass from oldest to newest finds the whole tree.
+  const inTree = new Set([top.id]);
+  const out: T[] = [top];
+  const own = [...byId.values()]
+    .filter((p) => p.author === start.author && p.id !== top.id)
+    .sort((a, b) => compareSnowflake(a.id, b.id));
+  for (const p of own) {
+    if (p.parent && inTree.has(p.parent)) {
+      inTree.add(p.id);
+      out.push(p);
+    }
   }
-  return {
-    posts: sorted.filter((p) => primaryIds.has(p.id)),
-    ancestors: sorted.filter((p) => !primaryIds.has(p.id)),
-  };
+  return out;
 }
