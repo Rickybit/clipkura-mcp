@@ -43,7 +43,7 @@ For agents without MCP, the CLI command `export-brief` writes the brief to CLAUD
 
 - **Runs on your machine.** It needs only Node.js with its built-in SQLite (no native build), or Docker. Full-text search works for Japanese.
 - **Safe by default.** It listens on `127.0.0.1`; any other address needs an API token. It works well behind `tailscale serve`.
-- **Fetches what you clip.** X posts and threads without an account or API key, GitHub repositories, Hugging Face model cards and ordinary web pages. Their photos and page images are saved locally and shown in the web UI.
+- **Fetches what you clip.** X posts and threads (text only out of the box; photos and whole threads with an X API token or fxtwitter), GitHub repositories, Hugging Face model cards and ordinary web pages. Their photos and page images are saved locally and shown in the web UI.
 - **Briefs for agents.** Project briefs pin your decisions, rank items by a focus you write in plain words, stay within a character budget and fence off untrusted text.
 - **AI summaries (optional, off by default).** With a Sakura AI Engine token (the same one [sakura-subagent-mcp](https://github.com/Rickybit/sakura-subagent-mcp) uses) or an OpenAI API key, each item gets a short summary and tags, and the AI files it into projects of its own, making new ones as themes come up. Your own projects are never changed by the AI; an AI project you like can be made yours with one button. Tags are added right away unless you set `ENRICH_AUTO_APPLY_TAGS=false`.
 - **AI search (optional, off by default).** With an embedding server of your own (an OpenAI-compatible API), the search box finds items by meaning, even when no word matches; items that also match the words come first. [embed-server](embed-server/README.md) runs Ruri v3, a model for Japanese, on the GPU of a Jetson, reachable only inside your tailnet.
@@ -108,7 +108,7 @@ Replace `/path/to/clipkura-mcp` with the absolute path of this repository. To co
 
 ## About fetching posts from X
 
-Posts are fetched from public pages and embed data, without logging in or using the official API, so fetching can stop working when X changes. The copyright of fetched posts and articles belongs to their authors. ClipKura is meant for personal research and notes: follow the terms of X and the other sites you fetch from, use it at your own risk, and do not redistribute what you fetch. The optional recommendations search through the unofficial API behind Yahoo! JAPAN's real-time search. They can break in the same way, and the search terms and the names of the accounts ClipKura watches are sent to Yahoo! JAPAN.
+Posts are read through the X API when an X API token is set, and otherwise from X's embed data (oEmbed), which gives only the text, author and date. To get photos and whole threads too, you can turn on the third-party fxtwitter service (off by default; fxtwitter sees which post is read). See [the feature notes](docs/features.md#x-の投稿の取り込み) (in Japanese). Fetching can stop working when X changes. The copyright of fetched posts and articles belongs to their authors. ClipKura is meant for personal research and notes: follow the terms of X and the other sites you fetch from, use it at your own risk, and do not redistribute what you fetch. The optional recommendations search through the unofficial API behind Yahoo! JAPAN's real-time search. They can break in the same way, and the search terms and the names of the accounts ClipKura watches are sent to Yahoo! JAPAN.
 
 ## Security
 
@@ -120,4 +120,4 @@ Please report vulnerabilities privately through GitHub, not in a public issue. [
 
 ## Credits
 
-- The X thread fetching logic is based on [nyanshiba/muse-tan](https://github.com/nyanshiba/muse-tan) (`x_thread.py`, MIT License): the original is nyanshiba's `x-thread`, ported and extended by Museたん, with the article fallback by swizardlv. The full license text is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- The X digest format and photo saving are based on [nyanshiba/muse-tan](https://github.com/nyanshiba/muse-tan) (`x_thread.py`, MIT License): the original is nyanshiba's `x-thread`, ported and extended by Museたん, with the article fallback by swizardlv. The ways of reading X were rewritten in December 2026. The full license text is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

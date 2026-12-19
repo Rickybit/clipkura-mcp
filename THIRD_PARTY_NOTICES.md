@@ -2,7 +2,7 @@
 
 ## nyanshiba/muse-tan
 
-The X (Twitter) thread fetcher in `src/fetchers/x-thread.ts` and `src/fetchers/x/` is a TypeScript port, with changes, of `x_thread.py` from https://github.com/nyanshiba/muse-tan (original `x-thread` by nyanshiba, port and extensions by Museたん, article fallback by swizardlv). It is used under the following license:
+The X (Twitter) digest format, post shaping and photo saving in `src/fetchers/x/` (`digest.ts`, `posts.ts`, `media.ts`) come from a TypeScript port, with changes, of `x_thread.py` from https://github.com/nyanshiba/muse-tan (original `x-thread` by nyanshiba, port and extensions by Museたん, article fallback by swizardlv). The ways of reading X (`xapi.ts`, `fxtwitter.ts`, `oembed.ts`) were rewritten in December 2026, after X closed the endpoints the port read. The ported code is used under the following license:
 
 ```
 MIT License
