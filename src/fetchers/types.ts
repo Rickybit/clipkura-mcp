@@ -90,6 +90,12 @@ export interface XThreadResult {
     tcoRemaining: number;
     /** Long posts and articles that may be cut off. */
     uncompletedLongform: number;
+    /**
+     * Photos the posts have that this route could not give (oEmbed only sees
+     * their links). The image worker reads such a post again through the X API
+     * or fxtwitter to get them.
+     */
+    photosLeftOut: number;
     elapsedMs: number;
   };
   suggestedDraft: SuggestedDraft;

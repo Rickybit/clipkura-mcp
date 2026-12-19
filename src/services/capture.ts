@@ -11,6 +11,17 @@ export type { CaptureFetchResult } from '../types.js';
 /** The network side of a capture; injectable so tests and future ports need no network. */
 export type FetchTarget = (target: string, options: FetchXThreadOptions) => Promise<FetchedTarget>;
 
+/** What a capture is asked for: the fetcher's options, and what to keep in rawMetadata. */
+export interface CaptureOptions extends FetchXThreadOptions {
+  /**
+   * The caller turned fxtwitter off for this capture although the server
+   * allows it (the capture dialog's checkbox, MCP allowFxTwitterFallback:
+   * false). Kept in rawMetadata, so the image worker never sends the post to
+   * fxtwitter later either.
+   */
+  fxtwitterDeclined?: boolean;
+}
+
 /** Optional overrides for the REST app and MCP server (tests inject a fake fetcher). */
 export interface CaptureDeps {
   fetchTarget?: FetchTarget;
@@ -34,14 +45,20 @@ function findExistingLinkedItems(repo: VaultRepository, links: string[]): VaultI
 export async function fetchForCapture(
   repo: VaultRepository,
   target: string,
-  options: FetchXThreadOptions = {},
+  options: CaptureOptions = {},
   fetchTarget: FetchTarget = fetchUrlSmart
 ): Promise<CaptureFetchResult> {
-  const fetched = applyTweetTagRules(await fetchTarget(target, options), repo.presets.tweetTagRules);
+  const { fxtwitterDeclined, ...fetchOptions } = options;
+  const fetched = applyTweetTagRules(await fetchTarget(target, fetchOptions), repo.presets.tweetTagRules);
   const primaryUrl = fetched.type === 'x_thread' ? fetched.data.canonicalUrl : fetched.data.url;
   const existingItem = repo.findByUrl(primaryUrl);
   const existingLinkedItems = findExistingLinkedItems(repo, fetched.data.externalLinks);
-  return { ...fetched, existingItem, existingLinkedItems, rawMetadata: buildCaptureRawMetadata(fetched) };
+  return {
+    ...fetched,
+    existingItem,
+    existingLinkedItems,
+    rawMetadata: buildCaptureRawMetadata(fetched, { fxtwitterDeclined }),
+  };
 }
 
 /**
@@ -90,7 +107,10 @@ export function collectFetchedImages(result: FetchedTarget): FetchedImage[] {
 }
 
 /** Structured metadata worth persisting with the saved item (item.rawMetadata). */
-export function buildCaptureRawMetadata(result: FetchedTarget): Record<string, unknown> {
+export function buildCaptureRawMetadata(
+  result: FetchedTarget,
+  options: { fxtwitterDeclined?: boolean } = {}
+): Record<string, unknown> {
   const images = collectFetchedImages(result);
   if (result.type === 'x_thread') {
     return {
@@ -104,6 +124,7 @@ export function buildCaptureRawMetadata(result: FetchedTarget): Record<string, u
       diagnostics: result.data.diagnostics,
       notes: result.data.notes,
       ...(images.length > 0 ? { images } : {}),
+      ...(options.fxtwitterDeclined ? { fxtwitterDeclined: true } : {}),
     };
   }
   return {
@@ -113,4 +134,17 @@ export function buildCaptureRawMetadata(result: FetchedTarget): Record<string, u
     externalLinks: result.data.externalLinks,
     ...(images.length > 0 ? { images } : {}),
   };
+}
+
+/**
+ * An X post saved as text only (read through oEmbed) whose photos were left
+ * out: the image worker may read it again through the X API or fxtwitter.
+ * Null for any other item. MediaRepository's SQL (TEXT_ONLY_X_PHOTOS) says the
+ * same; keep them in step.
+ */
+export function textOnlyXPhotos(raw: Record<string, unknown> | null): { fxtwitterDeclined: boolean } | null {
+  if (!raw || raw.fetcher !== 'x_thread' || raw.source !== 'oembed' || Array.isArray(raw.images)) return null;
+  const left = (raw.diagnostics as { photosLeftOut?: unknown } | null | undefined)?.photosLeftOut;
+  if (typeof left !== 'number' || left <= 0) return null;
+  return { fxtwitterDeclined: raw.fxtwitterDeclined === true };
 }

@@ -16,6 +16,28 @@ export const MAX_MEDIA_ATTEMPTS = RETRY_DELAYS_MS.length + 1;
 
 const MAX_ERROR_CHARS = 500;
 
+/** Which ways of reading X the server has, for posts saved as text only (see textOnlyXPhotos). */
+export interface XRereadRoutes {
+  xApi: boolean;
+  fxtwitter: boolean;
+}
+
+/**
+ * An item_media row (m) that is done without images, for an X post saved as
+ * text only whose photos were left out, which the server can now read again.
+ * Binds two booleans (1/0): the X API, then fxtwitter. Mirrors textOnlyXPhotos.
+ */
+const TEXT_ONLY_X_PHOTOS = `m.status = 'done' AND m.images = '[]' AND EXISTS (
+  SELECT 1 FROM items x WHERE x.id = m.item_id
+    AND json_valid(x.raw_metadata)
+    AND json_extract(x.raw_metadata, '$.fetcher') = 'x_thread'
+    AND json_extract(x.raw_metadata, '$.source') = 'oembed'
+    AND json_extract(x.raw_metadata, '$.images') IS NULL
+    AND json_extract(x.raw_metadata, '$.diagnostics.photosLeftOut') > 0
+    AND (? OR (? AND json_extract(x.raw_metadata, '$.fxtwitterDeclined') IS NULL)))`;
+
+const routeParams = (routes?: XRereadRoutes): [number, number] => [routes?.xApi ? 1 : 0, routes?.fxtwitter ? 1 : 0];
+
 /**
  * Queue and results of image downloads. Like the AI enrichment queue it lives
  * in the database, so items saved by any process (REST, stdio MCP, CLI) are
@@ -54,10 +76,11 @@ export class MediaRepository extends BaseRepository {
   }
 
   /**
-   * Queues every item with a URL that was never fetched, plus failed ones.
-   * Sample items are left alone. Returns how many were queued.
+   * Queues every item with a URL that was never fetched, plus failed ones,
+   * plus X posts saved as text only whose photos the server can now read
+   * (routes). Sample items are left alone. Returns how many were queued.
    */
-  enqueueMissing(now: string = new Date().toISOString()): number {
+  enqueueMissing(now: string = new Date().toISOString(), routes?: XRereadRoutes): number {
     const result = this.db
       .prepare(
         `INSERT INTO item_media (item_id, status, attempts, requested_at)
@@ -73,9 +96,10 @@ export class MediaRepository extends BaseRepository {
            requested_at = excluded.requested_at,
            next_attempt_at = NULL,
            started_at = NULL
-         WHERE item_media.status = 'failed'`
+         WHERE item_media.status = 'failed'
+           OR EXISTS (SELECT 1 FROM item_media m WHERE m.item_id = item_media.item_id AND ${TEXT_ONLY_X_PHOTOS})`
       )
-      .run(now);
+      .run(now, ...routeParams(routes));
     return Number(result.changes);
   }
 
@@ -168,7 +192,8 @@ export class MediaRepository extends BaseRepository {
     return row ? { status: row.status, error: row.error ?? null } : null;
   }
 
-  stats(enabled: boolean): ItemMediaQueueStats {
+  /** routes: X posts saved as text only count as missing while the server can read their photos. */
+  stats(enabled: boolean, routes?: XRereadRoutes): ItemMediaQueueStats {
     const counts = { pending: 0, running: 0, done: 0, failed: 0 };
     const rows = this.db.prepare(`SELECT status, COUNT(*) AS cnt FROM item_media GROUP BY status`).all() as Array<{
       status: ItemMediaStatus;
@@ -187,6 +212,13 @@ export class MediaRepository extends BaseRepository {
           .get() as { cnt: number }
       ).cnt
     );
-    return { enabled, ...counts, missing };
+    const textOnly = Number(
+      (
+        this.db
+          .prepare(`SELECT COUNT(*) AS cnt FROM item_media m WHERE ${TEXT_ONLY_X_PHOTOS}`)
+          .get(...routeParams(routes)) as { cnt: number }
+      ).cnt
+    );
+    return { enabled, ...counts, missing: missing + textOnly };
   }
 }

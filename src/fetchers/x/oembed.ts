@@ -170,5 +170,12 @@ export async function fetchViaOembed(
   }
 
   // In thread mode the rest of the thread is unknown here, so it is not called complete.
-  return buildResult(run, { source: 'oembed', startId: postId, posts: [post], notes, chainOk: mode === 'post' });
+  return buildResult(run, {
+    source: 'oembed',
+    startId: postId,
+    posts: [post],
+    notes,
+    chainOk: mode === 'post',
+    photosLeftOut: parsed.photos,
+  });
 }

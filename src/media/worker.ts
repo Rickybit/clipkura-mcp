@@ -5,7 +5,9 @@
  *
  * Image URLs come from the metadata a capture stored (rawMetadata.images), or,
  * for items saved without it (MCP saves, imports, older items), from fetching
- * the item's URL again. Every download goes through safeFetch, so the same
+ * the item's URL again. An X post saved as text only (oEmbed) whose photos
+ * were left out is read again too, when the server has the X API or fxtwitter
+ * to get them (fxtwitter not for a post whose capture turned it off). Every download goes through safeFetch, so the same
  * private-address and redirect checks as page fetches apply, and only JPEG,
  * PNG, GIF and WebP files (checked by their first bytes, never SVG) are kept.
  */
@@ -16,7 +18,7 @@ import type { VaultRepository } from '../db/vault.js';
 import type { StoredImage } from '../db/repos/media.js';
 import { safeFetch, type SafeFetchOptions, type SafeFetchResponse } from '../fetchers/ssrf.js';
 import type { FetchedImage } from '../fetchers/types.js';
-import { collectFetchedImages, MAX_ITEM_IMAGES, type FetchTarget } from '../services/capture.js';
+import { collectFetchedImages, MAX_ITEM_IMAGES, textOnlyXPhotos, type FetchTarget } from '../services/capture.js';
 import { fetchUrlSmart } from '../fetchers/index.js';
 
 export type ImageHttp = (url: string, options: SafeFetchOptions) => Promise<SafeFetchResponse>;
@@ -149,11 +151,14 @@ export class MediaWorker {
       }
 
       let candidates = imagesFromMetadata(item.rawMetadata);
-      if (candidates === null) {
+      const textOnly = textOnlyXPhotos(item.rawMetadata);
+      const allowFxTwitterFallback = Boolean(this.options.allowFxTwitterFallback) && !textOnly?.fxtwitterDeclined;
+      const rereadTextOnly = textOnly !== null && (Boolean(this.options.xApiBearerToken) || allowFxTwitterFallback);
+      if (candidates === null || rereadTextOnly) {
         const fetchTarget = this.options.fetchTarget ?? fetchUrlSmart;
         const fetched = await fetchTarget(item.url, {
           mode: 'post',
-          allowFxTwitterFallback: this.options.allowFxTwitterFallback,
+          allowFxTwitterFallback,
           xApiBearerToken: this.options.xApiBearerToken,
           totalTimeoutMs: 60_000,
         });

@@ -47,6 +47,7 @@ export function registerCaptureTools(server: McpServer, { repo, config, deps }: 
           downloadMedia: downloadMedia ?? false,
           ...xFetchOptions(config),
           allowFxTwitterFallback: allowFxTwitterFallback ?? config.allowFxTwitterFallback,
+          fxtwitterDeclined: allowFxTwitterFallback === false && config.allowFxTwitterFallback,
           mediaDir: config.mediaDir,
         }, deps.fetchTarget);
         const { rawMetadata } = result;

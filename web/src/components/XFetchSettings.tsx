@@ -88,7 +88,7 @@ export function XFetchSettings({ copiedId, onCopy }: XFetchSettingsProps) {
           <span className="ai-note">いつも使える</span>
         </div>
         <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
-          X が埋め込み用に出している情報から、本文と投稿者と日付だけを読みます。写真、スレッドの続き、引用された投稿は取れず、長文の投稿は途中で切れます。設定は要りません。
+          X が埋め込み用に出している情報から、本文と投稿者と日付だけを読みます。写真、スレッドの続き、引用された投稿は取れず、長文の投稿は途中で切れます。設定は要りません。ここで保存した投稿の写真は、あとで X API か fxtwitter を設定すれば、「6. 画像」の取得で足せます。
         </div>
       </div>
     </div>

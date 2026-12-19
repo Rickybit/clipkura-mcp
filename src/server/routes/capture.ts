@@ -21,6 +21,7 @@ export function registerCaptureRoutes(app: Hono, { repo, config, deps }: RouteCo
         downloadMedia: body.downloadMedia ?? false,
         ...xFetchOptions(config),
         allowFxTwitterFallback: body.allowFxTwitterFallback ?? config.allowFxTwitterFallback,
+        fxtwitterDeclined: body.allowFxTwitterFallback === false && config.allowFxTwitterFallback,
         mediaDir: config.mediaDir,
       }, deps.fetchTarget);
       return c.json(result);

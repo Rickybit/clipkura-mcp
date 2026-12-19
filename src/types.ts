@@ -67,7 +67,11 @@ export interface ItemMediaQueueStats {
   running: number;
   done: number;
   failed: number;
-  /** Items with a URL that were never queued (saved before images were fetched, or imported). */
+  /**
+   * Items with a URL that were never queued (saved before images were fetched,
+   * or imported), plus X posts saved as text only whose photos the server can
+   * now read through the X API or fxtwitter.
+   */
   missing: number;
 }
 

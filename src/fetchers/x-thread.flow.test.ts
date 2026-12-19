@@ -396,6 +396,7 @@ test('oEmbed (nothing set up): the text with resolved links, and notes on what i
   assert.deepEqual(post.media, []);
   assert.deepEqual(res.externalLinks, ['https://example.com/blog']);
   assert.equal(res.diagnostics.chainOk, false, 'thread mode cannot know the rest of the thread');
+  assert.equal(res.diagnostics.photosLeftOut, 1, 'the image worker reads it again for this photo');
   assert.deepEqual(res.notes, [
     'read via X oEmbed (text only): photos, the rest of the thread and quoted posts are not included. Turn on fxtwitter or set an X API token to get them.',
     'the post has 1 photo(s), which oEmbed does not include.',

@@ -764,9 +764,12 @@ test('X fetch settings: /api/fetch/status names the routes without the token, an
   const token = 'status-test-bearer-token';
   const seen: Array<Record<string, unknown>> = [];
   const { app, cleanup } = createTestContext({ xApiBearerToken: token, allowFxTwitterFallback: true }, false, {
-    fetchTarget: async (_target, options) => {
+    fetchTarget: async (target, options) => {
       seen.push({ ...options });
-      throw new Error('stop here');
+      if (seen.length === 1) throw new Error('stop here');
+      const draft = { kind: 'tweet' as const, title: 't', body: 'b', url: target, author: '@a', sourceDate: null, tags: [] };
+      const data = { source: 'oembed', canonicalUrl: target, posts: [], ancestors: [], quoted: [], notes: [], externalLinks: [], diagnostics: { photosLeftOut: 1 }, suggestedDraft: draft };
+      return { type: 'x_thread', data } as any;
     },
   });
   try {
@@ -786,7 +789,10 @@ test('X fetch settings: /api/fetch/status names the routes without the token, an
     const failed = await post({});
     assert.equal(failed.status, 422);
     assert.equal((await failed.text()).includes(token), false);
-    await post({ allowFxTwitterFallback: false });
+    // Turned off in the dialog although the server allows it: kept, so the image worker leaves fxtwitter out too.
+    const declined = (await (await post({ allowFxTwitterFallback: false })).json()) as any;
+    assert.equal(declined.rawMetadata.fxtwitterDeclined, true);
+    assert.equal(declined.rawMetadata.diagnostics.photosLeftOut, 1);
     assert.deepEqual(
       seen.map((o) => [o.xApiBearerToken, o.allowFxTwitterFallback]),
       [

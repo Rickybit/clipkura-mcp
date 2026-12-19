@@ -17,6 +17,8 @@ export interface RouteOutput {
   notes?: string[];
   /** False when the route knows it could not read the whole thread. */
   chainOk?: boolean;
+  /** Photos the posts have that the route could not give. */
+  photosLeftOut?: number;
 }
 
 function isLongform(p: { isNote: boolean; isArticle: boolean }): boolean {
@@ -58,6 +60,7 @@ export async function buildResult(run: XFetchRun, out: RouteOutput): Promise<XTh
       notesCompleted: posts.filter((p) => isLongform(p) && p.noteCompleted).length,
       tcoRemaining: countTcoLinks(digest),
       uncompletedLongform: posts.filter((p) => isLongform(p) && !p.noteCompleted).length,
+      photosLeftOut: out.photosLeftOut ?? 0,
       elapsedMs: run.elapsedMs(),
     },
     suggestedDraft: buildSuggestedDraft(posts, quoted, [], externalLinks),

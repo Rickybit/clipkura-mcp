@@ -6,13 +6,13 @@ import path from 'node:path';
 import { openDatabase } from '../db/schema.js';
 import { VaultRepository } from '../db/vault.js';
 import type { SafeFetchResponse } from '../fetchers/ssrf.js';
-import type { FetchedTarget, WebFetchResult } from '../fetchers/types.js';
+import type { FetchedTarget, FetchXThreadOptions, WebFetchResult, XThreadResult } from '../fetchers/types.js';
 import { getPageImage } from '../fetchers/web.js';
 import { createApp } from '../server/app.js';
 import { buildCaptureRawMetadata, collectFetchedImages } from '../services/capture.js';
 import { saveItem } from '../services/save-item.js';
 import { createTestConfig } from '../testing/golden.js';
-import { imagesFromMetadata, MediaWorker, sniffImageType, type ImageHttp } from './worker.js';
+import { imagesFromMetadata, MediaWorker, sniffImageType, type ImageHttp, type MediaWorkerOptions } from './worker.js';
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]);
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(32, 2)]);
@@ -40,7 +40,30 @@ function webPage(url: string, images: WebFetchResult['images']): FetchedTarget {
   };
 }
 
-function setup(options: { http?: ImageHttp; fetchTarget?: (url: string) => Promise<FetchedTarget> } = {}) {
+/** An X post as a route that got its photo gives it. */
+function xPost(url: string, photo: string): FetchedTarget {
+  return {
+    type: 'x_thread',
+    data: {
+      source: 'fxtwitter',
+      canonicalUrl: url,
+      posts: [{ id: '1', author: 'a', text: 't', media: [{ type: 'photo', url: photo, width: 4, height: 3 }] }],
+      ancestors: [],
+      quoted: [],
+    } as unknown as XThreadResult,
+  };
+}
+
+/** rawMetadata of an X post saved as text only (oEmbed), its photos left out. */
+const TEXT_ONLY = { fetcher: 'x_thread', source: 'oembed', postCount: 1, diagnostics: { photosLeftOut: 2 }, notes: [] };
+
+function setup(
+  options: {
+    http?: ImageHttp;
+    fetchTarget?: (url: string, options: FetchXThreadOptions) => Promise<FetchedTarget>;
+    worker?: Partial<MediaWorkerOptions>;
+  } = {}
+) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-media-'));
   const mediaDir = path.join(tmp, 'media');
   const db = openDatabase(':memory:');
@@ -58,6 +81,7 @@ function setup(options: { http?: ImageHttp; fetchTarget?: (url: string) => Promi
     http,
     fetchTarget: options.fetchTarget ?? (async () => assert.fail('unexpected re-fetch')),
     log: () => {},
+    ...options.worker,
   });
   const cleanup = () => {
     db.close();
@@ -179,6 +203,72 @@ test('items saved without capture metadata are fetched again; a refresh replaces
     assert.deepEqual(fs.readdirSync(path.join(mediaDir, 'items', String(id))), [path.basename(second)]);
   } finally {
     cleanup();
+  }
+});
+
+test('an X post saved as text only gets its photos once the server can read them, never via fxtwitter if declined', async () => {
+  const asked: FetchXThreadOptions[] = [];
+  const fetchTarget = async (url: string, options: FetchXThreadOptions) => {
+    asked.push(options);
+    return xPost(url, 'https://pbs.twimg.com/media/p.jpg');
+  };
+  const save = (repo: VaultRepository, n: number, raw: Record<string, unknown>) => {
+    const saved = saveItem(repo, { kind: 'tweet', title: `Post ${n}`, body: 'b', url: `https://x.com/a/status/210000000000000000${n}`, rawMetadata: raw });
+    return saved.status === 'created' ? saved.item.id : 0;
+  };
+
+  // Nothing to read it with: done without a request, and not counted as missing.
+  const none = setup({ fetchTarget });
+  try {
+    const id = save(none.repo, 1, TEXT_ONLY);
+    assert.deepEqual(await none.worker.processNext(), { status: 'done', itemId: id, images: 0 });
+    assert.equal(asked.length, 0);
+    assert.equal(none.repo.media.stats(true).missing, 0);
+    assert.equal(none.repo.media.enqueueMissing(), 0);
+
+    // The server gets fxtwitter: the post counts as missing, the backfill queues it, and the photo comes in.
+    const routes = { xApi: false, fxtwitter: true };
+    assert.equal(none.repo.media.stats(true, routes).missing, 1);
+    assert.equal(none.repo.media.enqueueMissing(undefined, routes), 1);
+    const withFx = new MediaWorker(none.repo, { mediaDir: none.mediaDir, pollIntervalMs: 60_000, http: async () => response(JPEG), fetchTarget, log: () => {}, allowFxTwitterFallback: true });
+    assert.deepEqual(await withFx.processNext(), { status: 'done', itemId: id, images: 1 });
+    assert.equal(asked[0].allowFxTwitterFallback, true);
+    assert.equal(asked[0].mode, 'post');
+    assert.equal(none.repo.getItemById(id)!.images?.length, 1);
+    assert.equal(none.repo.media.stats(true, routes).missing, 0, 'with its photo it is no longer missing');
+  } finally {
+    none.cleanup();
+  }
+
+  // A capture that turned fxtwitter off is never sent there; the X API may still read it.
+  asked.length = 0;
+  const declined = setup({ fetchTarget, worker: { allowFxTwitterFallback: true } });
+  try {
+    const raw = { ...TEXT_ONLY, fxtwitterDeclined: true };
+    const id = save(declined.repo, 2, raw);
+    assert.deepEqual(await declined.worker.processNext(), { status: 'done', itemId: id, images: 0 });
+    assert.equal(asked.length, 0);
+    assert.equal(declined.repo.media.enqueueMissing(undefined, { xApi: false, fxtwitter: true }), 0);
+    assert.equal(declined.repo.media.enqueueMissing(undefined, { xApi: true, fxtwitter: true }), 1);
+    const withApi = new MediaWorker(declined.repo, { mediaDir: declined.mediaDir, pollIntervalMs: 60_000, http: async () => response(JPEG), fetchTarget, log: () => {}, allowFxTwitterFallback: true, xApiBearerToken: 'tok' });
+    assert.equal((await withApi.processNext()).status, 'done');
+    assert.equal(asked[0].allowFxTwitterFallback, false);
+    assert.equal(asked[0].xApiBearerToken, 'tok');
+  } finally {
+    declined.cleanup();
+  }
+
+  // A text-only post without photos, and one whose photos are already known, are never read again.
+  asked.length = 0;
+  const plain = setup({ fetchTarget, worker: { allowFxTwitterFallback: true, xApiBearerToken: 'tok' } });
+  try {
+    save(plain.repo, 3, { ...TEXT_ONLY, diagnostics: { photosLeftOut: 0 } });
+    save(plain.repo, 4, { fetcher: 'x_thread', source: 'fxtwitter', images: [{ url: 'https://pbs.twimg.com/media/k.png' }] });
+    assert.equal((await plain.worker.processNext()).status, 'done');
+    assert.equal((await plain.worker.processNext()).status, 'done');
+    assert.equal(asked.length, 0);
+  } finally {
+    plain.cleanup();
   }
 });
 

@@ -94,7 +94,7 @@ export function ImageSettings() {
             )}
           </div>
           <div className="ai-note">
-            以前に保存したアイテムや、取り込んだアイテムは、URL を開き直して画像を探します。X への負荷を抑えるため、1 件ずつ間を空けて取得します。
+            以前に保存したアイテムや、取り込んだアイテムは、URL を開き直して画像を探します。X の投稿を本文だけ（oEmbed）で保存したものは、X API か fxtwitter を設定していれば、読み直して写真を足します。X への負荷を抑えるため、1 件ずつ間を空けて取得します。
           </div>
           {message && <div className="alert alert-ok">{message}</div>}
         </>
