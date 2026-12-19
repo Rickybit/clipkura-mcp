@@ -27,7 +27,13 @@ export function XFetchSettings({ copiedId, onCopy }: XFetchSettingsProps) {
     return () => controller.abort();
   }, []);
 
-  const current = !status ? '' : status.xApi ? 'X API' : status.fxtwitter ? 'fxtwitter' : 'X oEmbed（本文のみ）';
+  const current = !status
+    ? ''
+    : status.xApi
+      ? '今は X API で読みます。'
+      : status.fxtwitter
+        ? '今は fxtwitter で読みます。'
+        : '今は X oEmbed で、本文だけを読みます。';
 
   return (
     <div className="info-panel">
@@ -36,7 +42,7 @@ export function XFetchSettings({ copiedId, onCopy }: XFetchSettingsProps) {
         11. X の取り込み
       </h3>
       <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
-        X の投稿は、次の 3 つの方法のうち、使えるものを上から順に試して読みます。読めなかったときは次の方法に回し、その理由を取得結果の「注意」に書きます。
+        X の投稿は次の 3 つの方法のうち、使えるものを上から順に試して読みます。読めなかったときは次の方法に回し、その理由を取得結果の「注意」に書きます。
       </div>
 
       {error && <div className="alert alert-err">状態を取得できませんでした: {error}</div>}
@@ -45,7 +51,7 @@ export function XFetchSettings({ copiedId, onCopy }: XFetchSettingsProps) {
           <Loader2 size={13} className="spin" /> 状態を確認しています…
         </div>
       )}
-      {status && <div className="alert alert-ok">今は {current} で読みます。</div>}
+      {status && <div className="alert alert-ok">{current}</div>}
 
       <div className="enrich-option">
         <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -71,7 +77,7 @@ export function XFetchSettings({ copiedId, onCopy }: XFetchSettingsProps) {
         </div>
         <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
           本文、写真、スレッド、引用、長文の投稿、記事の全文を読みます。X の公式のサービスではなく、運営している人の X のアカウントで X を読んでいます。どの投稿を読んだかは
-          fxtwitter に伝わります。止まることもあります。使うときは次の 1 行を <code>.env</code>{' '}
+          fxtwitter に伝わります。fxtwitter が止まることもあります。使うときは次の 1 行を <code>.env</code>{' '}
           に書いて再起動します。追加の画面のチェックで、1 件ずつ使うかどうかも選べます。
         </div>
         <div className="row" style={{ justifyContent: 'flex-end' }}>
@@ -88,7 +94,7 @@ export function XFetchSettings({ copiedId, onCopy }: XFetchSettingsProps) {
           <span className="ai-note">いつも使える</span>
         </div>
         <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
-          X が埋め込み用に出している情報から、本文と投稿者と日付だけを読みます。写真、スレッドの続き、引用された投稿は取れず、長文の投稿は途中で切れます。設定は要りません。ここで保存した投稿の写真は、あとで X API か fxtwitter を設定すれば、「6. 画像」の取得で足せます。
+          X が埋め込み用に出している情報から、本文と投稿者と日付だけを読みます。写真、スレッドの続き、引用された投稿は取れず、長文の投稿は途中で切れます。設定は要りません。oEmbed で読んで保存した投稿の写真は、あとで X API か fxtwitter を設定すれば、「6. 画像」の取得で足せます。
         </div>
       </div>
     </div>

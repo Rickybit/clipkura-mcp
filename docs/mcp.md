@@ -54,7 +54,7 @@ TypeScript のまま直接起動する場合は、次のように書きます。
 
 | ツール名 | 用途 |
 |---|---|
-| `vault_fetch_url` | Xポスト/スレッド・GitHub・Hugging Face・一般Webを取得＋重複/関連チェック（X は X API、fxtwitter、X oEmbed の順に読み、`data.source` で読んだ方法を返す。`allowFxTwitterFallback` で fxtwitter を使うか選べる。`rawMetadata` 返却） |
+| `vault_fetch_url` | Xポスト/スレッド・GitHub・Hugging Face・一般Webを取得＋重複/関連チェック（X の投稿は X API、fxtwitter、X oEmbed の順に試して読み、`data.source` で読んだ方法を返す。`allowFxTwitterFallback` で fxtwitter を使うか選べる。`rawMetadata` 返却） |
 | `vault_save_item` | ツイート・記事・アイデアを保存（`rawMetadata`・`pairedIdea`・`updateIfUrlExists` フル更新対応） |
 | `vault_update_item` / `vault_delete_item` | 既存アイテムの更新・削除 |
 | `vault_search` | 日本語対応FTS5 trigram全文検索（マッチ箇所中心スニペット、`updatedSince` 対応）。AI 検索を有効にしていれば、`mode: "semantic"` で意味の近いアイテムを探せます |

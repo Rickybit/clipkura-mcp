@@ -1,7 +1,7 @@
 # CLIの使い方
 
 ```bash
-# Xツイートや記事を取得して確認（X API がないときに fxtwitter で写真やスレッドも読むなら --fxtwitter）
+# Xツイートや記事を取得して確認（X API を設定していないときに fxtwitter で写真やスレッドも読むなら --fxtwitter）
 npm run cli -- fetch https://x.com/example_maker/status/2100000000000000017
 npm run cli -- fetch https://x.com/example_maker/status/2100000000000000017 --fxtwitter
 
