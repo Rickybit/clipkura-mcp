@@ -156,6 +156,11 @@ test('tweet tag rules: general topics built in, personal ones from the file, eve
     'ローカルLLM',
   ]);
   assert.deepEqual(compileTagRules(DEFAULT_PRESETS.tweetTagRules)('分割キーボード と ZMK と llama.cpp'), ['ローカルLLM']);
+  // Rust is a whole word: inside "trust" it is not the language.
+  const defaults = compileTagRules(DEFAULT_PRESETS.tweetTagRules);
+  assert.deepEqual(defaults('how to set up your repo so you can trust the work'), []);
+  assert.deepEqual(defaults('Rustで書いた CLI'), ['Rust']);
+  assert.deepEqual(tagsFor('a trusty planter'), []);
   // Two rules may add the same tag; it appears once.
   assert.deepEqual(
     compileTagRules([

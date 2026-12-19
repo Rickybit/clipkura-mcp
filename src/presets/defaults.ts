@@ -35,7 +35,8 @@ export const DEFAULT_ROLE_RULES: RoleRule[] = [
 export const DEFAULT_TWEET_TAG_RULES: TagRule[] = [
   { tag: 'MCP', match: { pattern: 'MCP', flags: 'i' } },
   { tag: 'ローカルLLM', match: { pattern: 'GGUF|llama\\.cpp|ローカルLLM', flags: 'i' } },
-  { tag: 'Rust', match: { pattern: 'Rust', flags: 'i' } },
+  // Whole words only, so "trust" or "Rusty" do not count.
+  { tag: 'Rust', match: { pattern: '\\bRust\\b', flags: 'i' } },
 ];
 
 export const DEFAULT_PRESETS: VaultPresets = {
