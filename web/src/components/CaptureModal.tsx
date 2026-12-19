@@ -9,13 +9,20 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import type { ItemKind, Project, ProjectItemRole } from '../../../src/types';
+import type { ItemKind, Project, ProjectItemRole, XFetchSource, XFetchStatus } from '../../../src/types';
 import { api } from '../api';
 import { readCaptureAutoSaveMs } from '../hooks/useCaptureAutoSave';
 import { useGrowFrom } from '../hooks/useGrowFrom';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { KIND_LABELS, KIND_ORDER, ROLE_LABELS, ROLE_SELECT_ORDER } from '../labels';
 import { findHttpUrl, isCompleteHttpUrl } from '../utils';
+
+/** How the dialog names the way an X post was read. */
+const X_SOURCE_LABELS: Record<XFetchSource, string> = {
+  x_api: 'X API',
+  fxtwitter: 'fxtwitter',
+  oembed: 'oEmbed・本文のみ',
+};
 
 /** A typed URL is fetched once typing has paused this long; a pasted one at once. */
 const TYPED_URL_FETCH_DELAY_MS = 700;
@@ -51,11 +58,16 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
 
   const [tab, setTab] = useState<'url' | 'idea'>('url');
   const [urlInput, setUrlInput] = useState('');
-  const [allowFxTwitterFallback, setAllowFxTwitterFallback] = useState(false);
+  // null: the server's ALLOW_FXTWITTER_FALLBACK decides; true/false: chosen in this dialog.
+  const [fxtwitterChoice, setFxtwitterChoice] = useState<boolean | null>(null);
+  const [xFetchStatus, setXFetchStatus] = useState<XFetchStatus | null>(null);
+  const fxtwitterChecked = fxtwitterChoice ?? xFetchStatus?.fxtwitter ?? false;
   const [fetching, setFetching] = useState(false);
   const [fetchError, setFetchError] = useState('');
   const [fetchInfo, setFetchInfo] = useState<{
     source: string;
+    /** Which way an X post was read; absent for web pages. */
+    xSource?: XFetchSource;
     duplicate?: { id: number; title: string } | null;
     linkedExisting?: Array<{ id: number; title: string }>;
     notes?: string[];
@@ -111,6 +123,16 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
   // In an effect, after useGrowFrom has noted where the focus goes back to.
   useEffect(() => {
     if (window.matchMedia('(pointer: fine)').matches) urlFieldRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  // Which ways of reading X the server has, for the fxtwitter checkbox. Until it answers, the server's setting applies.
+  useEffect(() => {
+    const controller = new AbortController();
+    api
+      .getXFetchStatus(controller.signal)
+      .then(setXFetchStatus)
+      .catch(() => {});
+    return () => controller.abort();
   }, []);
 
   const isLastFetched = (target: string) =>
@@ -170,7 +192,7 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
   }, [closing, requestClose]);
 
   /** Fetches the URL into the form; an older fetch still on its way is dropped. */
-  const runFetch = async (target: string, fallback = allowFxTwitterFallback) => {
+  const runFetch = async (target: string, fallback: boolean | undefined = fxtwitterChoice ?? undefined) => {
     if (!target) return;
     const seq = ++fetchSeq.current;
     fetchAbort.current?.abort();
@@ -198,7 +220,8 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
       setSourceDate(draft.sourceDate || '');
       setTagsText((draft.tags || []).join(', '));
       setFetchInfo({
-        source: res.type === 'x_thread' ? `X Thread (${res.data.source})` : `Web (${res.data.source})`,
+        source: res.type === 'x_thread' ? `X（${X_SOURCE_LABELS[res.data.source]}）` : `Web (${res.data.source})`,
+        xSource: res.type === 'x_thread' ? res.data.source : undefined,
         duplicate: res.existingItem ? { id: res.existingItem.id, title: res.existingItem.title } : null,
         linkedExisting: (res.existingLinkedItems || []).map((i) => ({ id: i.id, title: i.title })),
         notes: res.type === 'x_thread' ? res.data.notes : [],
@@ -467,16 +490,17 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
             >
               <input
                 type="checkbox"
-                checked={allowFxTwitterFallback}
+                checked={fxtwitterChecked}
                 onChange={(e) => {
-                  setAllowFxTwitterFallback(e.target.checked);
-                  // Just failed: try again at once with the fallback.
-                  if (e.target.checked && fetchError && isCompleteHttpUrl(urlInput)) {
+                  setFxtwitterChoice(e.target.checked);
+                  // Just failed, or read as text only: try again at once through fxtwitter.
+                  const retry = Boolean(fetchError) || fetchInfo?.xSource === 'oembed';
+                  if (e.target.checked && retry && isCompleteHttpUrl(urlInput)) {
                     void runFetch(urlInput.trim(), true);
                   }
                 }}
               />
-              取得失敗時に fxtwitter フォールバックを許可
+              {xFetchStatus?.xApi ? 'X API で読めないときは fxtwitter を使う' : '写真とスレッドも取る（fxtwitter を使う）'}
             </label>
           </div>
         )}

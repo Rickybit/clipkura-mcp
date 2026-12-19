@@ -27,6 +27,7 @@ import type {
   TagCount,
   VaultItemDetail,
   VaultStats,
+  XFetchStatus,
 } from '../../src/types';
 
 // Kept from the old IdeaVault name so settings saved in the browser survive the rename.
@@ -122,6 +123,7 @@ export const api = {
   getStats: () => apiFetch<VaultStats>('/api/stats'),
   getTags: () => apiFetch<{ tags: TagCount[] }>('/api/tags'),
   getEmbeddingStatus: (signal?: AbortSignal) => apiFetch<EmbeddingStatus>('/api/embeddings/status', { signal }),
+  getXFetchStatus: (signal?: AbortSignal) => apiFetch<XFetchStatus>('/api/fetch/status', { signal }),
 
   searchItems: (
     params: {
@@ -208,7 +210,8 @@ export const api = {
   fetchUrl: (
     url: string,
     mode: 'thread' | 'post' = 'thread',
-    allowFxTwitterFallback = false,
+    /** Left out: the server's ALLOW_FXTWITTER_FALLBACK decides. */
+    allowFxTwitterFallback?: boolean,
     signal?: AbortSignal
   ) =>
     apiFetch<CaptureFetchResult>('/api/fetch', {

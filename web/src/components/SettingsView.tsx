@@ -10,6 +10,7 @@ import { ImageSettings } from './ImageSettings';
 import { RecommendSettings } from './RecommendSettings';
 import { ShareLinksSettings } from './ShareLinksSettings';
 import { StartViewSettings } from './StartViewSettings';
+import { XFetchSettings } from './XFetchSettings';
 
 interface SettingsViewProps {
   onImported: () => void;
@@ -204,6 +205,8 @@ export function SettingsView({ onImported, startView, onChangeStartView }: Setti
       <CaptureAutoSaveSettings />
 
       <AiSearchSettings copiedId={copiedId} onCopy={(id, text) => void copyText(id, text)} />
+
+      <XFetchSettings copiedId={copiedId} onCopy={(id, text) => void copyText(id, text)} />
 
       <div className="info-panel">
         <h3 style={{ margin: 0, fontSize: 16 }}>
