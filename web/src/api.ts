@@ -4,7 +4,9 @@ import type {
   EmbeddingStatus,
   EnrichmentQueueStats,
   ItemEnrichment,
+  ImageDescriptionStats,
   ItemImage,
+  ItemImageDescription,
   ItemMediaQueueStats,
   ItemMediaStatus,
   ShareLink,
@@ -72,6 +74,12 @@ export interface ItemImagesState {
   status: ItemMediaStatus | null;
   error: string | null;
   images: ItemImage[];
+}
+
+export interface ItemImageDescriptionState {
+  /** Whether this server has the AI describe images. */
+  enabled: boolean;
+  description: ItemImageDescription | null;
 }
 
 /**
@@ -326,6 +334,22 @@ export const api = {
   getImagesStatus: (signal?: AbortSignal) => apiFetch<ItemMediaQueueStats>('/api/images/status', { signal }),
   backfillImages: () =>
     apiFetch<{ queued: number; status: ItemMediaQueueStats }>('/api/images/backfill', { method: 'POST' }),
+
+  getImageDescription: (itemId: number, signal?: AbortSignal) =>
+    apiFetch<ItemImageDescriptionState>(`/api/items/${itemId}/image-description`, { signal }),
+  requestImageDescription: (itemId: number) =>
+    apiFetch<ItemImageDescriptionState>(`/api/items/${itemId}/image-description`, { method: 'POST' }),
+  saveImageDescription: (itemId: number, text: string) =>
+    apiFetch<ItemImageDescriptionState>(`/api/items/${itemId}/image-description`, {
+      method: 'PUT',
+      body: JSON.stringify({ text }),
+    }),
+  deleteImageDescription: (itemId: number) =>
+    apiFetch<ItemImageDescriptionState>(`/api/items/${itemId}/image-description`, { method: 'DELETE' }),
+  getImageDescriptionsStatus: (signal?: AbortSignal) =>
+    apiFetch<ImageDescriptionStats>('/api/image-descriptions/status', { signal }),
+  backfillImageDescriptions: () =>
+    apiFetch<{ queued: number; status: ImageDescriptionStats }>('/api/image-descriptions/backfill', { method: 'POST' }),
 
   getProjectBrief: (slug: string, focus?: string) => {
     const qs = new URLSearchParams();

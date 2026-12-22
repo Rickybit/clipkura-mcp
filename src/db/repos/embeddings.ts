@@ -21,11 +21,12 @@ export class EmbeddingRepository extends BaseRepository {
   listCandidates(): EmbeddingCandidate[] {
     const rows = this.db
       .prepare(
-        `SELECT i.id, i.title, substr(i.body, 1, ${MAX_BODY_CHARS}) AS body, i.memo, e.summary AS summary,
+        `SELECT i.id, i.title, substr(i.body, 1, ${MAX_BODY_CHARS}) AS body, i.memo, e.summary AS summary, d.description AS image_description,
                 (SELECT GROUP_CONCAT(t.name, char(31)) FROM item_tags it JOIN tags t ON t.id = it.tag_id WHERE it.item_id = i.id) AS tags,
                 v.model AS stored_model, v.text_hash AS stored_hash
          FROM items i
          LEFT JOIN item_enrichments e ON e.item_id = i.id
+         LEFT JOIN item_image_descriptions d ON d.item_id = i.id
          LEFT JOIN item_embeddings v ON v.item_id = i.id
          ORDER BY i.id DESC`
       )
@@ -35,6 +36,7 @@ export class EmbeddingRepository extends BaseRepository {
       body: string | null;
       memo: string | null;
       summary: string | null;
+      image_description: string | null;
       tags: string | null;
       stored_model: string | null;
       stored_hash: string | null;
@@ -45,6 +47,7 @@ export class EmbeddingRepository extends BaseRepository {
       body: r.body ?? '',
       memo: r.memo,
       summary: r.summary,
+      imageDescription: r.image_description,
       tags: r.tags ? r.tags.split('\u001f').sort() : [],
       storedModel: r.stored_model,
       storedHash: r.stored_hash,

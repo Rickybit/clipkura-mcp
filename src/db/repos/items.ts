@@ -67,7 +67,8 @@ export class ItemRepository extends BaseRepository {
     return cleaned;
   }
 
-  private syncFts(itemId: number): void {
+  /** Writes an item's row of the search index again, after anything searchable about it changed. */
+  syncFts(itemId: number): void {
     const row = this.db
       .prepare('SELECT id, title, body, memo, author, url FROM items WHERE id = ?')
       .get(itemId) as
@@ -88,11 +89,14 @@ export class ItemRepository extends BaseRepository {
       )
       .all(itemId) as Array<{ name: string }>;
     const tagsText = tagRows.map((r) => r.name).join(' ');
+    const image = this.db.prepare('SELECT description FROM item_image_descriptions WHERE item_id = ?').get(itemId) as
+      | { description: string | null }
+      | undefined;
     this.db
       .prepare(
-        'INSERT INTO items_fts (rowid, title, body, memo, tags_text, author, url) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO items_fts (rowid, title, body, memo, tags_text, author, url, image_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
       )
-      .run(itemId, row.title, row.body, row.memo ?? '', tagsText, row.author ?? '', row.url ?? '');
+      .run(itemId, row.title, row.body, row.memo ?? '', tagsText, row.author ?? '', row.url ?? '', image?.description ?? '');
   }
 
   rebuildFtsIndex(): void {

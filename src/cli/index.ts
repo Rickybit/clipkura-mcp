@@ -5,6 +5,8 @@ import { getConfig, xFetchOptions } from '../config.js';
 import { openDatabase } from '../db/schema.js';
 import { VaultRepository } from '../db/vault.js';
 import { createChatClient } from '../enrichment/client.js';
+import { ImageDescriptionWorker } from '../enrichment/imageDescriptionWorker.js';
+import { imageDescriptionSettings } from '../services/image-descriptions.js';
 import { EnrichmentWorker } from '../enrichment/worker.js';
 import { buildAiProjects, buildChatOptions } from '../enrichment/aiProjectBuild.js';
 import { createEmbeddingClient } from '../embedding/client.js';
@@ -360,6 +362,52 @@ async function main() {
         break;
       }
 
+      case 'describe-images': {
+        const target = rest[0];
+        const settings = imageDescriptionSettings(config);
+        if (!target || target === 'status') {
+          console.log(JSON.stringify(repo.imageDescriptions.stats(settings), null, 2));
+          break;
+        }
+        if (!settings.enabled) {
+          console.error(
+            `Image descriptions are not enabled${settings.disabledReason ? ` (${settings.disabledReason})` : ''}. ` +
+              'Set ENRICH_DESCRIBE_IMAGES=true and the ENRICH_* settings in .env.'
+          );
+          process.exit(2);
+        }
+        if (target === 'all') {
+          console.log(`Queued ${repo.imageDescriptions.enqueueMissing()} item(s) whose images have no description yet.`);
+        } else if (/^#?\d+$/.test(target)) {
+          const id = Number.parseInt(target.replace(/^#/, ''), 10);
+          if (!repo.imageDescriptions.enqueue(id)) {
+            console.error(`Item #${id} was not found or has no images`);
+            process.exit(1);
+          }
+        } else {
+          console.error('Usage: cli describe-images [status] | cli describe-images <item-id> | cli describe-images all');
+          process.exit(2);
+        }
+        const describer = new ImageDescriptionWorker(repo, createChatClient(config.enrichment), {
+          model: config.enrichment.model,
+          mediaDir: config.mediaDir,
+          pollIntervalMs: config.enrichment.pollIntervalMs,
+          log: (m) => console.log(m),
+        });
+        let described = 0;
+        let notDescribed = 0;
+        for (;;) {
+          const outcome = await describer.processNext();
+          if (outcome.status === 'idle') break;
+          if (outcome.status === 'done') described += 1;
+          if (outcome.status === 'failed') notDescribed += 1;
+          if (outcome.status === 'rate_limited') await new Promise((resolve) => setTimeout(resolve, outcome.waitMs));
+        }
+        console.log(`Done: ${described} described, ${notDescribed} failed.`);
+        if (notDescribed > 0) process.exitCode = 1;
+        break;
+      }
+
       case 'ai-projects': {
         // The AI projects grow as items are summarized; `build` groups the whole vault once, for a start.
         if (rest[0] !== 'build') {
@@ -438,6 +486,7 @@ Usage:
   npm run cli -- stats
   npm run cli -- export [--legacy]
   npm run cli -- enrich [status | <item-id> | all]
+  npm run cli -- describe-images [status | <item-id> | all]
   npm run cli -- ai-projects [build]
   npm run cli -- recommend [--regenerate] | recommend list
   npm run cli -- share project <slug> | share tag <tag> [tag...] [--imported-body] [--memo] [--out <path>] [--publish --days 7]

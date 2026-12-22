@@ -75,6 +75,35 @@ export interface ItemMediaQueueStats {
   missing: number;
 }
 
+/** excluded: the user deleted the description, and none is made until they ask. */
+export type ImageDescriptionStatus = 'pending' | 'running' | 'done' | 'failed' | 'excluded';
+
+/** What was written about an item's images, so that they can be found by words. */
+export interface ItemImageDescription {
+  status: ImageDescriptionStatus;
+  /** AI-generated (untrusted model output; shown as such) unless edited. */
+  text: string | null;
+  model: string | null;
+  error: string | null;
+  /** The user rewrote it. */
+  edited: boolean;
+}
+
+export interface ImageDescriptionStats {
+  enabled: boolean;
+  /** Why it is off although ENRICH_DESCRIBE_IMAGES asks for it; null otherwise. */
+  disabledReason: string | null;
+  model: string | null;
+  pending: number;
+  running: number;
+  done: number;
+  failed: number;
+  excluded: number;
+  /** Items with images that have no description yet or whose last run failed, and the API calls they take. */
+  todo: number;
+  todoRequests: number;
+}
+
 export interface ProjectAssignmentSummary {
   projectId: number;
   slug: string;

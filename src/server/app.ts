@@ -9,6 +9,7 @@ import { registerBackupRoutes } from './routes/backup.js';
 import { registerCaptureRoutes } from './routes/capture.js';
 import { registerEmbeddingRoutes } from './routes/embeddings.js';
 import { registerEnrichmentRoutes } from './routes/enrichment.js';
+import { registerImageDescriptionRoutes } from './routes/imageDescriptions.js';
 import { registerImageRoutes } from './routes/images.js';
 import { registerShareRoutes } from './routes/share.js';
 import type { AppDeps, RouteContext } from './routes/context.js';
@@ -42,6 +43,7 @@ export function createApp(repo: VaultRepository, config: AppConfig, deps: AppDep
   registerEnrichmentRoutes(app, ctx);
   registerEmbeddingRoutes(app, ctx);
   registerImageRoutes(app, ctx);
+  registerImageDescriptionRoutes(app, ctx);
   registerProjectsRoutes(app, ctx);
   registerAiProjectRoutes(app, ctx);
   registerRecommendationRoutes(app, ctx);

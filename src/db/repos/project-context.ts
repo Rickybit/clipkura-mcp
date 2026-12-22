@@ -16,7 +16,7 @@ import {
   type DecisionEvidenceItem,
 } from '../../brief/staleness.js';
 import { extractFocusTerms } from '../../core/text.js';
-import { escapeFtsPhrase, escapeLikePattern } from '../sql.js';
+import { escapeFtsPhrase, escapeLikePattern, ITEMS_BM25 } from '../sql.js';
 import type { RawItemRow } from '../rows.js';
 import { BaseRepository } from './base.js';
 import type { VaultDb } from '../connection.js';
@@ -62,7 +62,7 @@ export class ProjectContextRepository extends BaseRepository {
       const matchExpr = ftsTerms.map(escapeFtsPhrase).join(' OR ');
       const ftsRows = this.db
         .prepare(
-          `SELECT i.*, -bm25(items_fts, 10.0, 2.0, 5.0, 8.0, 3.0, 2.0) AS score
+          `SELECT i.*, -${ITEMS_BM25} AS score
            FROM items_fts
            JOIN items i ON i.id = items_fts.rowid
            WHERE items_fts MATCH ?
@@ -212,7 +212,7 @@ export class ProjectContextRepository extends BaseRepository {
       const matchExpr = ftsFocusTerms.map(escapeFtsPhrase).join(' OR ');
       const ftsRows = this.db
         .prepare(
-          `SELECT items_fts.rowid AS id, -bm25(items_fts, 10.0, 2.0, 5.0, 8.0, 3.0, 2.0) AS score
+          `SELECT items_fts.rowid AS id, -${ITEMS_BM25} AS score
            FROM items_fts
            JOIN project_items pi ON pi.item_id = items_fts.rowid
            WHERE pi.project_id = ? AND items_fts MATCH ?`

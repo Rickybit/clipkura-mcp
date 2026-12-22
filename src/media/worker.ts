@@ -177,6 +177,12 @@ export class MediaWorker {
         return { status: 'stale', itemId };
       }
       this.removeUnreferenced(itemId, images);
+      try {
+        this.repo.requestImageDescription(itemId);
+      } catch (err) {
+        // The images are saved; only their description is missing, which the backfill picks up.
+        this.log(`#${itemId}: could not queue the description: ${err instanceof Error ? err.message : String(err)}`);
+      }
       this.log(`#${itemId}: ${images.length} image(s)${failures.length ? `, ${failures.length} failed` : ''}`);
       return { status: 'done', itemId, images: images.length };
     } catch (err) {

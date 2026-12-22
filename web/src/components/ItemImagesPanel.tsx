@@ -3,6 +3,7 @@ import { ImageIcon, Loader2, RefreshCw } from 'lucide-react';
 import { api, mediaSrc, type ItemImagesState } from '../api';
 import { useLingering } from '../hooks/useLingering';
 import { LEAVE_MS } from '../motion';
+import { ImageDescriptionPanel } from './ImageDescriptionPanel';
 import { ImageViewer } from './ImageViewer';
 import { VaultImage } from './VaultImage';
 
@@ -19,7 +20,17 @@ function galleryColumns(count: number): 1 | 2 | 3 {
  * image). Shows progress while they are being downloaded and lets the user
  * fetch them again. Hidden for items that have no URL and no images.
  */
-export function ItemImagesPanel({ itemId, hasUrl, title }: { itemId: number; hasUrl: boolean; title: string }) {
+export function ItemImagesPanel({
+  itemId,
+  hasUrl,
+  title,
+  onDescriptionDirtyChange,
+}: {
+  itemId: number;
+  hasUrl: boolean;
+  title: string;
+  onDescriptionDirtyChange: (dirty: boolean) => void;
+}) {
   const [data, setData] = useState<ItemImagesState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -141,6 +152,10 @@ export function ItemImagesPanel({ itemId, hasUrl, title }: { itemId: number; has
             </button>
           ))}
         </div>
+      )}
+      {images.length > 0 && (
+        // The key is the first file, which is new after fetching again: the description is then read again too.
+        <ImageDescriptionPanel key={images[0].url} itemId={itemId} onDirtyChange={onDescriptionDirtyChange} />
       )}
       {photoOnPage !== null && images[photoOnPage] && (
         <ImageViewer

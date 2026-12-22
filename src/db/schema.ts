@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 export interface SchemaInitResult {
   previousVersion: number;
@@ -46,7 +46,7 @@ export function assertFts5Available(db: Pick<DatabaseSync, 'prepare'>): void {
 function populateFtsFromItems(db: DatabaseSync): void {
   db.exec(`
     DELETE FROM items_fts;
-    INSERT INTO items_fts (rowid, title, body, memo, tags_text, author, url)
+    INSERT INTO items_fts (rowid, title, body, memo, tags_text, author, url, image_text)
     SELECT
       i.id,
       i.title,
@@ -62,7 +62,8 @@ function populateFtsFromItems(db: DatabaseSync): void {
         ''
       ),
       COALESCE(i.author, ''),
-      COALESCE(i.url, '')
+      COALESCE(i.url, ''),
+      COALESCE((SELECT d.description FROM item_image_descriptions d WHERE d.item_id = i.id), '')
     FROM items i;
   `);
 }
@@ -312,6 +313,26 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
 
     CREATE INDEX IF NOT EXISTS idx_item_media_queue ON item_media(status, requested_at);
 
+    -- What the AI wrote about an item's images, for searching (schema v13): the
+    -- queue state plus the text. edited_at: the user rewrote it. 'excluded': the
+    -- user deleted it and none is made again. image_key: which images it is about.
+    CREATE TABLE IF NOT EXISTS item_image_descriptions (
+      item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'running', 'done', 'failed', 'excluded')),
+      description TEXT,
+      model TEXT,
+      image_key TEXT,
+      edited_at TEXT,
+      error TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      requested_at TEXT NOT NULL,
+      next_attempt_at TEXT,
+      started_at TEXT,
+      completed_at TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_item_image_descriptions_queue ON item_image_descriptions(status, requested_at);
+
     -- New projects the AI proposed from the vault's items (schema v7). Nothing
     -- was created until accepted. items is JSON: [{ "itemId": 1, "role": "reference" }].
     -- No longer written: since schema v12 the AI makes its own projects
@@ -428,8 +449,9 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
 
   if (ftsExists) {
     const ftsCols = db.prepare('PRAGMA table_info(items_fts)').all() as Array<{ name: string }>;
-    const hasUrlCol = ftsCols.some((c) => c.name === 'url');
-    if (!hasUrlCol) {
+    // The newest column (schema v13); an index without it is built again from the items.
+    const isCurrent = ftsCols.some((c) => c.name === 'image_text');
+    if (!isCurrent) {
       db.exec('BEGIN');
       try {
         db.exec('DROP TABLE items_fts');
@@ -441,6 +463,7 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
             tags_text,
             author,
             url,
+            image_text,
             tokenize='trigram'
           );
         `);
@@ -461,6 +484,7 @@ export function initializeSchema(db: DatabaseSync): SchemaInitResult {
         tags_text,
         author,
         url,
+        image_text,
         tokenize='trigram'
       );
     `);

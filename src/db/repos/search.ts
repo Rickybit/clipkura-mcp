@@ -1,7 +1,7 @@
 import type { SQLInputValue } from 'node:sqlite';
-import type { SearchItemsParams, SearchItemsResult } from '../../types.js';
+import type { SearchItemsParams, SearchItemsResult, VaultItem } from '../../types.js';
 import { buildSmartSnippet } from '../../core/text.js';
-import { escapeFtsPhrase, escapeLikePattern } from '../sql.js';
+import { escapeFtsPhrase, escapeLikePattern, ITEMS_BM25 } from '../sql.js';
 import type { RawItemRow } from '../rows.js';
 import { BaseRepository } from './base.js';
 
@@ -14,6 +14,9 @@ export interface ItemSearchStrategy {
   /** Ids of the items that pass the filters of params (the query is ignored); null when there are no filters. */
   filterItemIds(params: SearchItemsParams): Set<number> | null;
 }
+
+/** Put before an excerpt that comes from the image description, so it does not read as the item's own text. */
+export const IMAGE_SNIPPET_LABEL = '画像の説明: ';
 
 /** Full-text (FTS5 trigram) and LIKE search over items. */
 export class SearchRepository extends BaseRepository implements ItemSearchStrategy {
@@ -82,7 +85,7 @@ export class SearchRepository extends BaseRepository implements ItemSearchStrate
     let useFts = false;
 
     const tokenLikeConditionSql =
-      `(LOWER(i.title) LIKE ? ESCAPE '\\' OR LOWER(i.body) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(i.memo, '')) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(i.author, '')) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(i.url, '')) LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM item_tags it JOIN tags t ON t.id = it.tag_id WHERE it.item_id = i.id AND LOWER(t.name) LIKE ? ESCAPE '\\'))`;
+      `(LOWER(i.title) LIKE ? ESCAPE '\\' OR LOWER(i.body) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(i.memo, '')) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(i.author, '')) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(i.url, '')) LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM item_tags it JOIN tags t ON t.id = it.tag_id WHERE it.item_id = i.id AND LOWER(t.name) LIKE ? ESCAPE '\\') OR EXISTS (SELECT 1 FROM item_image_descriptions d WHERE d.item_id = i.id AND LOWER(d.description) LIKE ? ESCAPE '\\'))`;
 
     if (mode === 'and') {
       if (ftsTokens.length > 0) {
@@ -95,7 +98,7 @@ export class SearchRepository extends BaseRepository implements ItemSearchStrate
       for (const st of shortTokens) {
         const like = `%${escapeLikePattern(st.toLowerCase())}%`;
         whereClauses.push(tokenLikeConditionSql);
-        whereArgs.push(like, like, like, like, like, like);
+        whereArgs.push(like, like, like, like, like, like, like);
       }
     } else {
       // Relaxed OR mode (multi-term fallback)
@@ -109,7 +112,7 @@ export class SearchRepository extends BaseRepository implements ItemSearchStrate
         for (const tok of tokens) {
           const like = `%${escapeLikePattern(tok.toLowerCase())}%`;
           orParts.push(tokenLikeConditionSql);
-          whereArgs.push(like, like, like, like, like, like);
+          whereArgs.push(like, like, like, like, like, like, like);
         }
         whereClauses.push(`(${orParts.join(' OR ')})`);
       }
@@ -142,13 +145,13 @@ export class SearchRepository extends BaseRepository implements ItemSearchStrate
       for (const tok of ftsTokens) {
         const like = `%${escapeLikePattern(tok.toLowerCase())}%`;
         countTerms.push(`(CASE WHEN ${tokenLikeConditionSql} THEN 100.0 ELSE 0.0 END)`);
-        selectArgs.push(like, like, like, like, like, like);
+        selectArgs.push(like, like, like, like, like, like, like);
       }
-      selectScore = `(${countTerms.join(' + ')} + (-bm25(items_fts, 10.0, 2.0, 5.0, 8.0, 3.0, 2.0))) AS score`;
+      selectScore = `(${countTerms.join(' + ')} + (-${ITEMS_BM25})) AS score`;
       orderBy = 'score DESC, i.created_at DESC';
     } else if (sortMode === 'relevance' && useFts) {
       // Lower bm25 is more relevant; negate so higher score = better
-      selectScore = '-bm25(items_fts, 10.0, 2.0, 5.0, 8.0, 3.0, 2.0) AS score';
+      selectScore = `-${ITEMS_BM25} AS score`;
       orderBy = 'score DESC, i.created_at DESC';
     } else if (sortMode === 'source_date') {
       orderBy = 'COALESCE(i.source_date, substr(i.created_at, 1, 10)) DESC, i.id DESC';
@@ -164,7 +167,7 @@ export class SearchRepository extends BaseRepository implements ItemSearchStrate
           scoreTerms.push(
             `(CASE WHEN ${tokenLikeConditionSql} THEN 100 ELSE 0 END + CASE WHEN LOWER(i.title) LIKE ? ESCAPE '\\' THEN 10 ELSE 0 END + CASE WHEN LOWER(COALESCE(i.memo, '')) LIKE ? ESCAPE '\\' THEN 5 ELSE 0 END)`
           );
-          selectArgs.push(like, like, like, like, like, like, like, like);
+          selectArgs.push(like, like, like, like, like, like, like, like, like);
         } else {
           scoreTerms.push(
             `(CASE WHEN LOWER(i.title) LIKE ? ESCAPE '\\' THEN 10 ELSE 0 END + CASE WHEN LOWER(COALESCE(i.memo, '')) LIKE ? ESCAPE '\\' THEN 5 ELSE 0 END)`
@@ -177,7 +180,7 @@ export class SearchRepository extends BaseRepository implements ItemSearchStrate
     }
 
     const selectSnippet = useFts
-      ? ", snippet(items_fts, 1, '【', '】', '…', 24) AS fts_snippet, snippet(items_fts, -1, '【', '】', '…', 24) AS fts_best_snippet"
+      ? ", snippet(items_fts, 1, '【', '】', '…', 24) AS fts_snippet, snippet(items_fts, -1, '【', '】', '…', 24) AS fts_best_snippet, snippet(items_fts, 6, '【', '】', '…', 24) AS fts_image_snippet"
       : '';
 
     const rows = this.db
@@ -185,7 +188,7 @@ export class SearchRepository extends BaseRepository implements ItemSearchStrate
         `SELECT i.*, ${selectScore}${selectSnippet} ${fromClause} ${whereSql} ORDER BY ${orderBy} LIMIT ? OFFSET ?`
       )
       .all(...selectArgs, ...whereArgs, limit, offset) as unknown as Array<
-      RawItemRow & { score?: number; fts_snippet?: string; fts_best_snippet?: string }
+      RawItemRow & { score?: number; fts_snippet?: string; fts_best_snippet?: string; fts_image_snippet?: string }
     >;
 
     const items = rows.map((row) => {
@@ -200,12 +203,13 @@ export class SearchRepository extends BaseRepository implements ItemSearchStrate
           if (bodySnip.includes('【')) {
             mapped.snippet = bodySnip;
           } else if (bestSnip.includes('【')) {
-            mapped.snippet = bestSnip;
+            const isImageText = bestSnip === (row.fts_image_snippet ?? '').trim();
+            mapped.snippet = isImageText ? `${IMAGE_SNIPPET_LABEL}${bestSnip}` : bestSnip;
           } else {
             mapped.snippet = bodySnip || buildSmartSnippet(mapped, tokens);
           }
         } else {
-          mapped.snippet = buildSmartSnippet(mapped, tokens);
+          mapped.snippet = this.imageSnippet(mapped, tokens) ?? buildSmartSnippet(mapped, tokens);
         }
       }
       return mapped;
@@ -213,6 +217,18 @@ export class SearchRepository extends BaseRepository implements ItemSearchStrate
 
     this.hydrateItems(items);
     return { items, total };
+  }
+
+  /** An excerpt of the image description when that is the only text of the item with one of the words. */
+  private imageSnippet(item: VaultItem, tokens: string[]): string | null {
+    const words = tokens.map((t) => t.toLowerCase());
+    const has = (text: string | null) => Boolean(text) && words.some((w) => text!.toLowerCase().includes(w));
+    if ([item.title, item.body, item.memo].some(has)) return null;
+    const row = this.db.prepare('SELECT description FROM item_image_descriptions WHERE item_id = ?').get(item.id) as
+      | { description: string | null }
+      | undefined;
+    if (!row?.description || !has(row.description)) return null;
+    return `${IMAGE_SNIPPET_LABEL}${buildSmartSnippet({ title: '', body: row.description, memo: null }, tokens)}`;
   }
 
   filterItemIds(params: SearchItemsParams): Set<number> | null {

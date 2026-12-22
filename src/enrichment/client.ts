@@ -8,6 +8,8 @@ import type { EnrichmentConfig } from '../config.js';
 export interface ChatMessage {
   role: 'system' | 'user';
   content: string;
+  /** Images sent after the text, as data: URLs; the model must be able to read images. */
+  images?: string[];
 }
 
 /** What one call may change from the ENRICH_* settings. */
@@ -25,7 +27,36 @@ export interface ChatOptions {
 /** Sends messages and returns the assistant's text. Throws on any failure. */
 export type ChatFn = (messages: ChatMessage[], options?: ChatOptions) => Promise<string>;
 
-export class EnrichmentApiError extends Error {}
+export class EnrichmentApiError extends Error {
+  constructor(
+    message: string,
+    /** The HTTP status, when the server answered with an error. */
+    readonly status?: number,
+    /** From the Retry-After header, in milliseconds. */
+    readonly retryAfterMs?: number
+  ) {
+    super(message);
+  }
+}
+
+function parseRetryAfter(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value);
+  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(value) - Date.now();
+  return Number.isFinite(ms) && ms > 0 ? ms : undefined;
+}
+
+/** The message as the API takes it: plain text, or text and image parts. */
+function toApiMessage(message: ChatMessage): unknown {
+  if (!message.images?.length) return { role: message.role, content: message.content };
+  return {
+    role: message.role,
+    content: [
+      { type: 'text', text: message.content },
+      ...message.images.map((url) => ({ type: 'image_url', image_url: { url } })),
+    ],
+  };
+}
 
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const MAX_ERROR_EXCERPT = 200;
@@ -61,7 +92,7 @@ export function createChatClient(
         },
         body: JSON.stringify({
           model: config.model,
-          messages,
+          messages: messages.map(toApiMessage),
           [tokenParam]: maxTokens,
           ...temperature,
           ...noThinking,
@@ -87,7 +118,11 @@ export function createChatClient(
         detail = text;
       }
       detail = redact(detail.replace(/\s+/g, ' ').trim().slice(0, MAX_ERROR_EXCERPT), config.apiKey);
-      throw new EnrichmentApiError(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`);
+      throw new EnrichmentApiError(
+        `HTTP ${res.status}${detail ? `: ${detail}` : ''}`,
+        res.status,
+        parseRetryAfter(res.headers.get('retry-after'))
+      );
     }
 
     let body: {

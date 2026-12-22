@@ -105,6 +105,8 @@ export interface EnrichmentConfig {
   noThinking: Record<string, string> | null;
   /** Add the tags the model proposes right away instead of waiting for approval (ENRICH_AUTO_APPLY_TAGS, default on). */
   autoApplyTags: boolean;
+  /** Also send each item's images, to get a description to search by (ENRICH_DESCRIBE_IMAGES, default off). */
+  describeImages: boolean;
   pollIntervalMs: number;
   maxInputChars: number;
   maxTokens: number;
@@ -180,6 +182,7 @@ export function getEnrichmentConfig(env: NodeJS.ProcessEnv = process.env): Enric
     // Only for the preset's own model: another one may take other values (or none at all).
     noThinking: preset && model === preset.model ? preset.noThinking : null,
     autoApplyTags: parseBoolEnv(env.ENRICH_AUTO_APPLY_TAGS, true),
+    describeImages: parseBoolEnv(env.ENRICH_DESCRIBE_IMAGES, false),
     pollIntervalMs: parseIntEnv(env.ENRICH_POLL_INTERVAL_SECONDS, 10, 2, 3600) * 1000,
     maxInputChars: parseIntEnv(env.ENRICH_MAX_INPUT_CHARS, 12000, 500, 200000),
     maxTokens: parseIntEnv(env.ENRICH_MAX_TOKENS, 8192, 256, 32000),

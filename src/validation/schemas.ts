@@ -93,6 +93,10 @@ export const CreateItemBodySchema = z
   })
   .strip();
 
+export const ImageDescriptionBodySchema = z
+  .object({ text: z.string().trim().min(1, 'text cannot be empty').max(8000, 'text is too long (8000 characters at most)') })
+  .strip();
+
 export const UpdateItemBodySchema = z
   .object({
     kind: ItemKindSchema.optional(),

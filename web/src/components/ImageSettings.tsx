@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ImageIcon, Loader2 } from 'lucide-react';
 import type { ItemMediaQueueStats } from '../../../src/types';
 import { api } from '../api';
+import { ImageDescriptionSettings } from './ImageDescriptionSettings';
 
 const POLL_MS = 5000;
 
@@ -99,6 +100,8 @@ export function ImageSettings() {
           {message && <div className="alert alert-ok">{message}</div>}
         </>
       )}
+
+      <ImageDescriptionSettings />
     </div>
   );
 }

@@ -319,7 +319,7 @@ export function registerItemTools(server: McpServer, { repo, deps }: McpContext)
     'vault_get_item',
     {
       title: 'Get Full Vault Item',
-      description: 'Retrieves full body, metadata, project assignments, and linked items by item ID or URL.',
+      description: 'Retrieves full body, metadata, project assignments, and linked items by item ID or URL. imageDescription, when present, says what the item\'s saved images show (written by an AI from the images, or by the user).',
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -344,7 +344,11 @@ export function registerItemTools(server: McpServer, { repo, deps }: McpContext)
       if (!detail) {
         return { isError: true, content: [{ type: 'text', text: `Item #${targetId} not found.` }] };
       }
-      return { content: [{ type: 'text', text: JSON.stringify(detail, null, 2) }] };
+      const image = repo.imageDescriptions.get(targetId);
+      const result = image?.text
+        ? { ...detail, imageDescription: { text: image.text, writtenBy: image.edited ? 'user' : 'ai' } }
+        : detail;
+      return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
     }
   );
 }

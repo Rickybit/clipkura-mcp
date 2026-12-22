@@ -159,6 +159,18 @@ export class EnrichmentRepository extends BaseRepository {
     return Number(result.changes);
   }
 
+  /** Whether an item is being enriched or could be claimed now. */
+  hasDueWork(now: string = new Date().toISOString()): boolean {
+    return (
+      this.db
+        .prepare(
+          `SELECT 1 FROM item_enrichments
+           WHERE status = 'running' OR (status = 'pending' AND (next_attempt_at IS NULL OR next_attempt_at <= ?)) LIMIT 1`
+        )
+        .get(now) !== undefined
+    );
+  }
+
   /** Takes the oldest due pending item, or null when the queue is empty. */
   claimNext(now: string = new Date().toISOString()): ClaimedEnrichment | null {
     const row = this.db

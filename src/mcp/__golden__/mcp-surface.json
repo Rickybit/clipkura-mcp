@@ -131,7 +131,7 @@
     {
       "name": "vault_get_item",
       "title": "Get Full Vault Item",
-      "description": "Retrieves full body, metadata, project assignments, and linked items by item ID or URL.",
+      "description": "Retrieves full body, metadata, project assignments, and linked items by item ID or URL. imageDescription, when present, says what the item's saved images show (written by an AI from the images, or by the user).",
       "inputSchema": {
         "type": "object",
         "properties": {

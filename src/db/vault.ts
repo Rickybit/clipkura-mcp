@@ -29,6 +29,7 @@ import { ProjectBootstrapper } from './repos/bootstrap.js';
 import { DecisionRepository } from './repos/decisions.js';
 import { EmbeddingRepository } from './repos/embeddings.js';
 import { EnrichmentRepository } from './repos/enrichment.js';
+import { ImageDescriptionRepository } from './repos/image-descriptions.js';
 import { MediaRepository } from './repos/media.js';
 import { ShareRepository } from './repos/shares.js';
 import { ItemRepository } from './repos/items.js';
@@ -64,6 +65,7 @@ export class VaultRepository {
   readonly enrichment: EnrichmentRepository;
   readonly embeddings: EmbeddingRepository;
   readonly media: MediaRepository;
+  readonly imageDescriptions: ImageDescriptionRepository;
   readonly shares: ShareRepository;
   readonly aiProjects: AiProjectRepository;
   readonly recommendations: RecommendationRepository;
@@ -73,14 +75,17 @@ export class VaultRepository {
   readonly autoEnrich: boolean;
   /** Queue saved items with a URL for image download (see requestImages). */
   readonly autoFetchImages: boolean;
+  /** Queue downloaded images for a description by the AI (see requestImageDescription). */
+  readonly autoDescribeImages: boolean;
 
   constructor(
     db: DatabaseSync,
-    options: { presets?: VaultPresets; autoEnrich?: boolean; autoFetchImages?: boolean } = {}
+    options: { presets?: VaultPresets; autoEnrich?: boolean; autoFetchImages?: boolean; autoDescribeImages?: boolean } = {}
   ) {
     this.presets = options.presets ?? DEFAULT_PRESETS;
     this.autoEnrich = options.autoEnrich ?? false;
     this.autoFetchImages = options.autoFetchImages ?? false;
+    this.autoDescribeImages = options.autoDescribeImages ?? false;
     const vdb = new VaultDb(db);
     this.vdb = vdb;
     this.links = new LinkRepository(vdb);
@@ -96,6 +101,7 @@ export class VaultRepository {
     this.enrichment = new EnrichmentRepository(vdb, this.items, this.aiProjects);
     this.embeddings = new EmbeddingRepository(vdb);
     this.media = new MediaRepository(vdb);
+    this.imageDescriptions = new ImageDescriptionRepository(vdb, this.items);
     this.shares = new ShareRepository(vdb);
     this.recommendations = new RecommendationRepository(vdb);
   }
@@ -108,6 +114,15 @@ export class VaultRepository {
   requestImages(itemId: number): void {
     if (!this.autoFetchImages) return;
     this.media.enqueueIfNew(itemId);
+  }
+
+  /**
+   * Called when an item's images were downloaded. Queues them for a description when this vault was opened with
+   * autoDescribeImages (ENRICH_DESCRIBE_IMAGES); otherwise no image is sent anywhere.
+   */
+  requestImageDescription(itemId: number): void {
+    if (!this.autoDescribeImages) return;
+    this.imageDescriptions.enqueueForImages(itemId);
   }
 
   /**

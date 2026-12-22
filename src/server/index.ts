@@ -8,10 +8,12 @@ import { createEmbeddingClient } from '../embedding/client.js';
 import { SemanticSearch } from '../embedding/search.js';
 import { ProjectNameMatcher } from '../embedding/projectNames.js';
 import { EmbeddingWorker } from '../embedding/worker.js';
+import { ImageDescriptionWorker } from '../enrichment/imageDescriptionWorker.js';
 import { EnrichmentWorker } from '../enrichment/worker.js';
 import { MediaWorker } from '../media/worker.js';
 import { Recommender } from '../recommend/service.js';
 import { loadPresets } from '../presets/load.js';
+import { imageDescriptionSettings } from '../services/image-descriptions.js';
 import { createGitHubPublisher } from '../share/github.js';
 import { ShareCleaner } from '../share/links.js';
 import { createApp, isLoopbackHost } from './app.js';
@@ -64,10 +66,12 @@ function main() {
   }
 
   const db = openDatabase(config.dbPath);
+  const descriptions = imageDescriptionSettings(config);
   const repo = new VaultRepository(db, {
     presets: loadPresets(config.presetsPath),
     autoEnrich: config.enrichment.enabled,
     autoFetchImages: config.fetchImages,
+    autoDescribeImages: descriptions.enabled,
   });
   // One recommender for the daily schedule and the REST routes, so runs never overlap.
   const recommender = new Recommender(repo, config);
@@ -86,6 +90,14 @@ function main() {
         pollIntervalMs: config.enrichment.pollIntervalMs,
         autoApplyTags: config.enrichment.autoApplyTags,
         matchName: embed ? new ProjectNameMatcher(embed, config.embedding).closest : undefined,
+      })
+    : null;
+  // Describes the images of items so they can be found by words (ENRICH_DESCRIBE_IMAGES).
+  const descriptionWorker = descriptions.enabled
+    ? new ImageDescriptionWorker(repo, createChatClient(config.enrichment), {
+        model: config.enrichment.model,
+        mediaDir: config.mediaDir,
+        pollIntervalMs: config.enrichment.pollIntervalMs,
       })
     : null;
   const mediaWorker = config.fetchImages
@@ -157,6 +169,15 @@ function main() {
       );
       console.log(`  Images: ${config.fetchImages ? `Enabled (saved under ${config.mediaDir})` : 'Disabled (FETCH_IMAGES=false)'}`);
       console.log(
+        `  Image descriptions: ${
+          descriptions.enabled
+            ? 'Enabled (images are sent to the AI enrich model)'
+            : descriptions.disabledReason
+              ? `Disabled (${descriptions.disabledReason})`
+              : 'Disabled (ENRICH_DESCRIBE_IMAGES=false)'
+        }`
+      );
+      console.log(
         `  Share links: ${
           config.share.enabled
             ? `Enabled (${config.share.owner}/${config.share.repo} -> ${config.share.pagesUrl})`
@@ -179,6 +200,7 @@ function main() {
       worker?.start();
       recommender.start();
       mediaWorker?.start();
+      descriptionWorker?.start();
       embeddingWorker?.start();
       shareCleaner?.start();
     }
@@ -186,7 +208,7 @@ function main() {
 
   const shutdown = () => {
     server.close();
-    void Promise.all([worker?.stop(), mediaWorker?.stop(), embeddingWorker?.stop(), shareCleaner?.stop(), recommender.stop()]).finally(() => {
+    void Promise.all([worker?.stop(), mediaWorker?.stop(), descriptionWorker?.stop(), embeddingWorker?.stop(), shareCleaner?.stop(), recommender.stop()]).finally(() => {
       try {
         db.close();
       } catch {

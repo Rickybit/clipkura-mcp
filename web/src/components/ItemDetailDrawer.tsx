@@ -75,7 +75,7 @@ export function ItemDetailDrawer({
   const loadSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
 
-  const isDirty = Boolean(
+  const itemDirty = Boolean(
     editing &&
       item &&
       (title !== item.title ||
@@ -84,6 +84,8 @@ export function ItemDetailDrawer({
         status !== item.status ||
         tagsText !== item.tags.join(', '))
   );
+  const [imageTextDirty, setImageTextDirty] = useState(false);
+  const isDirty = itemDirty || imageTextDirty;
 
   const requestClose = useCallback(() => {
     if (isDirty && !confirm('未保存の編集内容があります。破棄して閉じますか？')) {
@@ -418,7 +420,8 @@ export function ItemDetailDrawer({
                   <button
                     type="button"
                     className="btn btn-sm"
-                    disabled={busy}
+                    disabled={busy || imageTextDirty}
+                    title={imageTextDirty ? '先に画像の説明を保存してください' : undefined}
                     onClick={() => setEditing(true)}
                   >
                     <Edit3 size={13} /> 編集
@@ -532,7 +535,12 @@ export function ItemDetailDrawer({
             ) : (
               <>
                 {item.memo && <div className="card-memo">{item.memo}</div>}
-                <ItemImagesPanel itemId={item.id} hasUrl={Boolean(item.url)} title={item.title} />
+                <ItemImagesPanel
+                  itemId={item.id}
+                  hasUrl={Boolean(item.url)}
+                  title={item.title}
+                  onDescriptionDirtyChange={setImageTextDirty}
+                />
                 <div className="detail-body">{item.body || '（本文なし）'}</div>
                 <div className="mini-tags">
                   {item.tags.map((t) => (
