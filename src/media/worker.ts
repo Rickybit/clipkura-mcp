@@ -10,15 +10,21 @@
  * to get them (fxtwitter not for a post whose capture turned it off). Every download goes through safeFetch, so the same
  * private-address and redirect checks as page fetches apply, and only JPEG,
  * PNG, GIF and WebP files (checked by their first bytes, never SVG) are kept.
+ *
+ * A video of an X post is kept as its poster, and as a small MP4 copy when the
+ * server saves videos and it is short enough. The copy is a help, not the
+ * point: when only that fails, the item still counts as done.
  */
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { VaultRepository } from '../db/vault.js';
-import type { StoredImage } from '../db/repos/media.js';
+import { smallVideoFile } from '../core/media.js';
+import type { StoredImage, StoredVideo } from '../db/repos/media-images.js';
 import { safeFetch, type SafeFetchOptions, type SafeFetchResponse } from '../fetchers/ssrf.js';
-import type { FetchedImage } from '../fetchers/types.js';
-import { collectFetchedImages, MAX_ITEM_IMAGES, textOnlyXPhotos, type FetchTarget } from '../services/capture.js';
+import type { FetchedImage, FetchedVideo } from '../fetchers/types.js';
+import type { VideoSaving } from '../types.js';
+import { collectFetchedImages, MAX_ITEM_IMAGES, textOnlyXPhotos, videosNeverRead, type FetchTarget } from '../services/capture.js';
 import { fetchUrlSmart } from '../fetchers/index.js';
 
 export type ImageHttp = (url: string, options: SafeFetchOptions) => Promise<SafeFetchResponse>;
@@ -31,6 +37,8 @@ export interface MediaWorkerOptions {
   allowFxTwitterFallback?: boolean;
   /** Set, X posts saved without their photo URLs are read again through the X API (billed per post). */
   xApiBearerToken?: string;
+  /** Keep small copies of videos; left out, only their posters. */
+  videos?: VideoSaving;
   fetchTarget?: FetchTarget;
   http?: ImageHttp;
   log?: (message: string) => void;
@@ -43,6 +51,7 @@ export type MediaProcessOutcome =
   | { status: 'failed'; itemId: number; error: string; willRetry: boolean };
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
@@ -61,6 +70,19 @@ export function sniffImageType(buf: Buffer): '.jpg' | '.png' | '.gif' | '.webp' 
   return null;
 }
 
+/** An MP4 starts with a box called ftyp. */
+function isMp4(buf: Buffer): boolean {
+  return buf.length >= 12 && buf.subarray(4, 8).toString('latin1') === 'ftyp';
+}
+
+/** rawMetadata can come from any MCP client, so only what has the right shape is taken. */
+function videoFromMetadata(raw: unknown): FetchedVideo | null {
+  const video = raw as Partial<FetchedVideo> | null | undefined;
+  if (!video || !Array.isArray(video.files)) return null;
+  const files = video.files.filter((f) => typeof f?.url === 'string' && typeof f.bitrate === 'number');
+  return files.length > 0 ? { seconds: typeof video.seconds === 'number' ? video.seconds : null, files } : null;
+}
+
 /**
  * Images a capture recorded. Returns null when the item has no capture
  * metadata at all (so its URL must be fetched again), [] when the capture
@@ -77,10 +99,16 @@ export function imagesFromMetadata(raw: Record<string, unknown> | null): Fetched
       image.width = entry.width;
       image.height = entry.height;
     }
+    const video = videoFromMetadata(entry.video);
+    if (video) image.video = video;
     out.push(image);
     if (out.length >= MAX_ITEM_IMAGES) break;
   }
   return out;
+}
+
+function filesOf(images: StoredImage[]): string[] {
+  return images.flatMap((image) => (image.video?.file ? [image.file, image.video.file] : [image.file]));
 }
 
 export class MediaWorker {
@@ -152,17 +180,29 @@ export class MediaWorker {
 
       let candidates = imagesFromMetadata(item.rawMetadata);
       const textOnly = textOnlyXPhotos(item.rawMetadata);
-      const allowFxTwitterFallback = Boolean(this.options.allowFxTwitterFallback) && !textOnly?.fxtwitterDeclined;
-      const rereadTextOnly = textOnly !== null && (Boolean(this.options.xApiBearerToken) || allowFxTwitterFallback);
-      if (candidates === null || rereadTextOnly) {
+      const allowFxTwitterFallback = Boolean(this.options.allowFxTwitterFallback) && item.rawMetadata?.fxtwitterDeclined !== true;
+      const canReread = Boolean(this.options.xApiBearerToken) || allowFxTwitterFallback;
+      const url = item.url;
+      const reread = async () => {
         const fetchTarget = this.options.fetchTarget ?? fetchUrlSmart;
-        const fetched = await fetchTarget(item.url, {
+        const fetched = await fetchTarget(url, {
           mode: 'post',
           allowFxTwitterFallback,
           xApiBearerToken: this.options.xApiBearerToken,
           totalTimeoutMs: 60_000,
         });
-        candidates = collectFetchedImages(fetched);
+        return collectFetchedImages(fetched);
+      };
+      if (candidates === null || (textOnly !== null && canReread)) {
+        candidates = await reread();
+      } else if (canReread && videosNeverRead(item.rawMetadata)) {
+        // The photos are known (a thread's too, which this reads only one post of): only videos are added.
+        try {
+          const videos = (await reread()).filter((image) => image.video);
+          candidates = [...candidates.slice(0, MAX_ITEM_IMAGES - videos.length), ...videos];
+        } catch (err) {
+          this.log(`#${itemId}: could not look for videos: ${err instanceof Error ? err.message : String(err)}`);
+        }
       }
 
       const { images, failures } = await this.download(itemId, candidates);
@@ -239,6 +279,16 @@ export class MediaWorker {
           width: candidate.width ?? null,
           height: candidate.height ?? null,
         });
+        if (candidate.video) {
+          const copy = await this.copyVideo(candidate.video, path.join(dir, `${images.length}-${stamp}.mp4`));
+          if (copy.error) failures.push(`video: ${copy.error}`);
+          images[images.length - 1].video = {
+            file: copy.notSaved ? null : `items/${itemId}/${images.length}-${stamp}.mp4`,
+            notSaved: copy.notSaved,
+            seconds: candidate.video.seconds,
+            bestUrl: candidate.video.files.at(-1)?.url ?? null,
+          };
+        }
       } catch (err) {
         failures.push(err instanceof Error ? err.message : String(err));
       }
@@ -246,10 +296,35 @@ export class MediaWorker {
     return { images, failures };
   }
 
+  /** Writes the small copy of a video to a file, or says why there is none. Never throws. */
+  private async copyVideo(
+    video: FetchedVideo,
+    file: string
+  ): Promise<{ notSaved: StoredVideo['notSaved']; error?: string }> {
+    const saving = this.options.videos;
+    if (!saving?.enabled) return { notSaved: 'off' };
+    if (video.seconds !== null && video.seconds > saving.maxSeconds) return { notSaved: 'long' };
+    try {
+      const url = smallVideoFile(video.files);
+      if (!url) return { notSaved: 'failed', error: 'no file' };
+      const res = await (this.options.http ?? safeFetch)(url, {
+        headers: { 'user-agent': USER_AGENT, accept: 'video/mp4' },
+        timeoutMs: 120_000,
+        maxBytes: MAX_VIDEO_BYTES,
+      });
+      if (!res.ok) return { notSaved: 'failed', error: `HTTP ${res.status}` };
+      if (!isMp4(res.buffer)) return { notSaved: 'failed', error: 'not an MP4 file' };
+      fs.writeFileSync(file, res.buffer);
+      return { notSaved: null };
+    } catch (err) {
+      return { notSaved: 'failed', error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
   private removeFiles(images: StoredImage[]): void {
-    for (const image of images) {
+    for (const file of filesOf(images)) {
       try {
-        fs.rmSync(path.join(this.options.mediaDir, image.file), { force: true });
+        fs.rmSync(path.join(this.options.mediaDir, file), { force: true });
       } catch {
         // best effort
       }
@@ -259,7 +334,7 @@ export class MediaWorker {
   /** Deletes files of earlier fetches of this item that the new result no longer lists. */
   private removeUnreferenced(itemId: number, keep: StoredImage[]): void {
     const dir = this.itemDir(itemId);
-    const keepNames = new Set(keep.map((k) => path.basename(k.file)));
+    const keepNames = new Set(filesOf(keep).map((file) => path.basename(file)));
     let names: string[];
     try {
       names = fs.readdirSync(dir);

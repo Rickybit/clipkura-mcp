@@ -19,15 +19,19 @@ export const MIME_BY_EXT: Record<string, string> = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.gif': 'image/gif',
+  '.mp4': 'video/mp4',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json',
 };
 
 export type SafeFileResult =
-  | { status: 'ok'; filePath: string; size: number; stream: ReadableStream<Uint8Array> }
+  | { status: 'ok'; filePath: string; size: number; stream: ReadableStream<Uint8Array>; part: FilePart }
   | { status: 'forbidden' }
   | { status: 'not_found' };
+
+/** The bytes from start to end, both included. */
+export type FilePart = (start: number, end: number) => ReadableStream<Uint8Array>;
 
 const CHUNK_BYTES = 64 * 1024;
 
@@ -92,7 +96,8 @@ export async function resolveSafeChildFile(baseDir: string, rawRelPath: string):
   if (!stat.isFile()) {
     return { status: 'not_found' };
   }
-  return { status: 'ok', filePath: targetReal, size: stat.size, stream: lazyFileStream(targetReal, stat) };
+  const part: FilePart = (start, end) => lazyFileStream(targetReal, stat, start, end + 1);
+  return { status: 'ok', filePath: targetReal, size: stat.size, stream: lazyFileStream(targetReal, stat, 0, stat.size), part };
 }
 
 /**
@@ -102,9 +107,9 @@ export async function resolveSafeChildFile(baseDir: string, rawRelPath: string):
  * must be the one that was checked, and no more than its checked size is sent,
  * so the body always matches the Content-Length taken from that check.
  */
-function lazyFileStream(filePath: string, checked: Stats): ReadableStream<Uint8Array> {
+function lazyFileStream(filePath: string, checked: Stats, from: number, until: number): ReadableStream<Uint8Array> {
   let handle: FileHandle | null = null;
-  let position = 0;
+  let position = from;
   const close = async () => {
     const h = handle;
     handle = null;
@@ -121,7 +126,7 @@ function lazyFileStream(filePath: string, checked: Stats): ReadableStream<Uint8A
               throw new Error('File changed while being served');
             }
           }
-          const want = Math.min(CHUNK_BYTES, checked.size - position);
+          const want = Math.min(CHUNK_BYTES, Math.min(until, checked.size) - position);
           const { bytesRead, buffer } =
             want > 0 ? await handle.read(Buffer.allocUnsafe(want), 0, want, position) : { bytesRead: 0, buffer: null };
           if (bytesRead === 0 || !buffer) {
@@ -141,6 +146,21 @@ function lazyFileStream(filePath: string, checked: Stats): ReadableStream<Uint8A
     // 0: do not pull (and open the file) before someone reads.
     { highWaterMark: 0 }
   );
+}
+
+/**
+ * A Range header for one part of a file of this size, which Safari needs to
+ * play a video at all. Null: send the whole file (no header, several parts,
+ * or something else than bytes).
+ */
+export function parseByteRange(header: string | undefined, size: number): { start: number; end: number } | 'unsatisfiable' | null {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header?.trim() ?? '');
+  if (!m || (!m[1] && !m[2])) return null;
+  const last = size - 1;
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), last) : last;
+  if (m[1] && m[2] && Number(m[2]) < start) return null;
+  return start > last ? 'unsatisfiable' : { start, end };
 }
 
 /** Content-Type for a served file, by extension. */

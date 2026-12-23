@@ -131,7 +131,7 @@
     {
       "name": "vault_get_item",
       "title": "Get Full Vault Item",
-      "description": "Retrieves full body, metadata, project assignments, and linked items by item ID or URL. imageDescription, when present, says what the item's saved images show (written by an AI from the images, or by the user).",
+      "description": "Retrieves full body, metadata, project assignments, and linked items by item ID or URL. imageDescription, when present, says what the item's saved images show (written by an AI from the images, or by the user). videos, when present, lists the videos of the post: to look at one, download bestQualityUrl to a temporary folder, extract frames (e.g. with ffmpeg), and delete the download when done; if the post is gone from X, use savedCopyOnServer, a small copy on the machine ClipKura runs on (never delete that one).",
       "inputSchema": {
         "type": "object",
         "properties": {

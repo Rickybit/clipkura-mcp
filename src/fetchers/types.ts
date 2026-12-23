@@ -20,13 +20,22 @@ export interface TweetLink {
   url: string;
 }
 
+/** A video a post has: MP4 files of the same video, the smallest bitrate first. */
+export interface FetchedVideo {
+  /** Null when not known (animated GIFs). */
+  seconds: number | null;
+  files: Array<{ url: string; bitrate: number }>;
+}
+
 export interface TweetMediaItem {
-  type: 'photo';
+  type: 'photo' | 'video';
+  /** The photo, or the video's poster. */
   url: string;
   mediumUrl: string;
   width?: number;
   height?: number;
   localPath?: string;
+  video?: FetchedVideo;
 }
 
 export interface FetchedTweetPost {
@@ -122,6 +131,8 @@ export interface FetchedImage {
   url: string;
   width?: number;
   height?: number;
+  /** Set when the image is the poster of a video. */
+  video?: FetchedVideo;
 }
 
 export interface WebFetchResult {

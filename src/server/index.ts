@@ -105,6 +105,7 @@ function main() {
         mediaDir: config.mediaDir,
         pollIntervalMs: 10_000,
         delayBetweenItemsMs: 2_000,
+        videos: config.videos,
         ...xFetchOptions(config),
       })
     : null;
@@ -168,6 +169,9 @@ function main() {
         }`
       );
       console.log(`  Images: ${config.fetchImages ? `Enabled (saved under ${config.mediaDir})` : 'Disabled (FETCH_IMAGES=false)'}`);
+      console.log(
+        `  Videos: ${config.videos.enabled ? `Small copies of X videos up to ${config.videos.maxSeconds} s` : 'Not saved (FETCH_VIDEOS=false)'}`
+      );
       console.log(
         `  Image descriptions: ${
           descriptions.enabled

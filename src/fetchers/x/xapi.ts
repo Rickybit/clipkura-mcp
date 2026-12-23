@@ -21,6 +21,7 @@ import {
 } from './posts.js';
 import { buildResult } from './result.js';
 import type { XFetchRun } from './run.js';
+import { videoItem } from './videos.js';
 
 const API_BASE = 'https://api.x.com/2';
 
@@ -69,6 +70,10 @@ interface ApiMedia {
   url?: string;
   width?: number;
   height?: number;
+  /** Videos and animated GIFs. */
+  preview_image_url?: string;
+  duration_ms?: number;
+  variants?: Array<{ url?: string; bit_rate?: number; content_type?: string }>;
 }
 
 interface ApiProblem {
@@ -194,11 +199,16 @@ function linksOf(urls: ApiUrl[]): TweetLink[] {
   return out;
 }
 
-function photosOf(p: ApiPost, inc: Includes): TweetMediaItem[] {
+function mediaOf(p: ApiPost, inc: Includes): TweetMediaItem[] {
   const out: TweetMediaItem[] = [];
   for (const key of p.attachments?.media_keys ?? []) {
     const m = inc.media.get(key);
     if (m?.type === 'photo' && m.url) out.push(photoItem(m.url, m.width, m.height));
+    if (m?.type === 'video' || m?.type === 'animated_gif') {
+      const seconds = m.duration_ms ? m.duration_ms / 1000 : null;
+      const video = videoItem({ poster: m.preview_image_url, variants: m.variants, seconds, width: m.width, height: m.height });
+      if (video) out.push(video);
+    }
   }
   return out;
 }
@@ -218,7 +228,7 @@ function toQuoted(p: ApiPost, inc: Includes): InternalQuoted {
     articleTitle: article?.title ?? null,
     fullText: note?.text ?? null,
     links: linksOf([...(p.entities?.urls ?? []), ...(note?.entities?.urls ?? [])]),
-    media: photosOf(p, inc),
+    media: mediaOf(p, inc),
   };
 }
 
@@ -256,7 +266,7 @@ class XApiClient {
       for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
       url.searchParams.set(n.fieldsParam, n.fields);
       url.searchParams.set('expansions', n.expansions);
-      url.searchParams.set('media.fields', 'url,width,height,type');
+      url.searchParams.set('media.fields', 'url,width,height,type,preview_image_url,duration_ms,variants');
       url.searchParams.set('user.fields', 'username,name');
 
       let status: number;

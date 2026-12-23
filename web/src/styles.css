@@ -925,6 +925,34 @@ code {
   background: rgba(0, 0, 0, 0.55);
 }
 
+.video-badge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 18px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.video-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: auto;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+}
+
 .image-gallery {
   display: grid;
   gap: 6px;
@@ -940,7 +968,9 @@ code {
 }
 
 .image-gallery-item {
+  position: relative;
   display: block;
+  width: 100%;
   padding: 0;
   border: 0;
   border-radius: var(--radius-md);
@@ -948,6 +978,21 @@ code {
   background: var(--surface-2);
   cursor: zoom-in;
   aspect-ratio: 4 / 3;
+}
+
+.image-gallery-item.is-video {
+  cursor: pointer;
+}
+
+video.image-gallery-item {
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  cursor: auto;
+}
+
+.image-gallery-1 video.image-gallery-item {
+  height: auto;
 }
 
 /* Its photo is in the viewer. */

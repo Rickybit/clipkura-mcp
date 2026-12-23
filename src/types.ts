@@ -57,6 +57,25 @@ export interface ItemImage {
   url: string;
   width: number | null;
   height: number | null;
+  /** Set when the image is the poster of a video. */
+  video?: ItemVideo;
+}
+
+/** Why there is no copy of a video: saving is off, it is too long, or the download failed. */
+export type VideoNotSaved = 'off' | 'long' | 'failed';
+
+export interface ItemVideo {
+  /** The small copy under the server, e.g. /media/items/12/1.mp4; null when none was saved. */
+  url: string | null;
+  notSaved: VideoNotSaved | null;
+  /** Null when not known (animated GIFs). */
+  seconds: number | null;
+}
+
+/** Whether the server keeps small copies of videos, and up to what length. */
+export interface VideoSaving {
+  enabled: boolean;
+  maxSeconds: number;
 }
 
 export type ItemMediaStatus = 'pending' | 'running' | 'done' | 'failed';
@@ -73,6 +92,8 @@ export interface ItemMediaQueueStats {
    * now read through the X API or fxtwitter.
    */
   missing: number;
+  /** Added by the REST route. */
+  videos?: VideoSaving;
 }
 
 /** excluded: the user deleted the description, and none is made until they ask. */

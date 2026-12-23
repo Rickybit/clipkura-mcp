@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { VideoSaving } from './types.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -369,6 +370,8 @@ export interface AppConfig {
   presetsPath: string;
   /** Download the images of saved posts and pages (FETCH_IMAGES, default on). */
   fetchImages: boolean;
+  /** Also keep a small copy of the videos of X posts (FETCH_VIDEOS, default off), up to VIDEO_MAX_SECONDS long. */
+  videos: VideoSaving;
   /** Flag brief decisions not reviewed for this many days (BRIEF_DECISION_STALE_DAYS, default 90, 0 = off). */
   briefDecisionStaleDays: number;
   enrichment: EnrichmentConfig;
@@ -390,6 +393,10 @@ export function getConfig(): AppConfig {
   const xApiBearerToken = process.env.X_API_BEARER_TOKEN?.trim() || '';
   const presetsPath = path.resolve(PACKAGE_ROOT, process.env.VAULT_PRESETS_PATH?.trim() || './data/presets.json');
   const fetchImages = parseBoolEnv(process.env.FETCH_IMAGES, true);
+  const videos: VideoSaving = {
+    enabled: fetchImages && parseBoolEnv(process.env.FETCH_VIDEOS, false),
+    maxSeconds: parseIntEnv(process.env.VIDEO_MAX_SECONDS, 60, 1, 600),
+  };
   const briefDecisionStaleDays = parseIntEnv(process.env.BRIEF_DECISION_STALE_DAYS, 90, 0, 3650);
   return {
     packageRoot: PACKAGE_ROOT,
@@ -404,6 +411,7 @@ export function getConfig(): AppConfig {
     xApiBearerToken,
     presetsPath,
     fetchImages,
+    videos,
     briefDecisionStaleDays,
     enrichment: getEnrichmentConfig(),
     embedding: getEmbeddingConfig(),

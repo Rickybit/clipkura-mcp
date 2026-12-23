@@ -6,15 +6,16 @@ import type { RouteContext } from './context.js';
 export function registerImageRoutes(app: Hono, { repo, config }: RouteContext): void {
   const enabled = config.fetchImages;
   const routes = { xApi: Boolean(config.xApiBearerToken), fxtwitter: config.allowFxTwitterFallback };
+  const stats = () => ({ ...repo.media.stats(enabled, routes), videos: config.videos });
   const disabled = { error: 'Image download is turned off on this server (FETCH_IMAGES=false)' };
 
-  app.get('/api/images/status', (c) => c.json(repo.media.stats(enabled, routes)));
+  app.get('/api/images/status', (c) => c.json(stats()));
 
   /** Queues every item with a URL that has no images fetched yet, plus failed ones. */
   app.post('/api/images/backfill', (c) => {
     if (!enabled) return c.json(disabled, 409);
     const queued = repo.media.enqueueMissing(undefined, routes);
-    return c.json({ queued, status: repo.media.stats(enabled, routes) }, 202);
+    return c.json({ queued, status: stats() }, 202);
   });
 
   app.get('/api/items/:id/images', (c) => {

@@ -83,6 +83,19 @@ export function ImageSettings() {
             {stats.failed > 0 && <span>失敗 {stats.failed}</span>}
             <span>未取得 {stats.missing}</span>
           </div>
+          {stats.videos && (
+            <div className="ai-note">
+              {stats.videos.enabled ? (
+                <>X の投稿の動画は、{stats.videos.maxSeconds} 秒までのものを小さいサイズで保存します。それより長い動画はサムネイルだけです。</>
+              ) : (
+                <>
+                  X の投稿の動画はサムネイルだけを保存します。動画も小さいサイズで保存するには、<code>.env</code> に <code>FETCH_VIDEOS=true</code>{' '}
+                  と書いて再起動します。
+                </>
+              )}
+              動画を読めるのは、X API か fxtwitter を使うときだけです。
+            </div>
+          )}
           <div className="row" style={{ gap: 10 }}>
             <button type="button" className="btn" disabled={busy || todo === 0} onClick={() => void backfill()}>
               {busy ? <Loader2 size={13} className="spin" /> : <ImageIcon size={13} />}

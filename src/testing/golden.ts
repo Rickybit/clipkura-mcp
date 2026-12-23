@@ -148,6 +148,7 @@ export function createTestConfig(overrides: Partial<AppConfig> = {}): AppConfig 
     xApiBearerToken: '',
     presetsPath: EXAMPLE_PRESETS_PATH,
     fetchImages: false,
+    videos: { enabled: false, maxSeconds: 60 },
     briefDecisionStaleDays: 90,
     enrichment: getEnrichmentConfig({}),
     embedding: getEmbeddingConfig({}),

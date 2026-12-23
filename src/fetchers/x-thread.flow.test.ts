@@ -23,6 +23,7 @@ interface PostSpec {
   note?: string;
   links?: Array<{ tco: string; url: string }>;
   photos?: string[];
+  video?: { poster: string; files: Array<{ url: string; bitrate: number }> };
   favs?: number;
   replies?: number;
   article?: { title: string; preview: string; blocks?: string[] };
@@ -78,7 +79,9 @@ function makeX(t: TestContext, world: FakeWorld) {
       conversation_id: p.conversation ?? p.id,
       ...(refs.length ? (newNames ? { referenced_posts: refs } : { referenced_tweets: refs }) : {}),
       entities: { urls: (p.links ?? []).map((l) => ({ url: l.tco, expanded_url: l.url })) },
-      ...(p.photos ? { attachments: { media_keys: p.photos.map((_, i) => `3_${p.id}_${i}`) } } : {}),
+      ...(p.photos || p.video
+        ? { attachments: { media_keys: [...(p.photos ?? []).map((_, i) => `3_${p.id}_${i}`), ...(p.video ? [`7_${p.id}`] : [])] } }
+        : {}),
       public_metrics: { like_count: p.favs ?? 1, reply_count: p.replies ?? 1 },
       ...(note ? (newNames ? { note_post: note } : { note_tweet: note }) : {}),
       ...(p.article ? { article: { title: p.article.title, preview_text: p.article.preview } } : {}),
@@ -94,9 +97,20 @@ function makeX(t: TestContext, world: FakeWorld) {
     const authors = [...new Set(everyone.map((p) => p.author))];
     return {
       users: authors.map((a) => ({ id: userId(a), username: a, name: a.toUpperCase() })),
-      media: everyone.flatMap((p) =>
-        (p.photos ?? []).map((url, i) => ({ media_key: `3_${p.id}_${i}`, type: 'photo', url, width: 640, height: 480 }))
-      ),
+      media: everyone.flatMap((p) => [
+        ...(p.photos ?? []).map((url, i) => ({ media_key: `3_${p.id}_${i}`, type: 'photo', url, width: 640, height: 480 })),
+        ...(p.video
+          ? [{
+              media_key: `7_${p.id}`,
+              type: 'video',
+              preview_image_url: p.video.poster,
+              duration_ms: 14_300,
+              width: 1280,
+              height: 1320,
+              variants: p.video.files.map((f) => ({ url: f.url, bit_rate: f.bitrate, content_type: 'video/mp4' })),
+            }]
+          : []),
+      ]),
       [newNames ? 'posts' : 'tweets']: referenced.map((p) => apiPost(p, newNames)),
     };
   };
@@ -107,7 +121,12 @@ function makeX(t: TestContext, world: FakeWorld) {
     likes: p.favs ?? 1,
     author: { screen_name: p.author, name: p.author.toUpperCase() },
     is_note_tweet: Boolean(p.note),
-    media: { photos: (p.photos ?? []).map((url) => ({ url, width: 800, height: 600 })) },
+    media: {
+      photos: (p.photos ?? []).map((url) => ({ url, width: 800, height: 600 })),
+      ...(p.video
+        ? { videos: [{ thumbnail_url: p.video.poster, duration: 14.3, width: 1280, height: 1320, formats: p.video.files.map((f) => ({ ...f, container: 'mp4' })) }] }
+        : {}),
+    },
     ...(p.parent ? { replying_to: { status: p.parent } } : {}),
     ...(p.quoted && posts.has(p.quoted) ? { quote: fxStatus(posts.get(p.quoted)!) } : {}),
     ...(p.article
@@ -435,4 +454,39 @@ test('media goes through the fs port: existing files are reused, failures counte
   assert.equal(media.filter((m) => m.localPath).length, 20);
   assert.equal(media[21].localPath, undefined);
   assert.deepEqual(res.notes.slice(-2), ['media download stopped after 20 files (run cap).', '1 image(s) could not be downloaded.']);
+});
+
+test('videos: poster, length and the MP4 files on X in order of size, from fxtwitter and the X API alike', async (t) => {
+  const P = ID(701);
+  const file = (bitrate: number) => ({ url: `https://video.twimg.com/v/${bitrate}.mp4?tag=29`, bitrate });
+  const poster = 'https://pbs.twimg.com/amplify_video_thumb/1/img/a.jpg';
+  const fx = makeX(t, {
+    fx: true,
+    posts: [
+      {
+        id: P,
+        author: 'alice',
+        text: 'watch',
+        photos: ['https://pbs.twimg.com/media/x.jpg'],
+        video: {
+          poster,
+          files: [
+            { url: 'https://video.twimg.com/v/list.m3u8', bitrate: 0 },
+            file(10_368_000),
+            file(632_000),
+            { url: 'https://evil.example/v.mp4', bitrate: 1 },
+            { url: 'http://video.twimg.com/v/plain.mp4', bitrate: 2 },
+          ],
+        },
+      },
+    ],
+  });
+  for (const options of [{ allowFxTwitterFallback: true }, { xApiBearerToken: TOKEN }]) {
+    const res = await fx.run(P, { ...options, mode: 'post' });
+    const [photo, video] = res.posts[0].media;
+    assert.equal(photo.type, 'photo');
+    assert.equal(video.type, 'video');
+    assert.equal(video.url, poster);
+    assert.deepEqual(video.video, { seconds: 14.3, files: [file(632_000), file(10_368_000)] }, res.source);
+  }
 });

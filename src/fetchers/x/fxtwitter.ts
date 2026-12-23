@@ -10,6 +10,7 @@ import { DEFAULT_FETCH_MAX_BYTES, REQUEST_TIMEOUT_MS, USER_AGENT } from './const
 import { compareSnowflake, parseSourceDate, photoItem, postUrl } from './posts.js';
 import { buildResult } from './result.js';
 import type { XFetchRun } from './run.js';
+import { videoItem } from './videos.js';
 
 const FX_BASE = 'https://api.fxtwitter.com';
 
@@ -17,6 +18,17 @@ interface FxPhoto {
   url?: unknown;
   width?: number;
   height?: number;
+}
+
+interface FxVideo {
+  thumbnail_url?: unknown;
+  /** Seconds. */
+  duration?: unknown;
+  width?: number;
+  height?: number;
+  /** v1 has both, v2 only formats. */
+  formats?: unknown;
+  variants?: unknown;
 }
 
 interface FxArticle {
@@ -33,7 +45,7 @@ interface FxStatus {
   text?: string;
   is_note_tweet?: unknown;
   article?: FxArticle | null;
-  media?: { photos?: FxPhoto[] } | null;
+  media?: { photos?: FxPhoto[]; videos?: FxVideo[] } | null;
   quote?: FxStatus | null;
   /** v2 */
   replying_to?: { status?: string | null } | null;
@@ -43,8 +55,12 @@ interface FxStatus {
 
 export class FxTwitterError extends Error {}
 
-function photosOf(s: FxStatus): TweetMediaItem[] {
-  return (s.media?.photos || []).filter((p) => p?.url).map((p) => photoItem(String(p.url), p.width, p.height));
+function mediaOf(s: FxStatus): TweetMediaItem[] {
+  const photos = (s.media?.photos || []).filter((p) => p?.url).map((p) => photoItem(String(p.url), p.width, p.height));
+  const videos = (s.media?.videos || []).map((v) =>
+    videoItem({ poster: v?.thumbnail_url, variants: v?.formats ?? v?.variants, seconds: v?.duration, width: v?.width, height: v?.height })
+  );
+  return [...photos, ...videos.filter((v) => v !== null)];
 }
 
 function textOf(s: FxStatus): { text: string; articleTitle: string | null; articleComplete: boolean } {
@@ -82,7 +98,7 @@ function toPost(s: FxStatus, authorHint: string | null): FetchedTweetPost {
     noteCompleted: isArticle ? articleComplete : isNote,
     parent: s.replying_to?.status || s.replying_to_status || null,
     url: postUrl(author, id),
-    media: photosOf(s),
+    media: mediaOf(s),
   };
 }
 

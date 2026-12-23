@@ -6,8 +6,15 @@ import { LEAVE_MS } from '../motion';
 import { ImageDescriptionPanel } from './ImageDescriptionPanel';
 import { ImageViewer } from './ImageViewer';
 import { VaultImage } from './VaultImage';
+import { VaultVideo, VideoBadge } from './VaultVideo';
 
 const POLL_MS = 4000;
+
+const NOT_SAVED = {
+  off: 'このサーバーでは動画を保存していないため、サムネイルだけを表示しています',
+  long: '長い動画なので、サムネイルだけを保存しています',
+  failed: '動画を取得できなかったため、サムネイルだけを表示しています',
+};
 
 /** One wide image, two side by side (or 2x2 for four), otherwise three across. */
 function galleryColumns(count: number): 1 | 2 | 3 {
@@ -106,6 +113,8 @@ export function ItemImagesPanel({
   const images = data.images;
   if (images.length === 0 && (!hasUrl || !data.enabled) && !inProgress) return null;
 
+  const notSaved = [...new Set(images.flatMap((img) => img.video?.notSaved ?? []))];
+  const hasVideo = images.some((img) => img.video);
   const statusText = inProgress
     ? '画像を取得しています…'
     : data.status === 'failed'
@@ -120,7 +129,7 @@ export function ItemImagesPanel({
     <div className="detail-section">
       <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
         <h4 className="row" style={{ gap: 6 }}>
-          <ImageIcon size={12} /> 画像{images.length > 0 ? ` (${images.length})` : ''}
+          <ImageIcon size={12} /> {hasVideo ? '画像と動画' : '画像'}{images.length > 0 ? ` (${images.length})` : ''}
         </h4>
         {data.enabled && hasUrl && (
           <button
@@ -139,20 +148,30 @@ export function ItemImagesPanel({
       {error && <div className="alert alert-err">{error}</div>}
       {images.length > 0 && (
         <div className={`image-gallery image-gallery-${galleryColumns(images.length)}`}>
-          {images.map((img, i) => (
-            <button
-              type="button"
-              key={img.url}
-              className={`image-gallery-item ${i === photoOnPage ? 'is-out' : ''}`}
-              ref={(el) => void (thumbs.current[i] = el)}
-              onClick={() => show(i)}
-              title="大きく表示"
-            >
-              <VaultImage src={img.url} alt={`${title} の画像 ${i + 1}`} width={img.width} height={img.height} />
-            </button>
-          ))}
+          {images.map((img, i) =>
+            img.video?.url ? (
+              <VaultVideo key={img.url} image={img} src={img.video.url} title={`${title} の動画 ${i + 1}`} onError={setError} />
+            ) : (
+              <button
+                type="button"
+                key={img.url}
+                className={`image-gallery-item ${i === photoOnPage ? 'is-out' : ''}`}
+                ref={(el) => void (thumbs.current[i] = el)}
+                onClick={() => show(i)}
+                title="大きく表示"
+              >
+                <VaultImage src={img.url} alt={`${title} の画像 ${i + 1}`} width={img.width} height={img.height} />
+                {img.video && <VideoBadge video={img.video} />}
+              </button>
+            )
+          )}
         </div>
       )}
+      {notSaved.map((why) => (
+        <div className="ai-note" key={why}>
+          {NOT_SAVED[why]}
+        </div>
+      ))}
       {images.length > 0 && (
         // The key is the first file, which is new after fetching again: the description is then read again too.
         <ImageDescriptionPanel key={images[0].url} itemId={itemId} onDirtyChange={onDescriptionDirtyChange} />

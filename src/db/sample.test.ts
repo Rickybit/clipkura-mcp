@@ -134,6 +134,7 @@ test('REST: saving an item clears the sample, and importing the sample into an o
     xApiBearerToken: '',
     presetsPath: EXAMPLE_PRESETS_PATH,
     fetchImages: false,
+    videos: { enabled: false, maxSeconds: 60 },
     briefDecisionStaleDays: 90,
     enrichment: getEnrichmentConfig({}),
     embedding: getEmbeddingConfig({}),

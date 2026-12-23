@@ -97,6 +97,7 @@ export function collectFetchedImages(result: FetchedTarget): FetchedImage[] {
         add({
           url: m.mediumUrl || m.url,
           ...(m.width && m.height ? { width: m.width, height: m.height } : {}),
+          ...(m.video ? { video: m.video } : {}),
         });
       }
     }
@@ -104,6 +105,15 @@ export function collectFetchedImages(result: FetchedTarget): FetchedImage[] {
     for (const image of result.data.images ?? []) add(image);
   }
   return out;
+}
+
+/**
+ * An X post whose photos were saved before videos were looked for, by a route
+ * that is gone (rawMetadata without videosRead). oEmbed's text-only posts are
+ * textOnlyXPhotos' business.
+ */
+export function videosNeverRead(raw: Record<string, unknown> | null): boolean {
+  return raw?.fetcher === 'x_thread' && raw.source !== 'oembed' && raw.videosRead !== true;
 }
 
 /** Structured metadata worth persisting with the saved item (item.rawMetadata). */
@@ -123,6 +133,8 @@ export function buildCaptureRawMetadata(
       externalLinks: result.data.externalLinks,
       diagnostics: result.data.diagnostics,
       notes: result.data.notes,
+      // Posts saved before videos were looked for lack this; fetching their images again looks for them.
+      ...(result.data.source === 'oembed' ? {} : { videosRead: true }),
       ...(images.length > 0 ? { images } : {}),
       ...(options.fxtwitterDeclined ? { fxtwitterDeclined: true } : {}),
     };

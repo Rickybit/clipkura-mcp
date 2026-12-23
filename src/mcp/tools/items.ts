@@ -1,4 +1,5 @@
 /** Saving, updating, deleting, searching and reading items. */
+import path from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { keywordInsteadOfSemantic } from '../../embedding/search.js';
@@ -15,7 +16,19 @@ import {
 } from '../../validation/schemas.js';
 import type { McpContext } from '../context.js';
 
-export function registerItemTools(server: McpServer, { repo, deps }: McpContext): void {
+/**
+ * The videos of an item, for an agent that wants to see one: agents look at
+ * frames, so they get where to take the file from, not the file.
+ */
+function videosForAgents(repo: McpContext['repo'], mediaDir: string, itemId: number) {
+  return repo.media.storedImages(itemId).flatMap(({ video }) =>
+    video
+      ? [{ seconds: video.seconds, bestQualityUrl: video.bestUrl, savedCopyOnServer: video.file ? path.join(mediaDir, video.file) : null }]
+      : []
+  );
+}
+
+export function registerItemTools(server: McpServer, { repo, config, deps }: McpContext): void {
   // 2. Save item (+ optional paired idea, rawMetadata & incremental auto-linking)
   server.registerTool(
     'vault_save_item',
@@ -319,7 +332,7 @@ export function registerItemTools(server: McpServer, { repo, deps }: McpContext)
     'vault_get_item',
     {
       title: 'Get Full Vault Item',
-      description: 'Retrieves full body, metadata, project assignments, and linked items by item ID or URL. imageDescription, when present, says what the item\'s saved images show (written by an AI from the images, or by the user).',
+      description: 'Retrieves full body, metadata, project assignments, and linked items by item ID or URL. imageDescription, when present, says what the item\'s saved images show (written by an AI from the images, or by the user). videos, when present, lists the videos of the post: to look at one, download bestQualityUrl to a temporary folder, extract frames (e.g. with ffmpeg), and delete the download when done; if the post is gone from X, use savedCopyOnServer, a small copy on the machine ClipKura runs on (never delete that one).',
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -345,9 +358,12 @@ export function registerItemTools(server: McpServer, { repo, deps }: McpContext)
         return { isError: true, content: [{ type: 'text', text: `Item #${targetId} not found.` }] };
       }
       const image = repo.imageDescriptions.get(targetId);
-      const result = image?.text
-        ? { ...detail, imageDescription: { text: image.text, writtenBy: image.edited ? 'user' : 'ai' } }
-        : detail;
+      const videos = videosForAgents(repo, config.mediaDir, targetId);
+      const result = {
+        ...detail,
+        ...(image?.text ? { imageDescription: { text: image.text, writtenBy: image.edited ? 'user' : 'ai' } } : {}),
+        ...(videos.length > 0 ? { videos } : {}),
+      };
       return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
     }
   );

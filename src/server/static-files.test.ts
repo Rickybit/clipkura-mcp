@@ -133,3 +133,27 @@ test('the served file is the one that was checked, cut at its checked size', asy
     cleanup();
   }
 });
+
+test('/media/* answers one byte range, which Safari needs to play a video', async () => {
+  const { base, cleanup } = tree();
+  const db = openDatabase(':memory:');
+  try {
+    fs.writeFileSync(path.join(base, 'v.mp4'), '0123456789');
+    const app = createApp(new VaultRepository(db), createTestConfig({ mediaDir: base }));
+    const get = async (range?: string) => {
+      const res = await app.request('/media/v.mp4', { headers: { host: 'localhost', ...(range ? { range } : {}) } });
+      return [res.status, res.headers.get('content-range'), res.headers.get('content-length'), await res.text()];
+    };
+    assert.deepEqual(await get(), [200, null, '10', '0123456789']);
+    assert.deepEqual(await get('bytes=0-1'), [206, 'bytes 0-1/10', '2', '01']);
+    assert.deepEqual(await get('bytes=4-'), [206, 'bytes 4-9/10', '6', '456789']);
+    assert.deepEqual(await get('bytes=8-99'), [206, 'bytes 8-9/10', '2', '89']);
+    assert.deepEqual(await get('bytes=-3'), [206, 'bytes 7-9/10', '3', '789']);
+    assert.deepEqual((await get('bytes=10-')).slice(0, 2), [416, 'bytes */10']);
+    for (const whole of ['bytes=5-2', 'bytes=0-1,4-5', 'bytes=-', 'lines=1-2']) assert.equal((await get(whole))[0], 200, whole);
+    assert.equal((await app.request('/media/v.mp4', { headers: { host: 'localhost' } })).headers.get('content-type'), 'video/mp4');
+  } finally {
+    db.close();
+    cleanup();
+  }
+});

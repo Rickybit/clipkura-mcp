@@ -2,6 +2,7 @@ import { Link2 } from 'lucide-react';
 import type { VaultItem } from '../../../src/types';
 import { bodyAfterTitle, kindLabel, onActivateKeyDown, titleWithoutAuthor } from '../utils';
 import { VaultImage } from './VaultImage';
+import { VideoBadge } from './VaultVideo';
 
 /** One item in the card grid; its tags filter the list without opening the item. */
 export function ItemCard({
@@ -61,6 +62,7 @@ export function ItemCard({
       {item.images && item.images.length > 0 && (
         <div className="card-thumb">
           <VaultImage src={item.images[0].url} alt="" />
+          {item.images[0].video && <VideoBadge video={item.images[0].video} />}
           {item.images.length > 1 && <span className="card-thumb-count mono">+{item.images.length - 1}</span>}
         </div>
       )}

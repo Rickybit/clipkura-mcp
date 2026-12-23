@@ -50,7 +50,7 @@ export function renderDigest(input: {
     for (const m of p.media) {
       if (m.localPath) {
         const dims = m.width && m.height ? `${m.width}x${m.height} ` : '';
-        lines.push(`[media] photo ${dims}-> ${m.localPath}`);
+        lines.push(`[media] ${m.type === 'video' ? 'video poster' : 'photo'} ${dims}-> ${m.localPath}`);
       }
     }
   });

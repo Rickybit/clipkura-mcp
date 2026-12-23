@@ -263,12 +263,122 @@ test('an X post saved as text only gets its photos once the server can read them
   const plain = setup({ fetchTarget, worker: { allowFxTwitterFallback: true, xApiBearerToken: 'tok' } });
   try {
     save(plain.repo, 3, { ...TEXT_ONLY, diagnostics: { photosLeftOut: 0 } });
-    save(plain.repo, 4, { fetcher: 'x_thread', source: 'fxtwitter', images: [{ url: 'https://pbs.twimg.com/media/k.png' }] });
+    save(plain.repo, 4, { fetcher: 'x_thread', source: 'fxtwitter', videosRead: true, images: [{ url: 'https://pbs.twimg.com/media/k.png' }] });
     assert.equal((await plain.worker.processNext()).status, 'done');
     assert.equal((await plain.worker.processNext()).status, 'done');
     assert.equal(asked.length, 0);
   } finally {
     plain.cleanup();
+  }
+});
+
+const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(32, 3)]);
+const video = (seconds: number | null) => ({
+  seconds,
+  files: [632_000, 950_000, 10_368_000].map((bitrate) => ({ url: `https://video.twimg.com/v/${bitrate}.mp4`, bitrate })),
+});
+const withVideo = (seconds: number | null) => ({
+  fetcher: 'x_thread',
+  source: 'fxtwitter',
+  videosRead: true,
+  images: [{ url: 'https://pbs.twimg.com/poster.jpg', width: 4, height: 3, video: video(seconds) }],
+});
+function savedPost(repo: VaultRepository, n: number, rawMetadata: Record<string, unknown>): number {
+  const saved = saveItem(repo, { kind: 'tweet', title: `Post ${n}`, body: 'b', url: `https://x.com/a/status/${n}`, rawMetadata });
+  assert.equal(saved.status, 'created');
+  return saved.status === 'created' ? saved.item.id : 0;
+}
+const on = { videos: { enabled: true, maxSeconds: 60 } };
+
+test('a video is kept as its poster and a small copy; long ones, and all when it is off, only as the poster', async () => {
+  const requested: string[] = [];
+  const http: ImageHttp = async (url) => {
+    requested.push(url);
+    return response(url.endsWith('.mp4') ? MP4 : JPEG);
+  };
+  const { repo, worker, mediaDir, cleanup } = setup({ http, worker: on });
+  try {
+    const save = (n: number, rawMetadata: Record<string, unknown>) =>
+      savedPost(repo, n, rawMetadata);
+    const short = save(1, withVideo(14.3));
+    assert.equal((await worker.processNext()).status, 'done');
+    assert.deepEqual(requested, ['https://pbs.twimg.com/poster.jpg', 'https://video.twimg.com/v/950000.mp4']);
+    const saved = repo.getItemById(short)!.images![0];
+    assert.match(saved.video!.url!, /^\/media\/items\/\d+\/1-[0-9a-f]+\.mp4$/);
+    assert.equal(saved.video!.seconds, 14.3);
+    assert.equal(repo.media.storedImages(short)[0].video!.bestUrl, 'https://video.twimg.com/v/10368000.mp4');
+    const dir = path.join(mediaDir, 'items', String(short));
+    assert.equal(fs.readdirSync(dir).length, 2);
+
+    // Fetched again: new files, and the old video goes with the old poster.
+    repo.media.enqueue(short);
+    await worker.processNext();
+    assert.equal(fs.readdirSync(dir).length, 2);
+    assert.ok(fs.existsSync(path.join(mediaDir, repo.media.storedImages(short)[0].video!.file!)));
+
+    const long = save(2, withVideo(61));
+    await worker.processNext();
+    assert.deepEqual(repo.getItemById(long)!.images![0].video, { url: null, notSaved: 'long', seconds: 61 });
+  } finally {
+    cleanup();
+  }
+
+  const off = setup();
+  try {
+    const id = savedPost(off.repo, 3, withVideo(5));
+    await off.worker.processNext();
+    assert.equal(off.repo.getItemById(id)!.images![0].video!.notSaved, 'off');
+    assert.deepEqual(off.requested, ['https://pbs.twimg.com/poster.jpg']);
+  } finally {
+    off.cleanup();
+  }
+});
+
+test('a video that cannot be downloaded, or is no MP4, leaves the item done with its poster', async () => {
+  for (const answer of [response(Buffer.alloc(0), 403), response(Buffer.from('<!doctype html><html></html>'))]) {
+    const { repo, worker, mediaDir, cleanup } = setup({ http: async (url) => (url.endsWith('.mp4') ? answer : response(JPEG)), worker: on });
+    try {
+      const id = savedPost(repo, 1, withVideo(null));
+      assert.equal((await worker.processNext()).status, 'done');
+      assert.deepEqual(repo.getItemById(id)!.images![0].video, { url: null, notSaved: 'failed', seconds: null });
+      assert.equal(fs.readdirSync(path.join(mediaDir, 'items', String(id))).length, 1);
+    } finally {
+      cleanup();
+    }
+  }
+});
+
+test('fetching an older post again adds its videos and keeps its photos; never via fxtwitter if declined', async () => {
+  const old = { fetcher: 'x_thread', source: 'syndication', images: [{ url: 'https://pbs.twimg.com/old.jpg' }] };
+  let reads = 0;
+  const fetchTarget = async (url: string): Promise<FetchedTarget> => {
+    reads += 1;
+    if (url.endsWith('/9')) throw new Error('gone');
+    const fetched = xPost(url, 'https://pbs.twimg.com/other.jpg');
+    if (fetched.type === 'x_thread') {
+      fetched.data.posts[0].media.push({ type: 'video', url: 'https://pbs.twimg.com/p.jpg', mediumUrl: 'https://pbs.twimg.com/p.jpg', video: video(3) });
+    }
+    return fetched;
+  };
+  const { repo, worker, cleanup } = setup({
+    fetchTarget,
+    http: async (url) => response(url.endsWith('.mp4') ? MP4 : JPEG),
+    worker: { ...on, allowFxTwitterFallback: true },
+  });
+  try {
+    const run = async (n: number, rawMetadata: Record<string, unknown>) => {
+      const id = savedPost(repo, n, rawMetadata);
+      await worker.processNext();
+      return repo.media.storedImages(id).map((i) => `${i.sourceUrl.split('/').pop()}${i.video?.file ? ' +video' : ''}`);
+    };
+    assert.deepEqual(await run(1, old), ['old.jpg', 'p.jpg +video']);
+    assert.deepEqual(await run(9, old), ['old.jpg'], 'a post that is gone keeps what is known');
+    assert.equal(reads, 2);
+    assert.deepEqual(await run(2, { ...old, fxtwitterDeclined: true }), ['old.jpg']);
+    assert.deepEqual(await run(3, { ...old, source: 'fxtwitter', videosRead: true }), ['old.jpg']);
+    assert.equal(reads, 2);
+  } finally {
+    cleanup();
   }
 });
 
