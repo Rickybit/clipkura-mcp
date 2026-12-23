@@ -58,7 +58,7 @@ TypeScript のまま直接起動する場合は、次のように書きます。
 | `vault_save_item` | ツイート・記事・アイデアを保存（`rawMetadata`・`pairedIdea`・`updateIfUrlExists` フル更新対応） |
 | `vault_update_item` / `vault_delete_item` | 既存アイテムの更新・削除 |
 | `vault_search` | 日本語対応FTS5 trigram全文検索（マッチ箇所中心スニペット、`updatedSince` 対応）。AI 検索を有効にしていれば、`mode: "semantic"` で意味の近いアイテムを探せます |
-| `vault_get_item` | IDまたはURLから全文・所属プロジェクト・紐づくアイテム一覧を取得。投稿に動画があれば、その URL と保存した場所を `videos` で返す |
+| `vault_get_item` | IDまたはURLから全文・所属プロジェクト・紐づくアイテム一覧を取得。投稿に動画があれば、動画の URL と、保存した動画の場所を `videos` で返す |
 | `vault_link_items` / `vault_unlink_items` | アイテム間の型付きリンク作成・解除（解除したリンクが自動リンクで復活しないよう永続的に抑止） |
 | `vault_list_projects` / `vault_upsert_project` | プロジェクト一覧・作成・ゴール/制約設定 |
 | `vault_assign_to_project` / `vault_remove_from_project` | プロジェクトへのアイテム紐付け・解除 |

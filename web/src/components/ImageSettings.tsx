@@ -86,10 +86,10 @@ export function ImageSettings() {
           {stats.videos && (
             <div className="ai-note">
               {stats.videos.enabled ? (
-                <>X の投稿の動画は、{stats.videos.maxSeconds} 秒までのものを小さいサイズで保存します。それより長い動画はサムネイルだけです。</>
+                <>X の投稿にある動画は {stats.videos.maxSeconds} 秒までなら小さいサイズで保存します。それより長い動画はサムネイルだけを保存します。</>
               ) : (
                 <>
-                  X の投稿の動画はサムネイルだけを保存します。動画も小さいサイズで保存するには、<code>.env</code> に <code>FETCH_VIDEOS=true</code>{' '}
+                  X の投稿にある動画はサムネイルだけを保存します。動画も小さいサイズで保存するには、<code>.env</code> に <code>FETCH_VIDEOS=true</code>{' '}
                   と書いて再起動します。
                 </>
               )}

@@ -33,7 +33,7 @@ tailscale serve --bg 3847
 | `X_API_BEARER_TOKEN` | (空) | X API（公式・従量課金）の Bearer Token。設定すると、X の投稿をまず X API で読む（[機能の詳細](features.md#x-の投稿の取り込み)）。トークンはサーバーの中だけで使う |
 | `ALLOW_FXTWITTER_FALLBACK` | `false` | X API を設定していないときや X API で読めなかったときに、外部の `api.fxtwitter.com` で写真、スレッド、引用、長文も読む。`false` なら X oEmbed（本文のみ）で読む |
 | `FETCH_IMAGES` | `true` | 保存した投稿の写真とページの代表画像を `MEDIA_DIR` に保存して表示する（[機能の詳細](features.md#画像の保存と表示)） |
-| `FETCH_VIDEOS` | `false` | X の投稿の動画も、小さいサイズで `MEDIA_DIR` に保存する（[機能の詳細](features.md#動画の保存任意)） |
+| `FETCH_VIDEOS` | `false` | X の投稿にある動画も、小さいサイズで `MEDIA_DIR` に保存する（[機能の詳細](features.md#動画の保存任意)） |
 | `VIDEO_MAX_SECONDS` | `60` | 保存する動画の長さの上限（秒、1〜600）。これより長い動画はサムネイルだけを保存する |
 | `BRIEF_DECISION_STALE_DAYS` | `90` | ブリーフで、この日数以上更新していない決定事項と、決定後に根拠が更新された決定事項に注意を付ける。0 で日数の注意だけを無効にする |
 | `MEDIA_DIR` | `./data/media` | 画像の保存先 |
