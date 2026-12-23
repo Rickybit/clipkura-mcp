@@ -1,11 +1,16 @@
 import { checkHttpUrl } from '../core/url.js';
 import type { FetchedTarget, FetchXThreadOptions } from './types.js';
 import { fetchWebPage } from './web.js';
-import { fetchXThread, parseXStatusTarget } from './x-thread.js';
+import { fetchXThread, parseXStatusTarget, type XThreadPorts } from './x-thread.js';
 
 export type { FetchedTarget } from './types.js';
 
-export async function fetchUrlSmart(target: string, options: FetchXThreadOptions = {}): Promise<FetchedTarget> {
+/** `ports` replaces the X fetcher's HTTP, file and clock access; production code leaves it out. */
+export async function fetchUrlSmart(
+  target: string,
+  options: FetchXThreadOptions = {},
+  ports: Partial<XThreadPorts> = {}
+): Promise<FetchedTarget> {
   const trimmed = target.trim();
   if (!trimmed) {
     throw new Error('Target URL or X post ID is required');
@@ -25,14 +30,8 @@ export async function fetchUrlSmart(target: string, options: FetchXThreadOptions
   const isX = parseXStatusTarget(trimmed) !== null;
 
   if (isX) {
-    const xOptions: FetchXThreadOptions = {
-      mode: options.mode,
-      downloadMedia: options.downloadMedia,
-      mediaDir: options.mediaDir,
-      allowFxTwitterFallback: options.allowFxTwitterFallback,
-      totalTimeoutMs: options.totalTimeoutMs,
-    };
-    const data = await fetchXThread(trimmed, xOptions);
+    // All options go on as they are: a list of names here once left the X API token out.
+    const data = await fetchXThread(trimmed, options, ports);
     return { type: 'x_thread', data };
   }
 

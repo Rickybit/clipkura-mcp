@@ -7,6 +7,7 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { fetchUrlSmart } from './index.js';
 import type { SafeFetchOptions } from './ssrf.js';
 import { fetchXThread, type FetchXThreadOptions, type XThreadPorts } from './x-thread.js';
 
@@ -246,7 +247,9 @@ function makeX(t: TestContext, world: FakeWorld) {
     },
   };
   const run = (target: string, options: FetchXThreadOptions = {}) => fetchXThread(target, options, ports);
-  return { run, requests, calls, files };
+  /** The way every capture goes in: fetchUrlSmart tells X posts from web pages. */
+  const runSmart = (target: string, options: FetchXThreadOptions = {}) => fetchUrlSmart(target, options, ports);
+  return { run, runSmart, requests, calls, files };
 }
 
 const B = ID(100), A1 = ID(101), A2 = ID(102), C = ID(103), A3 = ID(104), A4 = ID(105), Q = ID(90);
@@ -311,6 +314,15 @@ test('with an X API token: the self-thread from a conversation search, with its 
   assert.equal(fx.requests.length, 2, fx.requests.join(" / "));
   assert.match(res.notes.at(-1)!, /^read via the X API \(\d+ post read\(s\) billed/);
   assert.equal(JSON.stringify(res).includes(TOKEN), false, 'the token never appears in the result');
+});
+
+test('fetchUrlSmart hands the X API token on, so captures use the X API before fxtwitter', async (t) => {
+  const P = ID(151);
+  const fx = makeX(t, { posts: [{ id: P, author: 'alice', text: 'Solo', replies: 0 }], fx: true });
+  const res = await fx.runSmart(`https://x.com/alice/status/${P}`, { xApiBearerToken: TOKEN, allowFxTwitterFallback: true });
+  assert.deepEqual(fx.requests, [`xapi ${P}`]);
+  assert.equal(res.data.source, 'x_api');
+  assert.equal(fx.calls[0].options.headers?.authorization, `Bearer ${TOKEN}`);
 });
 
 test('X API: a root post without replies is read without searching, and the newer field names work too', async (t) => {
