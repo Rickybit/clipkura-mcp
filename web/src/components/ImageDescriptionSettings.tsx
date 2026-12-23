@@ -44,7 +44,7 @@ export function ImageDescriptionSettings() {
     try {
       const res = await api.backfillImageDescriptions();
       setStats(res.status);
-      setMessage(`${res.queued} 件を待ちに入れました。裏で順番に作ります。`);
+      setMessage(`${res.queued} 件を作成待ちに入れました。裏で順番に作ります。`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -70,8 +70,8 @@ export function ImageDescriptionSettings() {
             </>
           ) : (
             <>
-              今は無効です。使うには、AI 要約を有効にしたうえで <code>.env</code> に <code>ENRICH_DESCRIBE_IMAGES=true</code>{' '}
-              を書いて、サーバーを再起動します。有効にすると、アイテムの画像と、題名、本文の始めが、AI 要約と同じサービスに送られます。
+              今は無効です。使うには AI 要約を有効にしたうえで <code>.env</code> に <code>ENRICH_DESCRIBE_IMAGES=true</code>{' '}
+              を書いて、サーバーを再起動します。有効にすると、アイテムの画像、題名、本文の最初の300字が、AI 要約と同じサービスに送られます。
             </>
           )}
         </div>
@@ -96,7 +96,7 @@ export function ImageDescriptionSettings() {
             )}
           </div>
           <div className="ai-note">
-            新しく保存した画像には自動で付けます。画像3枚につき API を1回使い、間を空けて1件ずつ処理します。使いすぎと断られたときは、待ってから続けます。
+            新しく保存した画像には自動で説明を付けます。画像3枚につき API を1回使い、間を空けて1件ずつ処理します。リクエストが多すぎると断られたときは、待ってから続けます。
           </div>
           {message && <div className="alert alert-ok">{message}</div>}
         </>

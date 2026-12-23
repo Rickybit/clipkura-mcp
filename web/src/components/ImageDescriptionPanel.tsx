@@ -86,7 +86,7 @@ export function ImageDescriptionPanel({ itemId, onDirtyChange }: ImageDescriptio
   };
 
   const remove = () => {
-    if (!confirm('画像の説明を削除しますか？このアイテムの画像には、もう一度「作成」を押すまで説明を付けません。')) return;
+    if (!confirm('画像の説明を削除しますか？「作成」を押すまで、このアイテムの画像に説明は付きません。')) return;
     void run('削除', () => api.deleteImageDescription(itemId));
   };
 
@@ -193,7 +193,7 @@ export function ImageDescriptionPanel({ itemId, onDirtyChange }: ImageDescriptio
       {status === 'failed' && (
         <div className="alert alert-err">説明を作れませんでした: {description?.error || '不明なエラー'}</div>
       )}
-      {!text && status === null && <div className="ai-note">まだ説明はありません。作ると、画像の中身も検索できます。</div>}
+      {!text && status === null && <div className="ai-note">まだ説明はありません。「作成」を押して説明を付けると、画像の中身も検索できます。</div>}
       {!text && status === 'done' && <div className="ai-note">AI が読める画像（JPEG・PNG・WebP）がありません。</div>}
       {status === 'excluded' && <div className="ai-note">説明は削除しました。「作成」を押すまで、自動では付けません。</div>}
     </div>
