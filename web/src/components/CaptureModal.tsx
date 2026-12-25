@@ -422,14 +422,15 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
           </button>
         </div>
 
-        <div className="seg-group" style={{ width: 'fit-content', maxWidth: '100%', flexWrap: 'wrap' }}>
+        <div className="seg-group seg-fill" style={{ alignSelf: 'flex-start' }}>
           <button
             type="button"
             className={`seg-btn ${tab === 'url' ? 'active' : ''}`}
             onClick={() => setTab('url')}
           >
             <Globe size={13} />
-            URLから取得（X / GitHub / Web）
+            URLから取得
+            <span className="desktop-only">（X / GitHub / Web）</span>
           </button>
           <button
             type="button"
@@ -486,7 +487,7 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
             </div>
             <label
               className="row"
-              style={{ fontSize: 12.5, color: 'var(--ink-subtle)', cursor: 'pointer', gap: 6, marginTop: 4 }}
+              style={{ fontSize: 'var(--text-note)', color: 'var(--ink-subtle)', cursor: 'pointer', gap: 6, marginTop: 4 }}
             >
               <input
                 type="checkbox"
@@ -528,7 +529,7 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
               </div>
             )}
             {fetchInfo.notes && fetchInfo.notes.length > 0 && (
-              <div style={{ marginTop: 4, fontSize: 12 }}>注意: {fetchInfo.notes.join(' ')}</div>
+              <div style={{ marginTop: 4, fontSize: 'var(--text-caption)' }}>注意: {fetchInfo.notes.join(' ')}</div>
             )}
           </div>
         )}
@@ -650,7 +651,7 @@ export function CaptureModal({ from, closing, projects, onClose, onSaved }: Capt
 
           {tab === 'url' && (
             <div className="sub-panel">
-              <label className="row" style={{ cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+              <label className="row" style={{ cursor: 'pointer', fontSize: 'var(--text-small)', fontWeight: 600 }}>
                 <input
                   type="checkbox"
                   checked={createPairedIdea}

@@ -53,18 +53,18 @@ export function ImageSettings() {
 
   return (
     <div className="info-panel">
-      <h3 style={{ margin: 0, fontSize: 16 }}>
+      <h3 style={{ margin: 0, fontSize: 'var(--text-heading)' }}>
         <ImageIcon size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
         6. 画像
       </h3>
-      <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+      <div style={{ fontSize: 'var(--text-small)', color: 'var(--ink-subtle)' }}>
         X の投稿の写真と、Web ページの代表画像（og:image）を保存して、一覧のカードと詳細画面に表示します。画像は手元の
         <code>data/media</code> に保存するので、元の投稿が消えても残ります。
       </div>
 
       {error && <div className="alert alert-err">{error}</div>}
       {!stats && !error && (
-        <div className="row" style={{ fontSize: 13, color: 'var(--ink-tertiary)' }}>
+        <div className="row" style={{ fontSize: 'var(--text-small)', color: 'var(--ink-tertiary)' }}>
           <Loader2 size={13} className="spin" /> 状態を確認しています…
         </div>
       )}
@@ -77,7 +77,7 @@ export function ImageSettings() {
 
       {stats?.enabled && (
         <>
-          <div className="row-wrap" style={{ fontSize: 13, gap: 14 }}>
+          <div className="row-wrap" style={{ fontSize: 'var(--text-small)', gap: 14 }}>
             <span>取得済み {stats.done}</span>
             <span>取得待ち {stats.pending + stats.running}</span>
             {stats.failed > 0 && <span>失敗 {stats.failed}</span>}

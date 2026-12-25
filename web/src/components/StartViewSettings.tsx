@@ -7,11 +7,11 @@ import { SlidingThumb } from './SlidingThumb';
 export function StartViewSettings({ value, onChange }: { value: StartView; onChange: (view: StartView) => void }) {
   return (
     <div className="info-panel">
-      <h3 style={{ margin: 0, fontSize: 16 }}>
+      <h3 style={{ margin: 0, fontSize: 'var(--text-heading)' }}>
         <House size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
         8. 最初に開く画面
       </h3>
-      <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+      <div style={{ fontSize: 'var(--text-small)', color: 'var(--ink-subtle)' }}>
         ClipKura を開いたときに最初に出す画面を選べます。変更は次に開いたときから反映され、このブラウザにだけ保存されます。
       </div>
       <div className="seg-group" role="group" aria-label="最初に開く画面" style={{ alignSelf: 'flex-start' }}>

@@ -94,6 +94,14 @@ typography:
     fontSize: 12px
     fontWeight: 400
     lineHeight: 1.50
+  narrow-screen: # 880px and less
+    title: 32px
+    heading: 18px
+    body: 17px
+    note: 15px
+    caption: 13px
+    micro: 12px
+    dock-label: 11px
 
 rounded:
   sm: 6px
@@ -140,11 +148,15 @@ spacing:
 - **Scrim**: it only dims, without a blur. A blurred page would be drawn again for every frame of what moves above it, which showed as stutter. Behind a photo it is darker (`--scrim-photo`) and the same in both themes.
 - **Spacing** moves in steps of `4px`: `16px` between cards, `20px` inside a card, `24px` inside a panel, `32px` at the sides of the page.
 - **Corners** have three radii, and the inner one is always smaller than the outer one: `16px` for panels and cards, `10px` for controls and cards inside a panel, `6px` for chips and thumbs. Dots, small count and source badges, and the swipe stamps are fully round.
-- **Narrow screens**: nothing widens the page. A long URL or word breaks inside its card or the drawer (Safari does not break a URL at its slashes), a long memo in a list row ends with an ellipsis, and a tab group with words (`.seg-fill`) fills the width on one line and scrolls sideways when it still cannot fit.
-- **Sidebar**: a panel of its own, `12px` from the edge of the window. The button at its upper right closes it to a strip as wide as its icons (`72px` instead of `264px` with the margin) and opens it again. Open or closed, every icon stays on the same vertical line, and the strip still switches views and filters by project, with the names as tooltips. The brand and the button stay at the top and the settings at the bottom; only what is between them scrolls. Icons in it have a faint fill. Narrow windows (`880px` and less) have the tab bar instead.
+- **Narrow screens**: nothing widens the page. A long URL or word breaks inside its card or the drawer (Safari does not break a URL at its slashes), a long memo in a list row ends with an ellipsis (its title may take two lines there), and a tab group with words (`.seg-fill`) fills the width on one line and scrolls sideways when it still cannot fit.
+- **Sidebar**: a panel of its own, `12px` from the edge of the window. The button at its upper right closes it to a strip as wide as its icons (`72px` instead of `264px` with the margin) and opens it again. Open or closed, every icon stays on the same vertical line, and the strip still switches views and filters by project, with the names as tooltips. The brand and the button stay at the top and the settings at the bottom; only what is between them scrolls. Icons in it have a faint fill. Narrow windows (`880px` and less) have the dock instead.
+- **Dock** (`MobileDock`, `880px` and less): a floating bar at the lower edge with the four tabs, each an icon with its name (`11px`), and a round lavender "+" (`62px`) at the right that opens the capture dialog. The tab on screen is `accent-fg`; tapping it again goes back to its top. Above the page there are only the name of the view with the theme button, which scroll away, and the search box, which stays.
+- **Filters in the vault** (`FilterPanel`, `880px` and less): projects, tags, kind, status and メモあり fold behind one line 絞り込み at the top of the vault, closed at first. While closed, the line names the kind, status and メモあり that are on; how many items are left and クリア stay on it either way. Sorting and the switch between cards and list stay outside.
+- **Glass only on what floats**: the dock is see-through with a blur (`--glass`, `--glass-edge`, `--shadow-dock`), as controls are in Apple's Human Interface Guidelines. Cards, the drawer and dialogs hold text to read and stay solid. With reduced transparency or increased contrast in the system settings, the dock and the bar with the search box are solid too, and increased contrast makes the quieter text, the lavender text and the lines of text fields stronger.
 
 ## 3. Typography & Micro-Semantics
 
+- **Text steps**: sizes are tokens (`--text-micro` `11px` to `--text-display` `17.5px`), and nothing is smaller than `11px`. On narrow screens the same tokens are larger: `17px` for what is read, `15px` for notes and buttons, `13px` for metadata, `12px` for chips. Use a token, also in inline styles, so both widths follow.
 - **Japanese + Latin clarity**: Headings use `-0.02em` tracking; Japanese body copy maintains `1.65` line-height for effortless reading of technical summaries.
 - **Monospace metadata**: Item IDs (`#136`), dates (`2026-12-07`), project slugs (`keyboard`), keyboard shortcuts (`⌘K`, `N`), and AI Context Briefs render in monospace.
 - **Kind indicators**: A colored dot before the plain word distinguishes `tweet` (sky), `article` (emerald), and `idea` (amber) without overpowering card titles.
@@ -154,13 +166,14 @@ spacing:
 
 ## 4. Interaction & Keyboard Ergonomics
 
+- **Touch**: on narrow screens everything to tap is at least `44px` high and wide. Chips look smaller (`32px`) and have the rest of it around them, so rows of chips are `12px` apart. Links inside a text are the exception.
 - `⌘K` / `Ctrl+K` or `/`: Focus global search bar immediately.
 - `N`: Open Quick Capture modal (when not typing in an input).
 - `Esc`: Close what is on top: the photo, the modal, or the detail drawer. A photo also closes with `Space`, and `←` / `→` show the one before or after.
-- Theme toggle (`Dark` / `Light` / `System`) is always one click away in the top bar, on a phone too.
+- Theme toggle (`Dark` / `Light` / `System`) is always one click away: in the top bar, and on a phone beside the name of the view.
 - While the detail drawer, a dialog or the photo viewer is open, the page behind holds still (`useScrollLock`): the wheel and a finger move only what is on top, also over its buttons and the scrim.
 - Keyboard focus shows a solid `2px` ring (`focus-ring`). Around a primary button there is a `2px` gap, because the ring is close to the fill.
-- **Unsaved edits**: a form on a page saves with one button, next to the page's other actions at the top (保存 beside キャンセル), not a second one at the end of the form; キャンセル goes back to what is saved. Leaving the page with edits not saved asks first, out of what was pressed: 保存して戻る (focused), 編集を続ける (also `Esc` and the scrim), or 保存せずに戻る; when another tab is the way out (the sidebar, its projects and tags, the tab bar, typing in the search box or `⌘K`), the answers say 移動 instead of 戻る. Staying puts back what the search box held. Closing or reloading the tab leaves it to the browser's own question.
+- **Unsaved edits**: a form on a page saves with one button, next to the page's other actions at the top (保存 beside キャンセル), not a second one at the end of the form; キャンセル goes back to what is saved. Leaving the page with edits not saved asks first, out of what was pressed: 保存して戻る (focused), 編集を続ける (also `Esc` and the scrim), or 保存せずに戻る; when another tab is the way out (the sidebar, its projects and tags, the dock, typing in the search box or `⌘K`), the answers say 移動 instead of 戻る. Staying puts back what the search box held. Closing or reloading the tab leaves it to the browser's own question.
 
 ## 5. Motion
 
@@ -172,6 +185,7 @@ Motion shows where something came from or went; it never delays an action. The t
 | `--ease-sheet` | `cubic-bezier(0.32, 0.72, 0, 1)` | Detail drawer coming in |
 | `--ease-spring` | `cubic-bezier(0.42, 1.67, 0.21, 0.9)` | Overshoots: only for a card that was let go too early |
 | `--dur-press` / `--dur-fast` | `100ms` / `150ms` | Press feedback / hover, fades |
+| `--dur-view` | `400ms` | Another view coming up |
 | `--dur-move` / `--dur-leave` | `220ms` / `240ms` | Tab highlight, new rows / a swiped card or the drawer leaving, folding |
 | `--dur-panel` / `--dur-spring` | `280ms` / `350ms` | Drawer, card coming up, opening / card springing back |
 
@@ -180,10 +194,11 @@ Motion shows where something came from or went; it never delays an action. The t
 - **Leave**: the way it came, a little faster. The detail drawer slides back out to the right, and what is behind it can be used at once.
 - **Out of what was pressed** (`useGrowFrom`): a photo grows out of its thumbnail above the detail drawer, like Quick Look on a Mac, and the capture and share dialogs out of their buttons, as does the question about unsaved edits out of the button that would leave them. Closing takes them back there with the timing of the drawer, from wherever they are by then. While a photo is out, its place in the gallery is empty.
 - **Photo viewer** (`usePhotoDrag`): the photo follows the finger. Pulled down past `90px` or flicked, it goes back to its thumbnail; sideways shows the one before or after. Every drag has a button or a key that does the same.
-- **Open and fold** (`useFold`, `glideHeight`): what folds away glides its height with the timing of the drawer, so what is below follows instead of jumping: the text of a pick, the picks at the top of the vault, the AI's projects still growing (育ち中) at the end of their tab. Toggled halfway, it turns around from where it is. The share dialog grows and folds the same way when its preview, a new link or an error comes or goes (`useGlidingHeight`), then scrolls what came into sight.
+- **Open and fold** (`useFold`, `glideHeight`): what folds away glides its height with the timing of the drawer, so what is below follows instead of jumping: the text of a pick, the picks at the top of the vault, its filters on a narrow screen, the AI's projects still growing (育ち中) at the end of their tab. Toggled halfway, it turns around from where it is. The share dialog grows and folds the same way when its preview, a new link or an error comes or goes (`useGlidingHeight`), then scrolls what came into sight.
 - **Videos**: a poster has a small dark pill at its lower left with ▶ and the length, on cards and in the gallery. A saved video plays in its place in the gallery, not in the photo viewer, whose drags and clicks would fight with the player's controls.
 - **Sidebar**: its width glides with the timing of the drawer and the page follows. Labels fade, icons do not move, and the button travels with the edge it sits on.
-- **Search on a phone** (`600px` and less): while the search box has the focus or a query, the capture button folds to a bare square "+" with the timing of the drawer and the search box takes its room; the label fades out at once and back in once there is room. Switching between keyword and AI search keeps the focus in the box, so the bar does not change under the finger. Tablets and wider keep the label.
+- **Views** (`.view`): switching to another tab brings the new page up `16px` while it fades in (`--dur-view`, `400ms`). A project out of its list, the way back, and what a page loads after it came up only fade. The search box and the dock stay where they are.
+- **Dock** (`useDockFold`): reading down folds it to the home icon and the "+", so the page has the room; it closes into its first icon with the timing of the drawer, and the names fade out. It folds after `16px` down and opens after `12px` up, so a resting finger does not move it, and it is always open near the top of the page, on another view, and when the keyboard focus gets into it. Switching between keyword and AI search keeps the focus in the search box.
 - **Cards when the page gets wider or narrower** (`markCardGrids`): as the sidebar opens or closes, every card glides straight to its new place and size in the same time, also when the number of columns changes. Lines of text break as the card gets there. What stands above the cards (filters, page heading) glides too, so its wrapping does not push them, and when you have scrolled, the first card in sight stays at its height in the window. Resizing the window itself follows at once.
 - **Come and go** (`useGlidingPlaces`): a dismissed card slides out, then the others glide to their new place. A pick chosen from the list comes up from there, and the one it covers waits right behind it.
 - **Tab groups**: one highlight slides to the selected button (`SlidingThumb`) instead of each button having its own.

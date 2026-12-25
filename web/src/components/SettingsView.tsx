@@ -124,12 +124,12 @@ export function SettingsView({ onImported, startView, onChangeStartView }: Setti
 
       <div className="info-panel">
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>1. ローカル MCP 連携（stdio：Claude Code / Antigravity / Cursor）</h3>
+          <h3 style={{ margin: 0, fontSize: 'var(--text-heading)' }}>1. ローカル MCP 連携（stdio：Claude Code / Antigravity / Cursor）</h3>
           <button type="button" className="btn btn-sm" onClick={() => copyText('stdio', stdioConfig)}>
             {copiedId === 'stdio' ? <Check size={13} /> : <Copy size={13} />} コピー
           </button>
         </div>
-        <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+        <div style={{ fontSize: 'var(--text-small)', color: 'var(--ink-subtle)' }}>
           同一マシン上のAIエージェントから直接 SQLite 保管庫へアクセスする場合の設定です。
         </div>
         <div className="brief-box" style={{ maxHeight: 220 }}>
@@ -139,14 +139,14 @@ export function SettingsView({ onImported, startView, onChangeStartView }: Setti
 
       <div className="info-panel">
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>
+          <h3 style={{ margin: 0, fontSize: 'var(--text-heading)' }}>
             2. Tailscale / 自宅サーバー経由 リモート MCP（Streamable HTTP）
           </h3>
           <button type="button" className="btn btn-sm" onClick={() => copyText('http', httpConfig)}>
             {copiedId === 'http' ? <Check size={13} /> : <Copy size={13} />} コピー
           </button>
         </div>
-        <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+        <div style={{ fontSize: 'var(--text-small)', color: 'var(--ink-subtle)' }}>
           自宅サーバーに移植し、Tailscale（MagicDNS や <code>100.x.x.x</code>）経由で別PCのAIエージェントから接続する場合のエンドポイントです。
           {token.trim() && (
             <>
@@ -161,11 +161,11 @@ export function SettingsView({ onImported, startView, onChangeStartView }: Setti
       </div>
 
       <div className="info-panel">
-        <h3 style={{ margin: 0, fontSize: 16 }}>3. JSONインポート / エクスポート</h3>
-        <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+        <h3 style={{ margin: 0, fontSize: 'var(--text-heading)' }}>3. JSONインポート / エクスポート</h3>
+        <div style={{ fontSize: 'var(--text-small)', color: 'var(--ink-subtle)' }}>
           プロジェクト・リンク・ステータスを含めて、JSON で丸ごとバックアップ・復元できます。URL が重複するアイテムは自動でスキップし、本文中の URL 参照からアイテム間のリンクも自動で作ります。
         </div>
-        <label className="row" style={{ fontSize: 13, cursor: 'pointer' }}>
+        <label className="row" style={{ fontSize: 'var(--text-small)', cursor: 'pointer' }}>
           <input
             type="checkbox"
             checked={bootstrapProjects}
@@ -209,7 +209,7 @@ export function SettingsView({ onImported, startView, onChangeStartView }: Setti
       <XFetchSettings copiedId={copiedId} onCopy={(id, text) => void copyText(id, text)} />
 
       <div className="info-panel">
-        <h3 style={{ margin: 0, fontSize: 16 }}>
+        <h3 style={{ margin: 0, fontSize: 'var(--text-heading)' }}>
           <KeyRound size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
           APIトークン設定（任意・サーバー側で <code>VAULT_API_TOKEN</code> を設定した場合）
         </h3>

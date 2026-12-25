@@ -19,7 +19,7 @@ import { useGlidingPlaces } from '../hooks/useGlidingPlaces';
 import type { RecommendationAction } from '../hooks/useRecommendationDecisions';
 import { useRecommendations } from '../hooks/useRecommendations';
 import { glideHeight, slideAway } from '../motion';
-import { ago, formatDateTime, onActivateKeyDown, safeExternalHref } from '../utils';
+import { ago, formatRecent, onActivateKeyDown, safeExternalHref } from '../utils';
 
 const COLLAPSED_KEY = 'clipkura_recommend_collapsed';
 const MAX_RELATED_SHOWN = 2;
@@ -77,7 +77,7 @@ export function RecommendationsStrip({ projects, startFolded, onOpenItem, onSave
             </span>
           ) : lastRun?.finishedAt ? (
             <span title={lastRun.error ?? undefined}>
-              {formatDateTime(lastRun.finishedAt)} 更新{lastRun.usedAi ? '' : '（AIなし・点数順）'}
+              {formatRecent(lastRun.finishedAt)} 更新{lastRun.usedAi ? '' : '（AIなし・点数順）'}
             </span>
           ) : (
             <span>毎日 {state.scheduleTime} に更新</span>
@@ -341,6 +341,7 @@ export function RecommendationCard({ rec: r, projects, onOpenItem, onState, onSa
               aria-label="このおすすめを見送る"
             >
               {busy === 'dismiss' ? <Loader2 size={13} className="spin" /> : <X size={13} />}
+              <span className="mobile-only">見送る</span>
             </button>
           </>
         )}

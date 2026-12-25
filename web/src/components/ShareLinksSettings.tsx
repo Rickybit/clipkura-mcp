@@ -56,18 +56,18 @@ export function ShareLinksSettings({ copiedId, onCopy }: ShareLinksSettingsProps
 
   return (
     <div className="info-panel">
-      <h3 style={{ margin: 0, fontSize: 16 }}>
+      <h3 style={{ margin: 0, fontSize: 'var(--text-heading)' }}>
         <Link2 size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
         5. 共有リンク（GitHub Pages・任意）
       </h3>
-      <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+      <div style={{ fontSize: 'var(--text-small)', color: 'var(--ink-subtle)' }}>
         プロジェクト・タグ・検索結果の共有ページを、期限付きのリンクとして渡せます。ページは暗号化して GitHub Pages に置かれ、鍵はリンクの{' '}
         <code>#</code> から後ろにだけ入ります。期限が来ると、このサーバーが自動で消します。
       </div>
 
       {error && <div className="alert alert-err">{error}</div>}
       {!state && !error && (
-        <div className="row" style={{ fontSize: 13, color: 'var(--ink-tertiary)' }}>
+        <div className="row" style={{ fontSize: 'var(--text-small)', color: 'var(--ink-tertiary)' }}>
           <Loader2 size={13} className="spin" /> 状態を確認しています…
         </div>
       )}
@@ -78,7 +78,7 @@ export function ShareLinksSettings({ copiedId, onCopy }: ShareLinksSettingsProps
             有効です（<code>{state.repo}</code> → <code>{state.pagesUrl}</code>）
           </div>
           {state.shares.length === 0 ? (
-            <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+            <div style={{ fontSize: 'var(--text-small)', color: 'var(--ink-subtle)' }}>
               まだリンクはありません。プロジェクトの「共有」、タグで絞り込んだときの「このタグで共有」、検索したときの「この検索で共有」から作れます。
             </div>
           ) : (
@@ -87,12 +87,12 @@ export function ShareLinksSettings({ copiedId, onCopy }: ShareLinksSettingsProps
                 <div key={s.id} className={`share-row ${s.status === 'active' ? '' : 'inactive'}`}>
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontWeight: 550, overflowWrap: 'anywhere' }}>{s.title}</div>
-                    <div style={{ fontSize: 12, color: 'var(--ink-subtle)' }}>
+                    <div style={{ fontSize: 'var(--text-caption)', color: 'var(--ink-subtle)' }}>
                       {STATUS_LABELS[s.status]} · {s.itemCount} 件 · {formatDateTime(s.createdAt)} 〜{' '}
                       {formatDateTime(s.expiresAt)}
                     </div>
                     {s.lastError && (
-                      <div style={{ fontSize: 12, color: 'var(--danger-fg)' }}>
+                      <div style={{ fontSize: 'var(--text-caption)', color: 'var(--danger-fg)' }}>
                         GitHub から消せていません（自動で再試行します）: {s.lastError}
                       </div>
                     )}
@@ -127,7 +127,7 @@ export function ShareLinksSettings({ copiedId, onCopy }: ShareLinksSettingsProps
               <code>SHARE_ENABLED=true</code> ですが、設定に問題があるため無効になっています（{state.disabledReason}）。
             </div>
           )}
-          <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13, color: 'var(--ink-muted)', lineHeight: 1.8 }}>
+          <ol style={{ margin: 0, paddingLeft: 20, fontSize: 'var(--text-small)', color: 'var(--ink-muted)', lineHeight: 1.8 }}>
             <li>
               GitHub で共有用の<strong>公開</strong>リポジトリを作ります（例: <code>clipkura-share</code>、README を付けて作成）。
             </li>
@@ -149,7 +149,7 @@ export function ShareLinksSettings({ copiedId, onCopy }: ShareLinksSettingsProps
             </button>
           </div>
           <div className="brief-box">{ENV_LINES}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)' }}>
+          <div style={{ fontSize: 'var(--text-note)', color: 'var(--ink-subtle)' }}>
             GitHub Pages のページは誰でも開けますが、置かれるのは暗号文だけで、リンクを持つ人しか読めません。期限切れの削除はこのサーバーが行うので、サーバーが止まっている間は消えません。
           </div>
         </>

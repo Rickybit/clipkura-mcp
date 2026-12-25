@@ -183,7 +183,7 @@ export function ShareDialog({ source, label, from, closing, onClose }: ShareDial
           </button>
         </div>
 
-        <div style={{ fontSize: 13, color: 'var(--ink-subtle)', lineHeight: 1.6 }}>
+        <div style={{ fontSize: 'var(--text-small)', color: 'var(--ink-subtle)', lineHeight: 1.6 }}>
           {whatIsShared(source, label)}タイトル・元のリンク・AI
           要約・タグが入ります。ファイルはメールやチャットでそのまま相手に渡せます。
         </div>
@@ -241,12 +241,12 @@ export function ShareDialog({ source, label, from, closing, onClose }: ShareDial
         </div>
 
         <div className="share-link-box">
-          <div className="row" style={{ gap: 6, fontWeight: 600, fontSize: 14 }}>
+          <div className="row" style={{ gap: 6, fontWeight: 600, fontSize: 'var(--text-base)' }}>
             <Link2 size={14} /> 期限付きのリンクで共有（GitHub Pages）
           </div>
           {linksEnabled === null ? null : linksEnabled ? (
             <>
-              <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)', lineHeight: 1.6 }}>
+              <div style={{ fontSize: 'var(--text-note)', color: 'var(--ink-subtle)', lineHeight: 1.6 }}>
                 ページは暗号化して置かれ、読むための鍵はリンクの <code>#</code> から後ろにだけ入ります。期限が来ると自動で消えます。リンクを受け取った人は誰でも読めるので、渡す相手に気をつけてください。
               </div>
               <div className="row-wrap">
@@ -294,7 +294,7 @@ export function ShareDialog({ source, label, from, closing, onClose }: ShareDial
               )}
             </>
           ) : (
-            <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)' }}>
+            <div style={{ fontSize: 'var(--text-note)', color: 'var(--ink-subtle)' }}>
               使うには GitHub Pages の設定が必要です。「MCP・設定」の「5. 共有リンク」に手順があります。
             </div>
           )}
@@ -302,7 +302,7 @@ export function ShareDialog({ source, label, from, closing, onClose }: ShareDial
 
         {preview && (
           <div ref={previewRef} className="share-preview">
-            <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)' }}>プレビュー（{preview.itemCount} 件）</div>
+            <div style={{ fontSize: 'var(--text-note)', color: 'var(--ink-subtle)' }}>プレビュー（{preview.itemCount} 件）</div>
             {/* No scripts in the page; links may open in a new tab. */}
             <iframe
               title="共有ページのプレビュー"

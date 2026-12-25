@@ -3,7 +3,8 @@ import { CaptureModal } from './components/CaptureModal';
 import { ExploreView } from './components/ExploreView';
 import { HomeView, type ItemFilter } from './components/HomeView';
 import { ItemDetailDrawer } from './components/ItemDetailDrawer';
-import { MobileNavBar } from './components/MobileNavBar';
+import { MobileDock } from './components/MobileDock';
+import { MobileHeader } from './components/MobileHeader';
 import { ProjectsView, type LeaveGuard, type ProjectsTab } from './components/ProjectsView';
 import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
@@ -17,7 +18,7 @@ import { useSidebar } from './hooks/useSidebar';
 import { useStartView } from './hooks/useStartView';
 import { useTheme } from './hooks/useTheme';
 import { useVaultMeta } from './hooks/useVaultMeta';
-import type { TabView } from './labels';
+import { MOBILE_TAB_LABELS, type TabView } from './labels';
 import { LEAVE_MS } from './motion';
 
 export function App() {
@@ -27,14 +28,15 @@ export function App() {
   const { displayMode, setDisplayMode } = useDisplayMode();
   const { sidebarOpen, toggleSidebar, shellRef } = useSidebar();
   const [error, setError] = useState('');
-  const [mobileTagsOpen, setMobileTagsOpen] = useState(false);
   const [activeItemId, setActiveItemId] = useState<number | null>(null);
   /** The item in the drawer, which is still there for a moment after it was closed. */
   const drawerItemId = useLingering(activeItemId, LEAVE_MS);
   /** The open capture dialog, with the button it grows out of. */
   const [capture, setCapture] = useState<{ id: number; from: Element | null } | null>(null);
   const captureOnPage = useLingering(capture, LEAVE_MS);
+  /** The capture button of the top bar and the one of the dock; only one of them is on screen. */
   const addButtonRef = useRef<HTMLButtonElement | null>(null);
+  const dockAddRef = useRef<HTMLButtonElement | null>(null);
   const openCapture = (from: Element | null) => setCapture((open) => open ?? { id: Date.now(), from });
   /** Project the projects tab opens with, when it is reached from the home tab. */
   const [projectToOpen, setProjectToOpen] = useState<string | null>(null);
@@ -66,7 +68,7 @@ export function App() {
       if (view === 'explore') go();
       else leaveTab(go, searchInputRef.current);
     },
-    openCapture: () => openCapture(addButtonRef.current),
+    openCapture: () => openCapture(addButtonRef.current?.offsetWidth ? addButtonRef.current : dockAddRef.current),
   });
 
   const meta = useVaultMeta(setError);
@@ -139,13 +141,7 @@ export function App() {
 
       {/* Main Content */}
       <div className="main-area">
-        {/* Mobile Nav Bar (Tailscale iPhone/iPad) */}
-        <MobileNavBar
-          view={view}
-          onChangeView={changeView}
-          themePref={themePref}
-          onCycleTheme={cycleTheme}
-        />
+        <MobileHeader title={MOBILE_TAB_LABELS[view]} themePref={themePref} onCycleTheme={cycleTheme} />
 
         <Topbar
           searchInputRef={searchInputRef}
@@ -175,55 +171,58 @@ export function App() {
             </div>
           )}
 
-          {/* Without the stats there is nothing to show but the error above. */}
-          {view === 'home' && (stats || !error) && (
-            <HomeView
-              stats={stats}
-              projects={projects}
-              revision={revision}
-              onOpenItem={setActiveItemId}
-              onOpenProject={openProject}
-              onShowItems={showItems}
-              onShowProjects={showProjects}
-              onOpenCapture={openCapture}
-              onChanged={refreshAll}
-            />
-          )}
+          {/* A new element for every view, so each one comes up when it is switched to. */}
+          <div className="view" key={view}>
+            {/* Without the stats there is nothing to show but the error above. */}
+            {view === 'home' && (stats || !error) && (
+              <HomeView
+                stats={stats}
+                projects={projects}
+                revision={revision}
+                onOpenItem={setActiveItemId}
+                onOpenProject={openProject}
+                onShowItems={showItems}
+                onShowProjects={showProjects}
+                onOpenCapture={openCapture}
+                onChanged={refreshAll}
+              />
+            )}
 
-          {view === 'explore' && (
-            <ExploreView
-              search={search}
-              stats={stats}
-              tags={tags}
-              projects={projects}
-              displayMode={displayMode}
-              onChangeDisplayMode={setDisplayMode}
-              mobileTagsOpen={mobileTagsOpen}
-              onToggleMobileTags={() => setMobileTagsOpen((v) => !v)}
-              onToggleTag={toggleTag}
-              onOpenItem={setActiveItemId}
-              onRecommendationSaved={refreshAll}
-              picksOnHome={startView === 'home'}
-            />
-          )}
+            {view === 'explore' && (
+              <ExploreView
+                search={search}
+                stats={stats}
+                tags={tags}
+                projects={projects}
+                displayMode={displayMode}
+                onChangeDisplayMode={setDisplayMode}
+                onToggleTag={toggleTag}
+                onOpenItem={setActiveItemId}
+                onRecommendationSaved={refreshAll}
+                picksOnHome={startView === 'home'}
+              />
+            )}
 
-          {view === 'projects' && (
-            <ProjectsView
-              projects={projects}
-              initialTab={projectsTab}
-              onTabChange={setProjectsTab}
-              onLeaveGuardChange={setLeaveGuard}
-              initialSlug={projectToOpen}
-              onRefreshProjects={refreshAll}
-              onSelectItem={(id) => setActiveItemId(id)}
-            />
-          )}
+            {view === 'projects' && (
+              <ProjectsView
+                projects={projects}
+                initialTab={projectsTab}
+                onTabChange={setProjectsTab}
+                onLeaveGuardChange={setLeaveGuard}
+                initialSlug={projectToOpen}
+                onRefreshProjects={refreshAll}
+                onSelectItem={(id) => setActiveItemId(id)}
+              />
+            )}
 
-          {view === 'settings' && (
-            <SettingsView onImported={refreshAll} startView={startView} onChangeStartView={changeStartView} />
-          )}
+            {view === 'settings' && (
+              <SettingsView onImported={refreshAll} startView={startView} onChangeStartView={changeStartView} />
+            )}
+          </div>
         </main>
       </div>
+
+      <MobileDock view={view} onChangeView={changeView} addButtonRef={dockAddRef} onOpenCapture={openCapture} />
 
       {drawerItemId !== null && (
         <ItemDetailDrawer

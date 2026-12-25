@@ -390,12 +390,12 @@ export function ProjectsView({
     }
 
     return withLeaveDialog(
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div key={detail.slug} className="view" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-sm" onClick={(e) => handleBackToList(e.currentTarget)}>
             <ArrowLeft size={14} /> プロジェクト一覧へ
           </button>
-          <span style={{ fontSize: 12.5, color: 'var(--ink-subtle)' }}>
+          <span style={{ fontSize: 'var(--text-note)', color: 'var(--ink-subtle)' }}>
             MCP Tool: <code>vault_get_project_context(projectSlug=&quot;{detail.slug}&quot;)</code>
           </span>
         </div>
@@ -424,7 +424,7 @@ export function ProjectsView({
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)', marginTop: 3 }}>
+              <div style={{ fontSize: 'var(--text-note)', color: 'var(--ink-subtle)', marginTop: 3 }}>
                 slug: <code>{detail.slug}</code> · <span className="mono">{detail.items.length}</span> アイテム
               </div>
             </div>
@@ -515,7 +515,7 @@ export function ProjectsView({
               </div>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13.5 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 'var(--text-body)' }}>
               {detail.description && <p style={{ margin: 0 }}>{detail.description}</p>}
               {detail.goal && (
                 <div className="row" style={{ gap: 6, alignItems: 'flex-start' }}>
@@ -544,7 +544,7 @@ export function ProjectsView({
           <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
             <div className="row">
               <Sparkles size={15} color="var(--accent-fg)" />
-              <h3 style={{ margin: 0, fontSize: 15.5, letterSpacing: '-0.015em' }}>
+              <h3 style={{ margin: 0, fontSize: 'max(15.5px, var(--text-title))', letterSpacing: '-0.015em' }}>
                 AIエージェント向けコンテキストブリーフ
               </h3>
             </div>
@@ -580,7 +580,7 @@ export function ProjectsView({
           </div>
           {brief && (
             <>
-              <div style={{ fontSize: 12, color: 'var(--ink-subtle)' }}>
+              <div style={{ fontSize: 'var(--text-caption)', color: 'var(--ink-subtle)' }}>
                 対象アイテム: <span className="mono">{brief.includedItems.length}</span> 件（紐づく元ツイート・記事の自動展開を含む）
               </div>
               <div className="brief-box">{brief.markdown}</div>
@@ -595,7 +595,7 @@ export function ProjectsView({
             if (entries.length === 0) return null;
             return (
               <div key={role} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <h3 style={{ margin: 0, fontSize: 15 }}>
+                <h3 style={{ margin: 0, fontSize: 'max(15px, var(--text-title))' }}>
                   {ROLE_SECTION_LABELS[role]} ({entries.length})
                 </h3>
                 <div className="cards-grid">
@@ -649,11 +649,14 @@ export function ProjectsView({
   const lists = splitProjects(projects);
 
   return withLeaveDialog(
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div key="list" className="view" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="row page-head" style={{ justifyContent: 'space-between' }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 20, letterSpacing: '-0.02em' }}>プロジェクト</h2>
-          <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+          {/* A narrow screen has the name of the tab above the search box. */}
+          <h2 className="desktop-only" style={{ margin: 0, fontSize: 20, letterSpacing: '-0.02em' }}>
+            プロジェクト
+          </h2>
+          <div style={{ fontSize: 'var(--text-small)', color: 'var(--ink-subtle)' }}>
             関連するツイート・記事・アイデアを束ねて、AIエージェントへ高精度な設計コンテキストを渡せます。
           </div>
         </div>

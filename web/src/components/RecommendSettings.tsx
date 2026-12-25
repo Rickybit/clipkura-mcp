@@ -106,18 +106,18 @@ export function RecommendSettings({ copiedId, onCopy }: RecommendSettingsProps) 
 
   return (
     <div className="info-panel">
-      <h3 style={{ margin: 0, fontSize: 16 }}>
+      <h3 style={{ margin: 0, fontSize: 'var(--text-heading)' }}>
         <Sparkles size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
         7. おすすめ（X の投稿・任意）
       </h3>
-      <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+      <div style={{ fontSize: 'var(--text-small)', color: 'var(--ink-subtle)' }}>
         毎日決まった時刻に、保管庫のタグやプロジェクトから作った検索語と、よく保存するアカウントで Yahoo!
         リアルタイム検索を引き、保管庫に近い投稿を「ホーム」と「保管庫」に数件だけ表示します。AI 要約（4.）が有効なら、検索語づくりと最終的な選定・理由づけを AI が行います。保存した投稿は受信箱に入り、見送った投稿は次回から似たものが出にくくなります。
       </div>
 
       {error && <div className="alert alert-err">{error}</div>}
       {!state && !error && (
-        <div className="row" style={{ fontSize: 13, color: 'var(--ink-tertiary)' }}>
+        <div className="row" style={{ fontSize: 'var(--text-small)', color: 'var(--ink-tertiary)' }}>
           <Loader2 size={13} className="spin" /> 状態を確認しています…
         </div>
       )}
@@ -137,7 +137,7 @@ export function RecommendSettings({ copiedId, onCopy }: RecommendSettingsProps) 
               <code>RECOMMEND_ENABLED=true</code> ですが、設定に問題があるため無効になっています（{state.disabledReason}）。
             </div>
           ) : (
-            <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
+            <div style={{ fontSize: 'var(--text-small)', color: 'var(--ink-muted)' }}>
               今は無効です（初期設定）。使うには、次の1行をサーバーの <code>.env</code> に書いて再起動します。検索語とアカウント名は
               Yahoo! JAPAN に送られます。Yahoo! リアルタイム検索の非公式な API を使うため、仕様が変わると止まることがあります。
             </div>
@@ -154,7 +154,7 @@ export function RecommendSettings({ copiedId, onCopy }: RecommendSettingsProps) 
       {sources && (
         <>
           <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginTop: 4 }}>
-            <strong style={{ fontSize: 14 }}>
+            <strong style={{ fontSize: 'var(--text-base)' }}>
               <Search size={13} style={{ verticalAlign: '-2px', marginRight: 5 }} />
               検索語
             </strong>
@@ -170,7 +170,7 @@ export function RecommendSettings({ copiedId, onCopy }: RecommendSettingsProps) 
               </button>
             )}
           </div>
-          <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)' }}>
+          <div style={{ fontSize: 'var(--text-note)', color: 'var(--ink-subtle)' }}>
             {sources.keywordsGeneratedAt
               ? `AI が ${formatDateTime(sources.keywordsGeneratedAt)} に作った語です（週に1回作り直します）。`
               : state?.aiEnabled
@@ -205,11 +205,11 @@ export function RecommendSettings({ copiedId, onCopy }: RecommendSettingsProps) 
             </button>
           </form>
 
-          <strong style={{ fontSize: 14, marginTop: 4 }}>
+          <strong style={{ fontSize: 'var(--text-base)', marginTop: 4 }}>
             <AtSign size={13} style={{ verticalAlign: '-2px', marginRight: 5 }} />
             アカウント
           </strong>
-          <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)' }}>
+          <div style={{ fontSize: 'var(--text-note)', color: 'var(--ink-subtle)' }}>
             保管庫に {sources.authorMinItems} 件以上ある投稿者は自動で追います（いいね数の下限なし）。押すと切り替えます。
           </div>
           <div className="rec-source-list">

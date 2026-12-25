@@ -29,7 +29,7 @@ import { useRecommendations } from '../hooks/useRecommendations';
 import { KIND_LABELS, KIND_ORDER } from '../labels';
 import { ProjectMark } from '../projectIcons';
 import { splitProjects } from '../projectLists';
-import { ago, formatDateTime, titleWithoutAuthor } from '../utils';
+import { ago, formatRecent, titleWithoutAuthor } from '../utils';
 import type { ProjectsTab } from './ProjectsView';
 import { RecommendationDeck } from './RecommendationDeck';
 import { SampleNotice } from './SampleNotice';
@@ -225,7 +225,7 @@ function RecommendTile({
           {running ? (
             <span className="working-text">選んでいます…（1〜2分）</span>
           ) : (
-            <span>{lastRun?.finishedAt ? `${formatDateTime(lastRun.finishedAt)} 更新` : `毎日 ${scheduleTime} に更新`}</span>
+            <span>{lastRun?.finishedAt ? `${formatRecent(lastRun.finishedAt)} 更新` : `毎日 ${scheduleTime} に更新`}</span>
           )}
           <button
             type="button"

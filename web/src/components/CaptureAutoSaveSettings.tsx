@@ -7,11 +7,11 @@ export function CaptureAutoSaveSettings() {
   const { autoSaveMs, changeAutoSaveMs } = useCaptureAutoSave();
   return (
     <div className="info-panel">
-      <h3 style={{ margin: 0, fontSize: 16 }}>
+      <h3 style={{ margin: 0, fontSize: 'var(--text-heading)' }}>
         <Timer size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
         9. 追加するときの自動保存
       </h3>
-      <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+      <div style={{ fontSize: 'var(--text-small)', color: 'var(--ink-subtle)' }}>
         {'「追加 / URL取得」に URL を貼ると、内容をすぐに取得します。取得できたら、ここで選んだ時間のあいだ手を止めていると、保管庫へ保存します。' +
           '入力やスクロールをするたびに数え直します。スマホやタブレットでは、キーボードが出ている間は数えず、閉じてから数えます。' +
           '「止める」を押すと、自動では保存しません。保存済みの URL も自動では保存しません。' +

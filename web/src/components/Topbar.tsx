@@ -1,6 +1,7 @@
-import { type Ref, useState } from 'react';
+import type { Ref } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import type { SearchMode } from '../../../src/types';
+import { useNarrowScreen } from '../hooks/useNarrowScreen';
 import type { ThemePreference } from '../hooks/useTheme';
 import { SlidingThumb } from './SlidingThumb';
 import { ThemeIcon } from './ThemeIcon';
@@ -10,7 +11,7 @@ const SEARCH_MODES: Array<{ mode: SearchMode; label: string; title: string }> = 
   { mode: 'semantic', label: 'AI', title: '書いた言葉と意味の近いものを、近い順に探します' },
 ];
 
-/** Search box, theme button and the capture button. */
+/** Search box, theme button and the capture button. Narrow screens have only the search box here (styles.css). */
 export function Topbar({
   searchInputRef,
   query,
@@ -40,37 +41,37 @@ export function Topbar({
   addButtonRef: Ref<HTMLButtonElement>;
   onOpenCapture: (from: Element) => void;
 }) {
-  // While searching (typing, or a query is in the box), a phone shows the capture button as a bare "+", so the search
-  // box gets its room. Wider screens have room for both and keep the label (styles.css).
-  const [typing, setTyping] = useState(false);
-  const searching = typing || query !== '';
+  const narrow = useNarrowScreen();
   return (
-    <header className={`topbar${searching ? ' is-searching' : ''}`}>
+    <header className="topbar">
       <div className="search-box">
         <Search size={15} color="var(--ink-tertiary)" />
         <input
           ref={searchInputRef}
+          // The id and the attribute keep an iPhone from offering its contacts here.
+          id="vault-search"
+          autoComplete="off"
           placeholder={
-            !onChangeSearchMode
-              ? 'キーワード検索（例：家庭菜園 水やり、献立、ZMK、GGUF）'
-              : searchMode === 'semantic'
-                ? '例：キーボードを自作するときの配列の話'
-                : '例：家庭菜園 水やり、献立、ZMK、GGUF'
+            narrow
+              ? '保管庫を検索'
+              : !onChangeSearchMode
+                ? 'キーワード検索（例：家庭菜園 水やり、献立、ZMK、GGUF）'
+                : searchMode === 'semantic'
+                  ? '例：キーボードを自作するときの配列の話'
+                  : '例：家庭菜園 水やり、献立、ZMK、GGUF'
           }
           aria-label={searchMode === 'semantic' ? 'AI 検索' : 'キーワード検索'}
           value={query}
           onChange={(e) => onChangeQuery(e.target.value)}
           onCompositionStart={() => onComposingChange(true)}
           onCompositionEnd={() => onComposingChange(false)}
-          onFocus={() => setTyping(true)}
-          onBlur={() => setTyping(false)}
         />
         {query ? (
           <button
             type="button"
+            className="search-clear"
             onClick={onClearQuery}
             aria-label="検索をクリア"
-            style={{ border: 'none', background: 'transparent', cursor: 'pointer', display: 'flex' }}
           >
             <X size={14} color="var(--ink-subtle)" />
           </button>
@@ -108,14 +109,12 @@ export function Topbar({
       </button>
       <button
         type="button"
-        className="btn btn-primary add-btn"
+        className="btn btn-primary desktop-only"
         ref={addButtonRef}
         onClick={(e) => onOpenCapture(e.currentTarget)}
       >
         <Plus size={15} />
-        <span className="add-btn-label">
-          <span>追加 / URL取得</span>
-        </span>
+        追加 / URL取得
         <span
           className="kbd"
           style={{

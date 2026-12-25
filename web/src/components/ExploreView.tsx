@@ -1,14 +1,11 @@
 import {
   BookOpen,
-  ChevronDown,
-  ChevronUp,
   LayoutGrid,
   Lightbulb,
   List,
   Loader2,
   MessageSquareText,
   Share2,
-  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -17,17 +14,17 @@ import type { ItemKind, ItemStatus, Project, SemanticSearchInfo, TagCount, Vault
 import type { DisplayMode } from '../hooks/useDisplayMode';
 import type { ItemSearch } from '../hooks/useItemSearch';
 import { useLingering } from '../hooks/useLingering';
+import { useNarrowScreen } from '../hooks/useNarrowScreen';
 import type { ShareSourceInput } from '../api';
 import { ITEM_STATUS_ORDER, KIND_LABELS, KIND_ORDER, SORT_OPTIONS, type ListSort } from '../labels';
 import { LEAVE_MS } from '../motion';
-import { splitProjects } from '../projectLists';
+import { FilterPanel } from './FilterPanel';
 import { ItemCard } from './ItemCard';
 import { ItemListRow } from './ItemListRow';
 import { RecommendationsStrip } from './RecommendationsStrip';
 import { SampleNotice } from './SampleNotice';
 import { ShareDialog, type ShareRequest } from './ShareDialog';
 import { SlidingThumb } from './SlidingThumb';
-import { TagChips } from './TagChips';
 
 const KIND_ICONS: Record<ItemKind, LucideIcon> = {
   tweet: MessageSquareText,
@@ -42,8 +39,6 @@ interface ExploreViewProps {
   projects: Project[];
   displayMode: DisplayMode;
   onChangeDisplayMode: (mode: DisplayMode) => void;
-  mobileTagsOpen: boolean;
-  onToggleMobileTags: () => void;
   onToggleTag: (tag: string) => void;
   onOpenItem: (id: number) => void;
   /** A recommended post was saved into the vault. */
@@ -60,15 +55,13 @@ export function ExploreView({
   projects,
   displayMode,
   onChangeDisplayMode,
-  mobileTagsOpen,
-  onToggleMobileTags,
   onToggleTag,
   onOpenItem,
   onRecommendationSaved,
   picksOnHome,
 }: ExploreViewProps) {
   const { items, total, loading, loadingMore, selectedTags, selectedProject, kind } = search;
-  const { mine, ai } = splitProjects(projects);
+  const narrow = useNarrowScreen();
   // Recommendations belong to the unfiltered vault view; any search or filter hides them.
   const unfiltered = !search.query.trim() && !search.hasActiveFilters;
   /** The open share dialog, which is still there for a moment after it was closed. */
@@ -95,53 +88,86 @@ export function ExploreView({
     hasMemo: search.hasMemoOnly || undefined,
   };
 
-  return (
+  const filterTotal = <span className="filter-total">{total.toLocaleString('ja-JP')} 件</span>;
+  const clearFilters = (
+    <button type="button" className="btn btn-sm" onClick={search.clearFilters}>
+      クリア
+    </button>
+  );
+  const filters = (
     <>
-      {/* Mobile-only Project & Tag filters (since .sidebar is hidden < 880px) */}
-      <div className="mobile-only mobile-filter-box">
-        <div className="row" style={{ gap: 8 }}>
-          <select
-            className="select-input"
-            aria-label="プロジェクトで絞り込み"
-            style={{ flex: 1, minWidth: 0 }}
-            value={selectedProject}
-            onChange={(e) => search.setSelectedProject(e.target.value)}
-          >
-            <option value="">すべてのプロジェクト</option>
-            {mine.map((p) => (
-              <option key={p.slug} value={p.slug}>
-                {p.name} ({p.itemCount ?? 0})
-              </option>
-            ))}
-            {ai.length > 0 && (
-              <optgroup label="AIのプロジェクト">
-                {ai.map((p) => (
-                  <option key={p.slug} value={p.slug}>
-                    {p.name} ({p.itemCount ?? 0})
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
-          <button
-            type="button"
-            className={`btn btn-sm ${selectedTags.length > 0 ? 'btn-primary' : ''}`}
-            onClick={onToggleMobileTags}
-            aria-expanded={mobileTagsOpen}
-          >
-            <SlidersHorizontal size={13} />
-            タグ{selectedTags.length > 0 ? ` (${selectedTags.length})` : ''}
-            {mobileTagsOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-          </button>
-        </div>
-        {mobileTagsOpen && (
-          <div className="tag-cloud" style={{ marginTop: 10, padding: 0 }}>
-            <TagChips tags={tags} limit={30} selectedTags={selectedTags} onToggleTag={onToggleTag} />
-          </div>
-        )}
+      <div className="seg-group seg-fill">
+        <SlidingThumb />
+        <button
+          type="button"
+          className={`seg-btn ${kind === '' ? 'active' : ''}`}
+          onClick={() => search.setKind('')}
+        >
+          すべて <span className="mono" style={{ opacity: 0.7 }}>{stats?.totalItems ?? 0}</span>
+        </button>
+        {KIND_ORDER.map((k) => {
+          const Icon = KIND_ICONS[k];
+          return (
+            <button
+              key={k}
+              type="button"
+              className={`seg-btn ${kind === k ? 'active' : ''}`}
+              onClick={() => search.setKind(k)}
+            >
+              <Icon size={12} />
+              {KIND_LABELS[k]} <span className="mono" style={{ opacity: 0.7 }}>{stats?.byKind[k] ?? 0}</span>
+            </button>
+          );
+        })}
       </div>
 
+      <select
+        className="select-input"
+        aria-label="ステータス絞り込み"
+        value={search.statusFilter}
+        onChange={(e) => search.setStatusFilter(e.target.value as ItemStatus | '')}
+      >
+        <option value="">ステータス: すべて</option>
+        {ITEM_STATUS_ORDER.map((s) => (
+          <option key={s} value={s}>
+            {s}
+          </option>
+        ))}
+      </select>
+
+      <button
+        type="button"
+        className={`pill-toggle ${search.hasMemoOnly ? 'active' : ''}`}
+        onClick={() => search.setHasMemoOnly((v) => !v)}
+      >
+        メモあり
+      </button>
+    </>
+  );
+
+  return (
+    <>
       <SampleNotice stats={stats} />
+
+      {/* Above the picks, which go once a filter is on: the panel stays under the finger. */}
+      {narrow && (
+        <FilterPanel
+          search={search}
+          tags={tags}
+          projects={projects}
+          onToggleTag={onToggleTag}
+          aside={
+            search.hasActiveFilters && (
+              <>
+                {filterTotal}
+                {clearFilters}
+              </>
+            )
+          }
+        >
+          {filters}
+        </FilterPanel>
+      )}
 
       {unfiltered && (
         <RecommendationsStrip
@@ -153,57 +179,10 @@ export function ExploreView({
       )}
 
       <div className="filter-bar">
-        <div className="filter-group">
-          <div className="seg-group seg-fill">
-            <SlidingThumb />
-            <button
-              type="button"
-              className={`seg-btn ${kind === '' ? 'active' : ''}`}
-              onClick={() => search.setKind('')}
-            >
-              すべて <span className="mono" style={{ opacity: 0.7 }}>{stats?.totalItems ?? 0}</span>
-            </button>
-            {KIND_ORDER.map((k) => {
-              const Icon = KIND_ICONS[k];
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  className={`seg-btn ${kind === k ? 'active' : ''}`}
-                  onClick={() => search.setKind(k)}
-                >
-                  <Icon size={12} />
-                  {KIND_LABELS[k]} <span className="mono" style={{ opacity: 0.7 }}>{stats?.byKind[k] ?? 0}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <select
-            className="select-input"
-            aria-label="ステータス絞り込み"
-            value={search.statusFilter}
-            onChange={(e) => search.setStatusFilter(e.target.value as ItemStatus | '')}
-          >
-            <option value="">ステータス: すべて</option>
-            {ITEM_STATUS_ORDER.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            className={`pill-toggle ${search.hasMemoOnly ? 'active' : ''}`}
-            onClick={() => search.setHasMemoOnly((v) => !v)}
-          >
-            メモあり
-          </button>
-        </div>
+        {!narrow && <div className="filter-group">{filters}</div>}
 
         <div className="filter-group">
-          {search.hasActiveFilters && <span className="filter-total">{total.toLocaleString('ja-JP')} 件</span>}
+          {!narrow && search.hasActiveFilters && filterTotal}
           {!search.debouncedQuery && (
             <select
               className="select-input"
@@ -239,11 +218,7 @@ export function ExploreView({
               <List size={13} />
             </button>
           </div>
-          {search.hasActiveFilters && (
-            <button type="button" className="btn btn-sm" onClick={search.clearFilters}>
-              クリア
-            </button>
-          )}
+          {!narrow && search.hasActiveFilters && clearFilters}
         </div>
       </div>
 
@@ -257,15 +232,8 @@ export function ExploreView({
               <button
                 type="button"
                 onClick={() => search.setSelectedProject('')}
+                className="badge-clear"
                 aria-label={`プロジェクト ${selectedProject} の絞り込みを解除`}
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  cursor: 'pointer',
-                  padding: 0,
-                  display: 'inline-flex',
-                  color: 'inherit',
-                }}
               >
                 <X size={12} />
               </button>
@@ -318,8 +286,13 @@ export function ExploreView({
       ) : items.length === 0 ? (
         <div className="info-panel" style={{ textAlign: 'center', padding: 44 }}>
           <div style={{ fontWeight: 600, color: 'var(--ink)' }}>一致するアイテムが見つかりませんでした</div>
-          <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
-            検索語を変えるか、右上の「追加 / URL取得」（ショートカット <span className="kbd">N</span>）から登録できます。
+          <div style={{ fontSize: 'var(--text-small)', color: 'var(--ink-subtle)' }}>
+            検索語を変えるか、
+            <span className="desktop-only">
+              右上の「追加 / URL取得」（ショートカット <span className="kbd">N</span>）
+            </span>
+            <span className="mobile-only">右下の「＋」</span>
+            から登録できます。
           </div>
         </div>
       ) : displayMode === 'list' ? (

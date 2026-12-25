@@ -86,3 +86,5 @@ export const TAB_LABELS: Record<TabView, string> = {
   projects: 'プロジェクト',
   settings: 'MCP・設定',
 };
+/** In the dock and as the heading on a narrow screen, where four names share the width. */
+export const MOBILE_TAB_LABELS: Record<TabView, string> = { ...TAB_LABELS, settings: '設定' };

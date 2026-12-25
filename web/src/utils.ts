@@ -115,6 +115,12 @@ export function formatDateTime(iso: string): string {
   return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** A recent moment in a word or two: "今日 07:01", or the day without its year. */
+export function formatRecent(iso: string): string {
+  const [day, time] = formatDateTime(iso).split(' ');
+  return `${day === formatDateTime(new Date().toISOString()).split(' ')[0] ? '今日' : day.slice(5)} ${time}`;
+}
+
 /** The title without the leading "@author：" of saved posts, for places that show the author next to it. */
 export function titleWithoutAuthor({ title, author }: Pick<VaultItem, 'title' | 'author'>): string {
   const prefix = `${author}：`;

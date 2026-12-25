@@ -120,8 +120,8 @@ export function AiProjectsTab({ projects, growing, onOpen, onBuilt }: AiProjects
 
       {none && state?.enabled && !running && !(watching && job?.status === 'done') && (
         <div className="info-panel">
-          <div style={{ fontSize: 13.5 }}>まだAIのプロジェクトはありません。これから保存するアイテムから育っていきます。</div>
-          <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)' }}>
+          <div style={{ fontSize: 'var(--text-body)' }}>まだAIのプロジェクトはありません。これから保存するアイテムから育っていきます。</div>
+          <div style={{ fontSize: 'var(--text-note)', color: 'var(--ink-subtle)' }}>
             今あるアイテムからまとめて作ることもできます。AI を1回呼び、新しい順に最大300件を読みます。
           </div>
           <div>

@@ -4,11 +4,17 @@ import { api } from '../api';
 
 const POLL_MS = 3000;
 
+/** The last answer. Another view starts with it, so the picks do not push its cards down a moment later. */
+let lastState: RecommendationsState | null = null;
+
 /** Today's recommended X posts: loaded on mount, polled while a run is going, and refreshed on demand. */
 export function useRecommendations() {
-  const [state, setState] = useState<RecommendationsState | null>(null);
+  const [state, setState] = useState(lastState);
+  useEffect(() => {
+    lastState = state;
+  }, [state]);
   /** True until the first answer (or failure) arrives. */
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(lastState === null);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState('');
 

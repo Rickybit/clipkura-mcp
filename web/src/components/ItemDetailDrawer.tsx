@@ -369,7 +369,7 @@ export function ItemDetailDrawer({
         ) : !item ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
-              <h3 style={{ margin: 0, fontSize: 16 }}>読み込みエラー</h3>
+              <h3 style={{ margin: 0, fontSize: 'var(--text-heading)' }}>読み込みエラー</h3>
               <button
                 type="button"
                 className="btn btn-sm"
@@ -400,7 +400,7 @@ export function ItemDetailDrawer({
                   <span className="mono" style={{ color: 'var(--ink-tertiary)' }}>#{item.id}</span>
                   <span className="mini-tag mono">{item.status}</span>
                   {item.author && (
-                    <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--ink-muted)' }}>
+                    <span style={{ fontSize: 'var(--text-note)', fontWeight: 500, color: 'var(--ink-muted)' }}>
                       {item.author}
                     </span>
                   )}
@@ -409,7 +409,7 @@ export function ItemDetailDrawer({
                   )}
                 </div>
                 {!editing && (
-                  <h2 style={{ margin: 0, fontSize: 17.5, letterSpacing: '-0.02em', lineHeight: 1.4 }}>
+                  <h2 style={{ margin: 0, fontSize: 'var(--text-display)', letterSpacing: '-0.02em', lineHeight: 1.4 }}>
                     {titleWithoutAuthor(item)}
                   </h2>
                 )}
@@ -476,7 +476,7 @@ export function ItemDetailDrawer({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="row"
-                  style={{ fontSize: 13, wordBreak: 'break-all' }}
+                  style={{ fontSize: 'var(--text-small)', wordBreak: 'break-all' }}
                 >
                   <ExternalLink size={14} style={{ flexShrink: 0 }} />
                   <span>{item.url}</span>
@@ -484,7 +484,7 @@ export function ItemDetailDrawer({
               ) : (
                 <div
                   className="row"
-                  style={{ fontSize: 13, wordBreak: 'break-all', color: 'var(--warn-fg)' }}
+                  style={{ fontSize: 'var(--text-small)', wordBreak: 'break-all', color: 'var(--warn-fg)' }}
                   title="http/https 以外のURLのためリンクを無効化しています"
                 >
                   <AlertTriangle size={14} style={{ flexShrink: 0 }} />
@@ -623,7 +623,7 @@ export function ItemDetailDrawer({
                 紐づくアイテム ({item.links.length})
               </h4>
               {item.links.length === 0 ? (
-                <div style={{ fontSize: 13, color: 'var(--ink-tertiary)' }}>
+                <div style={{ fontSize: 'var(--text-small)', color: 'var(--ink-tertiary)' }}>
                   まだ紐づくアイテムはありません（本文に保存済みURLがあると自動で繋がります）。
                 </div>
               ) : (
@@ -642,14 +642,14 @@ export function ItemDetailDrawer({
                           <span className="kind-dot" />
                           {kindLabel(link.otherItem.kind)}
                         </span>
-                        <span style={{ fontSize: 11, color: 'var(--accent-fg)', fontWeight: 600 }}>
+                        <span style={{ fontSize: 'var(--text-micro)', color: 'var(--accent-fg)', fontWeight: 600 }}>
                           {RELATION_LABELS[link.relation] || link.relation}
                         </span>
-                        <span className="mono" style={{ fontSize: 11, color: 'var(--ink-tertiary)' }}>
+                        <span className="mono" style={{ fontSize: 'var(--text-micro)', color: 'var(--ink-tertiary)' }}>
                           #{link.otherItem.id}
                         </span>
                       </div>
-                      <div style={{ fontSize: 13.5, fontWeight: 550 }}>{link.otherItem.title}</div>
+                      <div style={{ fontSize: 'var(--text-body)', fontWeight: 550 }}>{link.otherItem.title}</div>
                     </div>
                     <button
                       type="button"

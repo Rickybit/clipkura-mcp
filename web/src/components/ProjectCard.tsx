@@ -14,12 +14,12 @@ export function ProjectCard({ project: p, onOpen }: { project: Project; onOpen: 
     >
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="proj-badge">{p.slug}</span>
-        <span className="mono" style={{ fontSize: 12, color: 'var(--ink-tertiary)' }}>
+        <span className="mono" style={{ fontSize: 'var(--text-caption)', color: 'var(--ink-tertiary)' }}>
           {p.itemCount ?? 0} items
         </span>
       </div>
-      <h3 style={{ margin: 0, fontSize: 16, letterSpacing: '-0.015em' }}>{p.name}</h3>
-      {p.description && <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-subtle)' }}>{p.description}</p>}
+      <h3 style={{ margin: 0, fontSize: 'var(--text-heading)', letterSpacing: '-0.015em' }}>{p.name}</h3>
+      {p.description && <p style={{ margin: 0, fontSize: 'var(--text-small)', color: 'var(--ink-subtle)' }}>{p.description}</p>}
       <div className="mini-tags" style={{ marginTop: 'auto' }}>
         {Object.entries(p.roleCounts || {}).map(([role, cnt]) => (
           <span key={role} className="mini-tag">

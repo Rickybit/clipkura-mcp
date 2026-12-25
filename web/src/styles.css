@@ -93,6 +93,23 @@
     'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace;
 
+  /* Text (DESIGN.md, section 3). Phones have larger steps, set with the phone rules below. */
+  --text-micro: 11px;
+  --text-caption: 12px;
+  --text-note: 12.5px;
+  --text-small: 13px;
+  --text-body: 13.5px;
+  --text-base: 14px;
+  --text-title: 14.5px;
+  --text-heading: 16px;
+  --text-display: 17.5px;
+
+  /* What floats above the page: the dock */
+  --glass: rgba(48, 48, 48, 0.8);
+  --glass-solid: #2e2e2e;
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --shadow-dock: 0 12px 36px rgba(0, 0, 0, 0.38);
+
   /* Motion (DESIGN.md, section 5). --ease-spring overshoots: only for what a finger let go of. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
@@ -103,6 +120,7 @@
   --dur-leave: 240ms;
   --dur-panel: 280ms;
   --dur-spring: 350ms;
+  --dur-view: 400ms;
 }
 
 [data-theme='light'] {
@@ -166,6 +184,11 @@
   --code-fg: #e5e5e5;
   --scrim: rgba(0, 0, 0, 0.4);
   --shadow-overlay: 0 24px 60px rgba(0, 0, 0, 0.16);
+
+  --glass: rgba(255, 255, 255, 0.8);
+  --glass-solid: #ffffff;
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+  --shadow-dock: 0 12px 36px rgba(0, 0, 0, 0.18);
 }
 
 * {
@@ -179,7 +202,7 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--text-base);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -230,12 +253,12 @@ code {
 
 .mono {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .kbd {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-micro);
   padding: 1px 6px;
   border-radius: var(--radius-sm);
   background: var(--surface-3);
@@ -392,7 +415,7 @@ code {
   border-radius: var(--radius-md);
   background: transparent;
   cursor: pointer;
-  font-size: 13.5px;
+  font-size: var(--text-body);
   font-weight: 500;
   text-align: left;
   color: var(--ink-subtle);
@@ -438,7 +461,7 @@ code {
   margin: 0 -2px;
   border-radius: var(--radius-sm);
   color: #fff;
-  font-size: 11px;
+  font-size: var(--text-micro);
   font-weight: 650;
   line-height: 1;
 }
@@ -463,7 +486,7 @@ code {
 
 .pill-count {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-micro);
   color: var(--ink-subtle);
 }
 
@@ -473,7 +496,7 @@ code {
 
 .sidebar-section-title {
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 500;
   white-space: nowrap;
   color: var(--ink-tertiary);
@@ -494,7 +517,7 @@ code {
 }
 
 .tag-chip {
-  font-size: 12px;
+  font-size: var(--text-caption);
   padding: 2px 8px;
   border-radius: var(--radius-sm);
   border: 0;
@@ -519,7 +542,31 @@ code {
 .tag-chip .cnt {
   font-family: var(--font-mono);
   opacity: 0.65;
-  font-size: 10px;
+  font-size: var(--text-micro);
+}
+
+/* ==========================================================================
+   Views
+   ========================================================================== */
+
+/* Another view comes up softly instead of being there at once. */
+.view {
+  animation: view-in var(--dur-view) var(--ease-out);
+}
+
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* A project out of its list, and what is loaded after its view came up. Only a fade, so nothing moves twice. */
+.view .view,
+.home-grid:not([aria-hidden]),
+.view > .cards-grid,
+.view > .list-panel {
+  animation: fade-in var(--dur-view) var(--ease-out);
 }
 
 /* ==========================================================================
@@ -571,12 +618,20 @@ code {
   background: transparent;
   width: 100%;
   min-width: 0;
-  font-size: 13.5px;
+  font-size: var(--text-body);
   color: var(--ink);
 }
 
 .search-box input::placeholder {
   color: var(--ink-tertiary);
+}
+
+.search-clear {
+  display: flex;
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 /* Keyword or AI search, at the end of the search box: a smaller tab group, so the box keeps its height. */
@@ -588,7 +643,7 @@ code {
 
 .search-box .search-mode .seg-btn {
   padding: 3px 10px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .btn {
@@ -598,7 +653,7 @@ code {
   gap: 6px;
   padding: 8px 16px;
   border-radius: var(--radius-md);
-  font-size: 13px;
+  font-size: var(--text-small);
   font-weight: 500;
   border: 0;
   background: var(--surface-3);
@@ -643,32 +698,6 @@ code {
   box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--focus-ring);
 }
 
-/* The capture button in the top bar. Its label sits in a one-column grid, so a phone can fold it to a bare "+" while
-   searching (see the phone rules below): the column glides to 0fr with the timing of the drawer, like the sidebar's
-   width, and the search box takes the room as it goes. The label fades out at once, and back in once there is room. */
-.add-btn {
-  gap: 0;
-  transition: background 0.12s, color 0.12s, box-shadow 0.12s, transform var(--dur-fast) var(--ease-out),
-    padding var(--dur-panel) var(--ease-sheet);
-}
-
-.add-btn-label {
-  display: grid;
-  grid-template-columns: 1fr;
-  transition: grid-template-columns var(--dur-panel) var(--ease-sheet), opacity var(--dur-fast) linear 100ms;
-}
-
-.add-btn-label > span {
-  min-width: 0;
-  overflow: hidden;
-  padding-left: 6px;
-  transition: padding var(--dur-panel) var(--ease-sheet);
-}
-
-.add-btn > .kbd {
-  margin-left: 6px;
-}
-
 .btn-save {
   background: var(--save);
   color: #ffffff;
@@ -695,7 +724,7 @@ code {
 
 .btn-sm {
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .btn-icon {
@@ -722,7 +751,7 @@ code {
   background: var(--accent-soft);
   border-radius: var(--radius-md);
   color: var(--ink-muted);
-  font-size: 12.5px;
+  font-size: var(--text-note);
   line-height: 1.55;
 }
 
@@ -754,14 +783,14 @@ code {
 
 .filter-total {
   margin-right: 4px;
-  font-size: 12.5px;
+  font-size: var(--text-note);
   color: var(--ink-subtle);
 }
 
 /* Above the results of an AI search: how they are ordered, or why keywords were used. */
 .search-note {
   margin: 0 0 14px;
-  font-size: 12.5px;
+  font-size: var(--text-note);
   color: var(--ink-subtle);
 }
 
@@ -780,7 +809,7 @@ code {
   border-radius: var(--radius-sm);
   border: 0;
   background: transparent;
-  font-size: 12.5px;
+  font-size: var(--text-note);
   font-weight: 500;
   color: var(--ink-subtle);
   cursor: pointer;
@@ -834,7 +863,7 @@ code {
   border-radius: var(--radius-md);
   border: 0;
   background: var(--surface-3);
-  font-size: 12.5px;
+  font-size: var(--text-note);
   font-weight: 500;
   color: var(--ink-subtle);
   cursor: pointer;
@@ -858,7 +887,7 @@ code {
   border-radius: var(--radius-md);
   border: 0;
   background: var(--surface-3);
-  font-size: 12.5px;
+  font-size: var(--text-note);
   color: var(--ink-muted);
   outline: none;
   cursor: pointer;
@@ -920,7 +949,7 @@ code {
   bottom: 6px;
   padding: 1px 6px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: var(--text-micro);
   color: #fff;
   background: rgba(0, 0, 0, 0.55);
 }
@@ -935,7 +964,7 @@ code {
   min-height: 18px;
   padding: 1px 7px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: var(--text-micro);
   color: #fff;
   background: rgba(0, 0, 0, 0.55);
 }
@@ -1061,7 +1090,7 @@ video.image-gallery-item {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--ink-subtle);
 }
 
@@ -1069,7 +1098,7 @@ video.image-gallery-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -1114,7 +1143,7 @@ video.image-gallery-item {
 
 .card-title {
   margin: 0;
-  font-size: 14.5px;
+  font-size: var(--text-title);
   font-weight: 600;
   letter-spacing: -0.012em;
   line-height: 1.44;
@@ -1122,7 +1151,7 @@ video.image-gallery-item {
 }
 
 .card-memo {
-  font-size: 12px;
+  font-size: var(--text-caption);
   background: var(--warn-bg);
   color: var(--warn-fg);
   border-radius: var(--radius-sm);
@@ -1136,7 +1165,7 @@ video.image-gallery-item {
 
 .card-excerpt {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--ink-subtle);
   line-height: 1.58;
   display: -webkit-box;
@@ -1165,7 +1194,7 @@ video.image-gallery-item {
 .mini-tag {
   max-width: 100%;
   overflow-wrap: anywhere;
-  font-size: 11px;
+  font-size: var(--text-micro);
   padding: 1px 7px;
   border-radius: var(--radius-sm);
   background: var(--surface-3);
@@ -1186,12 +1215,21 @@ button.mini-tag {
 
 .proj-badge {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-micro);
   padding: 1px 7px;
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent-fg);
   font-weight: 500;
+}
+
+.badge-clear {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
 
 /* Linear-style Compact List View */
@@ -1224,7 +1262,7 @@ button.mini-tag {
 }
 
 .list-row-title {
-  font-size: 13.5px;
+  font-size: var(--text-body);
   font-weight: 500;
   color: var(--ink);
   overflow: hidden;
@@ -1238,7 +1276,7 @@ button.mini-tag {
   max-width: 50%;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 11px;
+  font-size: var(--text-micro);
   padding: 1px 7px;
   border-radius: var(--radius-sm);
   background: var(--warn-bg);
@@ -1252,7 +1290,7 @@ button.mini-tag {
   gap: 8px;
   flex-shrink: 0;
   color: var(--ink-subtle);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 /* ==========================================================================
@@ -1347,7 +1385,7 @@ button.mini-tag {
 .detail-body {
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 13.5px;
+  font-size: var(--text-body);
   line-height: 1.74;
   color: var(--ink-muted);
 }
@@ -1360,7 +1398,7 @@ button.mini-tag {
 
 .detail-section h4 {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--text-micro);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -1372,7 +1410,7 @@ button.mini-tag {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--ink-muted);
 }
 
@@ -1408,7 +1446,7 @@ button.mini-tag {
   padding: 12px 16px;
   border-radius: var(--radius-md);
   background: var(--surface-2);
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 
 .share-row.inactive {
@@ -1449,7 +1487,7 @@ button.mini-tag {
 /* AI summary and suggestions (EnrichmentPanel) */
 .ai-model {
   margin-left: 8px;
-  font-size: 10.5px;
+  font-size: var(--text-micro);
   font-weight: 500;
   text-transform: none;
   letter-spacing: 0;
@@ -1457,7 +1495,7 @@ button.mini-tag {
 }
 
 .ai-summary {
-  font-size: 13.5px;
+  font-size: var(--text-body);
   line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1494,7 +1532,7 @@ button.mini-tag {
   background: transparent;
   color: var(--accent-fg);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--text-note);
   cursor: pointer;
 }
 
@@ -1504,7 +1542,7 @@ button.mini-tag {
 }
 
 .ai-note {
-  font-size: 12.5px;
+  font-size: var(--text-note);
   color: var(--ink-tertiary);
 }
 
@@ -1522,7 +1560,7 @@ button.mini-tag {
   padding: 12px 12px 12px 16px;
   border-radius: var(--radius-md);
   background: var(--surface-2);
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 
 .ai-tag-remove {
@@ -1549,7 +1587,7 @@ button.mini-tag {
 
 .ai-reason {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--ink-subtle);
   overflow-wrap: anywhere;
 }
@@ -1609,7 +1647,7 @@ button.mini-tag {
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: 14.5px;
+  font-size: var(--text-title);
   font-weight: 600;
   cursor: pointer;
 }
@@ -1618,7 +1656,7 @@ button.mini-tag {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--ink-tertiary);
 }
 
@@ -1668,7 +1706,7 @@ button.mini-tag {
   border-radius: 999px;
   background: var(--surface-3);
   color: var(--ink-subtle);
-  font-size: 10.5px;
+  font-size: var(--text-micro);
 }
 
 .rec-badge-explore {
@@ -1682,7 +1720,7 @@ button.mini-tag {
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--text-small);
   line-height: 1.6;
   color: var(--ink);
   white-space: pre-wrap;
@@ -1708,7 +1746,7 @@ button.mini-tag {
   overflow: hidden;
   padding-left: 8px;
   border-left: 2px solid var(--hairline-strong);
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--ink-subtle);
   overflow-wrap: anywhere;
 }
@@ -1716,7 +1754,7 @@ button.mini-tag {
 .rec-stats {
   display: flex;
   gap: 10px;
-  font-size: 11.5px;
+  font-size: var(--text-caption);
   color: var(--ink-tertiary);
 }
 
@@ -1736,7 +1774,7 @@ button.mini-tag {
   padding: 8px 12px;
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
-  font-size: 12.5px;
+  font-size: var(--text-note);
   color: var(--ink-muted);
   overflow-wrap: anywhere;
 }
@@ -1747,7 +1785,7 @@ button.mini-tag {
   align-items: center;
   gap: 4px;
   min-width: 0;
-  font-size: 11.5px;
+  font-size: var(--text-caption);
 }
 
 .rec-related-link {
@@ -1770,7 +1808,7 @@ button.mini-tag {
   flex: 1;
   min-width: 0;
   max-width: 180px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .rec-open {
@@ -1779,7 +1817,7 @@ button.mini-tag {
 }
 
 .rec-saved-label {
-  font-size: 12.5px;
+  font-size: var(--text-note);
   color: var(--success-fg);
 }
 
@@ -1795,7 +1833,7 @@ button.mini-tag {
   border-radius: 999px;
   background: var(--surface-2);
   color: var(--ink-tertiary);
-  font-size: 12.5px;
+  font-size: var(--text-note);
   text-decoration: line-through;
   text-decoration-color: var(--hairline-strong);
 }
@@ -1983,7 +2021,7 @@ button.mini-tag {
 .viewer-pager > span {
   min-width: 48px;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
   color: #ffffff;
 }
@@ -1996,7 +2034,7 @@ button.mini-tag {
 
 .field label,
 .field-label {
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 500;
   color: var(--ink-subtle);
 }
@@ -2042,7 +2080,7 @@ button.mini-tag {
   width: auto;
   padding: 0 10px;
   background: var(--surface-3);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .icon-choice:focus-visible {
@@ -2058,7 +2096,7 @@ button.mini-tag {
   border: 1px solid var(--hairline-strong);
   background: var(--surface-2);
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: var(--text-body);
   outline: none;
   transition: border-color 0.12s, box-shadow 0.12s;
 }
@@ -2126,7 +2164,7 @@ button.mini-tag {
   border-radius: var(--radius-md);
   padding: 20px;
   font-family: var(--font-mono);
-  font-size: 12.2px;
+  font-size: var(--text-caption);
   line-height: 1.65;
   max-height: 460px;
   overflow: auto;
@@ -2155,7 +2193,7 @@ button.mini-tag {
 .alert {
   padding: 12px 16px;
   border-radius: var(--radius-md);
-  font-size: 13px;
+  font-size: var(--text-small);
   line-height: 1.5;
 }
 .alert-warn {
@@ -2183,11 +2221,55 @@ button.mini-tag {
   display: none;
 }
 
-.mobile-filter-box {
-  margin-bottom: 12px;
-  padding: 10px 12px;
+/* The filters on a narrow screen (FilterPanel). They fold like today's picks below them. */
+.filter-panel {
+  margin-bottom: 16px;
+  padding: 8px 20px;
+  border-radius: var(--radius-lg);
   background: var(--surface-1);
-  border-radius: var(--radius-md);
+}
+
+/* As tall with クリア in it as without, so nothing below moves when a filter goes on. */
+.filter-panel > .rec-head {
+  flex-wrap: nowrap;
+  min-height: 44px;
+}
+
+.filter-panel .rec-title {
+  flex: 1;
+  min-width: 0;
+  margin-block: 0;
+  white-space: nowrap;
+}
+
+.filter-on {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--accent-fg);
+}
+
+/* useFold glides the height, so the gaps to what is above are inside. The room at the sides is for focus rings. */
+.filter-body,
+.filter-tags {
+  overflow: hidden;
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+
+.filter-body > .filter-group {
+  padding-block: 8px 2px;
+}
+
+.filter-body > .filter-group:last-child {
+  padding-bottom: 12px;
+}
+
+.filter-tags > .tag-cloud {
+  padding: 14px 0 6px;
 }
 
 /* ==========================================================================
@@ -2240,6 +2322,11 @@ button.mini-tag {
   .home-grid > * {
     grid-column: auto;
   }
+  /* The latest items right below today's picks, before the counts. */
+  .home-grid > .tile-hero,
+  .home-grid > .tile-2 {
+    order: -1;
+  }
 }
 
 .home-tile {
@@ -2265,7 +2352,7 @@ button.mini-tag {
   align-items: center;
   gap: 7px;
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--text-body);
   font-weight: 600;
   letter-spacing: -0.012em;
   white-space: nowrap;
@@ -2284,7 +2371,7 @@ button.mini-tag {
   border-radius: var(--radius-sm);
   background: none;
   color: var(--ink-subtle);
-  font-size: 12px;
+  font-size: var(--text-caption);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -2303,7 +2390,7 @@ button.mini-tag {
 
 .home-unit {
   margin-left: 4px;
-  font-size: 13px;
+  font-size: var(--text-small);
   font-weight: 500;
   letter-spacing: 0;
   color: var(--ink-subtle);
@@ -2312,7 +2399,7 @@ button.mini-tag {
 .home-note,
 .home-empty {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--text-note);
   line-height: 1.65;
   color: var(--ink-subtle);
 }
@@ -2404,7 +2491,7 @@ button.mini-tag {
 
 .home-count {
   justify-content: space-between;
-  font-size: 12.5px;
+  font-size: var(--text-note);
   color: var(--ink-muted);
 }
 
@@ -2562,7 +2649,7 @@ button.mini-tag {
 
 .deck-card .rec-text {
   -webkit-line-clamp: 6;
-  font-size: 14.5px;
+  font-size: var(--text-title);
   line-height: 1.7;
   cursor: inherit;
 }
@@ -2581,7 +2668,7 @@ button.mini-tag {
   border: 1px solid;
   border-radius: 999px;
   background: var(--surface-4);
-  font-size: 13px;
+  font-size: var(--text-small);
   font-weight: 600;
   opacity: 0;
   transform: scale(0.94);
@@ -2634,7 +2721,7 @@ button.mini-tag {
   max-width: 26em;
   margin: 0;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--text-small);
   line-height: 1.7;
   color: var(--ink-subtle);
 }
@@ -2654,7 +2741,7 @@ button.mini-tag {
   gap: 10px;
   min-height: 32px;
   padding-bottom: 4px;
-  font-size: 12.5px;
+  font-size: var(--text-note);
   color: var(--ink-muted);
 }
 
@@ -2662,7 +2749,7 @@ button.mini-tag {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--ink-tertiary);
 }
 
@@ -2723,13 +2810,13 @@ button.mini-tag {
   gap: 10px;
   min-height: 32px;
   padding-bottom: 4px;
-  font-size: 12.5px;
+  font-size: var(--text-note);
   color: var(--ink-muted);
 }
 
 .home-pick {
   gap: 10px;
-  font-size: 12.5px;
+  font-size: var(--text-note);
 }
 
 .home-pick-author {
@@ -2792,12 +2879,12 @@ button.mini-tag {
 }
 
 .home-recent-title {
-  font-size: 13.5px;
+  font-size: var(--text-body);
   font-weight: 500;
 }
 
 .home-recent-sub {
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--ink-subtle);
 }
 
@@ -2848,7 +2935,7 @@ button.mini-tag {
 }
 
 .home-project-name {
-  font-size: 13.5px;
+  font-size: var(--text-body);
   font-weight: 600;
 }
 
@@ -2857,7 +2944,7 @@ button.mini-tag {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 12.5px;
+  font-size: var(--text-note);
   line-height: 1.6;
   color: var(--ink-subtle);
 }
@@ -2872,7 +2959,7 @@ button.mini-tag {
 }
 
 .home-ai-project {
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--ink);
 }
 
@@ -2906,14 +2993,12 @@ button.mini-tag {
   }
 }
 
-/* Reduced motion: short fades stay, movement goes. Only the finger moves a card. */
-/* Phones: while searching, the capture button folds to a bare "+" and the search box takes its room. Tablets and
-   wider keep the label: they have room for both. */
 @media (max-width: 600px) {
   /* A tab group with words (kinds in the vault, the two project lists) fills the width on one line. When it still
      cannot fit, it scrolls sideways instead of breaking its labels into single characters or widening the page. */
   .seg-fill {
     display: flex;
+    flex-shrink: 0; /* it scrolls sideways, so a column would press it flat */
     width: 100%;
     overflow-x: auto;
     scrollbar-width: none;
@@ -2930,27 +3015,10 @@ button.mini-tag {
   .seg-fill > .seg-btn > svg {
     display: none;
   }
-  .topbar.is-searching .add-btn {
-    padding-inline: 10.5px; /* square: as wide as it is tall */
-  }
-  .topbar.is-searching .add-btn-label {
-    grid-template-columns: 0fr;
-    opacity: 0;
-    transition-delay: 0s;
-  }
-  .topbar.is-searching .add-btn-label > span {
-    padding-left: 0;
-  }
 }
 
+/* Reduced motion: short fades stay, movement goes. Only the finger moves a card. */
 @media (prefers-reduced-motion: reduce) {
-  .add-btn-label,
-  .topbar.is-searching .add-btn-label {
-    transition: opacity var(--dur-fast) linear;
-  }
-  .add-btn-label > span {
-    transition: none;
-  }
   .home-skeleton > span,
   .deck-card.is-returned,
   .deck-card.is-chosen,
@@ -2958,6 +3026,9 @@ button.mini-tag {
   .drawer-panel,
   .drawer-backdrop.is-closing > .drawer-panel {
     animation: none;
+  }
+  .view {
+    animation: fade-in var(--dur-fast) linear;
   }
   .drawer-backdrop.is-closing {
     animation: fade-out var(--dur-fast) linear forwards;
@@ -2987,103 +3058,6 @@ button.mini-tag {
     opacity: 0;
     transform: none !important;
     transition: opacity var(--dur-fast) linear;
-  }
-}
-
-/* ==========================================================================
-   Responsive / Mobile (Tailscale iPhone & iPad)
-   ========================================================================== */
-
-.mobile-nav-bar {
-  display: none;
-}
-
-@media (max-width: 880px) {
-  /* One swipeable row of picks instead of a tall stack above the vault. */
-  .rec-grid {
-    grid-auto-flow: column;
-    grid-template-columns: none;
-    grid-auto-columns: minmax(260px, 86%);
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    overscroll-behavior-x: contain;
-    padding-bottom: 4px;
-  }
-
-  .rec-card {
-    scroll-snap-align: start;
-  }
-
-  .app-shell {
-    grid-template-columns: 1fr;
-  }
-  .sidebar {
-    display: none;
-  }
-  .desktop-only,
-  .kbd {
-    display: none !important;
-  }
-  .mobile-only {
-    display: block;
-  }
-  .mobile-nav-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 12px 16px 0;
-    overflow-x: auto;
-  }
-  .mobile-nav-bar .seg-btn {
-    padding: 5px 8px;
-    white-space: nowrap;
-  }
-  .topbar {
-    padding: 12px 16px;
-  }
-  .content-body {
-    padding: 12px 16px 48px;
-  }
-  .cards-grid,
-  .project-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .list-row {
-    grid-template-columns: 70px minmax(0, 1fr);
-    gap: 8px;
-  }
-  .list-row-id,
-  .list-row-right {
-    display: none;
-  }
-  .input,
-  .textarea,
-  .select-input,
-  .search-box input {
-    font-size: 16px;
-  }
-  .search-box .search-mode .seg-btn {
-    padding: 3px 8px;
-  }
-  .row {
-    flex-wrap: wrap;
-  }
-  .field {
-    min-width: 0;
-  }
-  .field-fixed {
-    width: 100% !important;
-    flex: 1 1 100% !important;
-  }
-  .btn-sm {
-    min-height: 36px;
-  }
-  .drawer-panel {
-    padding: 20px 16px 40px;
-  }
-  .modal-card {
-    --modal-pad: 20px;
   }
 }
 
@@ -3119,13 +3093,13 @@ button.mini-tag {
   align-self: flex-start;
   margin-left: -8px;
   padding: 5px 8px;
-  font-size: 14px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--ink-muted);
 }
 
 .growing-hint {
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 400;
   color: var(--ink-tertiary);
 }
@@ -3142,7 +3116,7 @@ button.mini-tag {
 .growing-row {
   width: 100%;
   padding: 6px 8px;
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--ink);
 }
 
@@ -3156,7 +3130,7 @@ button.mini-tag {
 
 .growing-row .mono {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--ink-tertiary);
 }
 
@@ -3187,7 +3161,537 @@ button.mini-tag {
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent-fg);
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-weight: 500;
   white-space: nowrap;
+}
+
+/* ==========================================================================
+   Responsive / Mobile (Tailscale iPhone & iPad)
+   ========================================================================== */
+
+.mobile-header,
+.dock {
+  display: none;
+}
+
+@media (max-width: 880px) {
+  :root {
+    --text-micro: 12px;
+    --text-caption: 13px;
+    --text-note: 15px;
+    --text-small: 15px;
+    --text-body: 17px;
+    --text-base: 17px;
+    --text-title: 17px;
+    --text-heading: 18px;
+    --text-display: 20px;
+    /* Clear of the rounded corners and the camera when the phone lies on its side. */
+    --side: max(16px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    --below: max(16px, env(safe-area-inset-bottom, 0px));
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* --- The page: its name, the search box, then the view above the dock --- */
+
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidebar {
+    display: none;
+  }
+  .desktop-only,
+  .kbd {
+    display: none !important;
+  }
+  .mobile-only {
+    display: block;
+  }
+  span.mobile-only {
+    display: inline;
+  }
+  .mobile-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: max(12px, env(safe-area-inset-top, 0px)) var(--side) 0;
+  }
+  .mobile-header h1 {
+    margin: 0;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.03em;
+    animation: fade-in var(--dur-view) var(--ease-out);
+  }
+  .mobile-header .btn-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 999px;
+    background: var(--surface-1);
+  }
+  .topbar {
+    padding: max(8px, env(safe-area-inset-top, 0px)) var(--side) 8px;
+  }
+  .search-box {
+    min-height: 50px;
+    padding: 3px 3px 3px 16px;
+    border-radius: var(--radius-lg);
+  }
+  .search-box > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .search-box input {
+    height: 44px;
+  }
+  .search-clear {
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin: 0 -8px;
+  }
+  .search-box .search-mode {
+    margin: 0;
+    padding: 0;
+    border-radius: 13px;
+  }
+  .search-box .search-mode .seg-btn,
+  .search-box .search-mode .sliding-thumb {
+    border-radius: 13px;
+  }
+  .search-box .search-mode .seg-btn {
+    padding-inline: 10px;
+    font-size: var(--text-caption);
+  }
+  .content-body {
+    padding: 12px var(--side) calc(var(--below) + 62px + 24px);
+  }
+
+  /* --- The dock: tabs and the capture button. Folded (useDockFold), it is as wide as its first icon. --- */
+
+  .dock {
+    position: fixed;
+    right: var(--side);
+    bottom: var(--below);
+    left: var(--side);
+    z-index: 30; /* below the drawer, the dialogs and the photo viewer */
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .dock > nav {
+    --tab: min(96px, (100vw - 2 * var(--side) - 62px - 12px - 8px) / 4);
+    display: flex;
+    width: calc(4 * var(--tab) + 8px);
+    padding: 4px;
+    overflow: hidden;
+    border-radius: 31px;
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(24px) saturate(1.8);
+    backdrop-filter: blur(24px) saturate(1.8);
+    box-shadow: var(--glass-edge), var(--shadow-dock);
+    pointer-events: auto;
+    transition: width var(--dur-panel) var(--ease-sheet);
+  }
+  .dock button {
+    border: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dock > nav > button {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: var(--tab);
+    height: 54px;
+    padding: 0;
+    border-radius: 27px;
+    background: none;
+    color: var(--ink-muted);
+    transition: width var(--dur-panel) var(--ease-sheet), opacity var(--dur-fast) linear, visibility var(--dur-fast),
+      color var(--dur-move) linear, transform var(--dur-fast) var(--ease-out);
+  }
+  .dock > nav > button[aria-current] {
+    color: var(--accent-fg);
+  }
+  .dock-label {
+    height: 17px;
+    padding-top: 3px;
+    overflow: hidden;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 14px;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    transition: height var(--dur-panel) var(--ease-sheet), padding var(--dur-panel) var(--ease-sheet),
+      opacity var(--dur-fast) linear;
+  }
+  .dock[data-folded] > nav {
+    width: 62px;
+  }
+  .dock[data-folded] > nav > button:not(:first-child) {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .dock[data-folded] > nav > button:first-child {
+    width: 54px;
+  }
+  .dock[data-folded] .dock-label {
+    height: 0;
+    padding-top: 0;
+    opacity: 0;
+  }
+  .dock-add {
+    display: grid;
+    place-items: center;
+    width: 62px;
+    height: 62px;
+    padding: 0;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--on-primary);
+    box-shadow: var(--shadow-dock);
+    pointer-events: auto;
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+  .dock button:active {
+    transform: scale(0.94);
+    transition-duration: var(--dur-press);
+  }
+  .dock button:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+  .dock-add:focus-visible {
+    outline-offset: 2px;
+  }
+
+  /* --- A finger needs 44px. What looks smaller has the room around it. --- */
+
+  .btn,
+  .seg-btn,
+  .pill-toggle,
+  .select-input,
+  .input {
+    min-height: 44px;
+  }
+  .btn-icon {
+    min-width: 44px;
+  }
+  .btn,
+  .select-input,
+  .pill-toggle {
+    padding-inline: 14px;
+  }
+  .btn-icon {
+    padding-inline: 8px;
+  }
+  .btn-sm {
+    font-size: var(--text-small);
+  }
+  .btn > svg,
+  .seg-group > .seg-btn > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .seg-group {
+    padding: 0;
+  }
+  .seg-group .seg-btn,
+  .seg-group .sliding-thumb {
+    border-radius: var(--radius-md);
+  }
+  .seg-group:not(.seg-fill) > .seg-btn {
+    justify-content: center;
+    min-width: 44px;
+  }
+  .home-more {
+    min-height: 44px;
+    margin: -8px -4px -8px 0;
+  }
+  .rec-title {
+    min-height: 44px;
+    margin-block: -8px;
+  }
+  .icon-choice {
+    width: 44px;
+    height: 44px;
+  }
+  .icon-choice-auto {
+    width: auto;
+  }
+  .growing-head,
+  .growing-row,
+  .image-description-more,
+  .rec-source-toggle,
+  .rec-source-remove,
+  label.row {
+    min-height: 44px;
+  }
+  .rec-source-remove {
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    padding: 0 4px 0 0;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+  }
+  .tag-cloud,
+  .mini-tags {
+    gap: 12px 8px;
+  }
+  .tag-chip,
+  .mini-tag {
+    position: relative;
+    justify-content: center;
+    min-width: 36px;
+    min-height: 32px;
+    padding: 2px 10px;
+  }
+  .tag-chip::after,
+  button.mini-tag::after {
+    content: '';
+    position: absolute;
+    inset: -6px -4px;
+  }
+  .rec-related {
+    gap: 12px 8px;
+  }
+  .rec-related-link {
+    line-height: 28px;
+  }
+  .ai-tag-remove,
+  .badge-clear {
+    position: relative;
+  }
+  .ai-tag-remove::after,
+  .badge-clear::after {
+    content: '';
+    position: absolute;
+    inset: -16px;
+  }
+  .proj-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+
+  /* A pick: the project, then saving and dismissing side by side. */
+  .rec-project {
+    order: -1;
+    flex: 1 0 100%;
+    max-width: none;
+  }
+  .rec-actions > [data-decide] {
+    flex: 1;
+    min-height: 48px;
+  }
+  .rec-actions > [data-decide] ~ .rec-open {
+    width: 48px;
+    min-height: 48px;
+    margin-left: 0;
+  }
+
+  /* --- Type and rows --- */
+
+  .input,
+  .textarea,
+  .search-box input {
+    font-size: 17px;
+  }
+  .select-input {
+    font-size: 16px; /* below that, Safari zooms into the field */
+  }
+  .home-tile-title,
+  .rec-title {
+    font-size: 18px;
+  }
+  .rec-strip .rec-title > svg:first-child {
+    display: none; /* its room lets the time and the button stay on the line */
+  }
+  .rec-meta > span {
+    white-space: nowrap;
+  }
+  .filter-group {
+    max-width: 100%;
+  }
+  /* Room for the names of what is on, and for the four kinds on one line. */
+  .filter-panel .rec-meta {
+    flex-shrink: 0;
+    margin-right: -8px;
+  }
+  .filter-panel .rec-meta > .btn {
+    padding-inline: 10px;
+  }
+  .filter-panel .seg-fill > .seg-btn {
+    padding-inline: 5px;
+  }
+  .home-count,
+  .home-pick,
+  .home-recent,
+  .home-ai-project {
+    min-height: 44px;
+  }
+  .home-recent {
+    min-height: 60px;
+  }
+  .home-recent-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.4;
+    white-space: normal;
+  }
+  .home-thumb {
+    flex-basis: 44px;
+    height: 44px;
+    border-radius: var(--radius-md);
+  }
+  .home-count,
+  .home-ai-project {
+    font-size: 17px;
+  }
+  .list-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    min-height: 60px;
+    padding: 10px 16px;
+  }
+  .list-row-id,
+  .list-row-right {
+    display: none;
+  }
+  .list-row-title-wrap {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .list-row-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.45;
+    white-space: normal;
+  }
+  .list-row-memo {
+    max-width: 100%;
+  }
+  .cards-grid,
+  .project-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* One swipeable row of picks instead of a tall stack above the vault. */
+  .rec-grid {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: minmax(260px, 86%);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    padding-bottom: 4px;
+  }
+  .rec-card {
+    scroll-snap-align: start;
+  }
+
+  /* --- Forms, the drawer and dialogs --- */
+
+  .row {
+    flex-wrap: wrap;
+  }
+  /* A check box or an icon stays in front of its text, however long that is. */
+  label.row,
+  .row:has(> svg:first-child) {
+    flex-wrap: nowrap;
+  }
+  /* The buttons above the title, which gets the whole width. */
+  .drawer-header {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .drawer-header > :last-child {
+    justify-content: flex-end;
+  }
+  .field {
+    min-width: 0;
+  }
+  .field-fixed {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+  .drawer-panel {
+    padding: max(20px, env(safe-area-inset-top, 0px)) var(--side) calc(var(--below) + 24px);
+  }
+  .modal-card {
+    --modal-pad: 20px;
+  }
+}
+
+/* The smallest phones: tabs as wide as their names, and no time beside today's picks. */
+@media (max-width: 350px) {
+  .dock > nav > button {
+    flex: 1 1 auto;
+    width: auto;
+  }
+  .dock[data-folded] > nav > button:first-child {
+    flex: none;
+  }
+  .tile-accent .rec-meta > span {
+    display: none;
+  }
+}
+
+/* What the system settings ask for: nothing see-through, and stronger text. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .topbar {
+    background: var(--canvas);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .dock > nav {
+    background: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme='dark'] {
+    --ink-muted: var(--ink);
+    --ink-subtle: #dcdcdc;
+    --ink-tertiary: #dcdcdc;
+    --hairline-strong: #8c8c8c;
+    --accent-fg: #c3c9fa;
+  }
+  [data-theme='light'] {
+    --ink-subtle: #333333;
+    --ink-tertiary: #333333;
+    --hairline-strong: #6b6b6b;
+    --accent-fg: #3540a0;
+  }
+}
+
+/* The dock changes at once, and only fades. */
+@media (prefers-reduced-motion: reduce) {
+  .dock > nav,
+  .dock > nav > button,
+  .dock-label,
+  .dock-add {
+    transition: opacity var(--dur-fast) linear;
+  }
 }

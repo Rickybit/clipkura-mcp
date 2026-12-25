@@ -54,11 +54,11 @@ export function ImageDescriptionSettings() {
 
   return (
     <>
-      <h4 style={{ margin: '8px 0 0', fontSize: 14 }}>
+      <h4 style={{ margin: '8px 0 0', fontSize: 'var(--text-base)' }}>
         <Sparkles size={13} style={{ verticalAlign: '-2px', marginRight: 6 }} />
         画像の説明（任意）
       </h4>
-      <div style={{ fontSize: 13, color: 'var(--ink-subtle)' }}>
+      <div style={{ fontSize: 'var(--text-small)', color: 'var(--ink-subtle)' }}>
         保存した画像を AI が読んで説明を書き、画像の中身も検索で見つかるようにします。説明はメモとは別に保存し、詳細画面の画像の下で読んだり直したりできます。
       </div>
       {error && <div className="alert alert-err">{error}</div>}
@@ -78,7 +78,7 @@ export function ImageDescriptionSettings() {
       )}
       {stats?.enabled && (
         <>
-          <div className="row-wrap" style={{ fontSize: 13, gap: 14 }}>
+          <div className="row-wrap" style={{ fontSize: 'var(--text-small)', gap: 14 }}>
             <span>作成済み {stats.done}</span>
             <span>作成待ち {waiting}</span>
             {stats.failed > 0 && <span>失敗 {stats.failed}</span>}
